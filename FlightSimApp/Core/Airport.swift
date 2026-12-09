@@ -1318,9 +1318,9 @@ func gateTick(_ dt: Double) {
 }
 
 /* ===== 연료 보급: 게이트 연료차 + 연료 구역 자동 정렬/충전기 ===== */
-var FNG: Any? = nil
+var FNG: Object3D? = nil
 var FLIM: Double = { if let s = LS.get("sim_flim"), let v = Double(s), v >= 10 && v <= 100 { return v }; return 100 }()
-var FZarm = 1.0, FZmsg = 0.0, FBC: Any? = nil, FUt = 0.0, FTX = 0.0, FTZ = 0.0
+var FZarm = 1.0, FZmsg = 0.0, FBC: Mesh? = nil, FUt = 0.0, FTX = 0.0, FTZ = 0.0
 
 /* ===== 지상조업 차량 정밀 모델 키트 ===== */
 final class WheelRec { let w: Group, r: Double; init(_ w: Group, _ r: Double) { self.w = w; self.r = r } }
