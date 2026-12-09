@@ -28,7 +28,7 @@ func showErr(_ s: String) {}
 
 
 // 07/08 대기: 카메라 줌/시점, 헤이즈
-protocol WXProto { func sockYaw(_ q: (g: Group, ph: Double)) -> Double; func vec(_ out: V3, _ p: V3, _ tn: Double, _ agl: Double, _ wk: Double) -> V3 }
+protocol WXProto { func windPhrase(_ ap: Int) -> String; func sockYaw(_ q: (g: Group, ph: Double)) -> Double; func vec(_ out: V3, _ p: V3, _ tn: Double, _ agl: Double, _ wk: Double) -> V3 }
 var WX: WXProto? = nil
 protocol FlightPathProto { func wcaAppr() -> Double; func ff() -> Double }
 var FlightPath: FlightPathProto? = nil
