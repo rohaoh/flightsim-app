@@ -16,7 +16,7 @@ func disAll() {}
 
 func drvT(_ s0: V3, _ sp: V3) -> Double { return Swift.max(7, hypot(s0.x - sp.x, s0.z - sp.z, 0) / 9) }
 var fsUi: (() -> Void)? = nil
-final class SndStub { func boom(_ sc: Double) {}; func alarm(_ k: String) {}; func gear() {} }
+final class SndStub { func boom(_ sc: Double) {}; func alarm(_ k: String) {}; func gear() {}; var mute = false, ok = true; func initAudio() {}; func setMute(_ m: Bool) { mute = m }; func touch(_ k: Double) {} }
 let snd = SndStub()
 
 // 05 에서 06 으로 넘어간 전방 참조
@@ -26,12 +26,11 @@ final class DivertInfo { }
 final class AsInfo { var ph = "" }
 var TT = 120000.0, FB = 6.0, EM = 48000.0
 final class AutoPilot { var appr = 0.0, vs = 0.0, on = 0.0, altT = 1300.0, hdgT = 0.0, spdT = 125.0, i = 0.0
-    var nav = 0.0, taOn = 0.0, taH: Double? = nil, gy = 0.0, xi = 0.0, gi = 0.0, vsOn = 0.0, exp = 0.0, ch = 0.0, vsSel = 0.0, navArm = 0.0, noAt = 0.0, cap: Double? = nil, vc = 0.0, gaN = 0.0, hr = 0.0, taHT: Double? = nil, split = 0.0, ky = 0.0, hp = 0.0, vct = 0.0, rt = 0.0, lt = 0.0, hpt = 0.0 }
+    var nav = 0.0, taOn = 0.0, taH: Double? = nil, gy = 0.0, xi = 0.0, gi = 0.0, vsOn = 0.0, exp = 0.0, ch = 0.0, vsSel = 0.0, navArm = 0.0, noAt = 0.0, cap: Double? = nil, vc: Double? = nil, gaN = 0.0, hr = 0.0, taHT: Double? = nil, split = 0.0, ky = 0.0, hp: Double? = nil, vct = 0.0, rt = 0.0, lt = 0.0, hpt = 0.0 }
 final class Ctl { var p = 0.0, r = 0.0, y = 0.0 }
-final class Pilot { var o: Object3D = Group() }
 final class Debris { var o: Object3D, v: V3, w: V3, t = 0.0, burn = 0.0, sec = 0.0, hit = 0.0, keep = 0.0
     init(o: Object3D, v: V3, w: V3, burn: Double, sec: Double) { self.o = o; self.v = v; self.w = w; self.burn = burn; self.sec = sec } }
-final class CockpitKit { }
+final class CockpitKit { var G: Object3D = Group() }
 var CK: CockpitKit? = nil
 func buildCockpit() -> CockpitKit { return CockpitKit() }
 func ckErr(_ e: Any) {}
@@ -41,7 +40,6 @@ enum Motion { static var available = true; static var angle = 0.0
 var WPM = 0
 let WPN = ["OFF", "SLOW", "FAST"]
 
-final class LandedInfo { var shown = false; var d = "" }
 final class Booking { var on = 0.0, tg = 0, tgg: Gate? = nil, dep = 0, no = "", gt: Gate? = nil, fc = "std" }
 var BK: Booking? = nil
 func bkOK(_ q: Gate) -> Bool { return BK != nil && BK!.on == 0 && q.i == BK!.dep && (BK!.gt == nil || q === BK!.gt) }
@@ -53,5 +51,20 @@ let BT = BTT()
 final class PWRT { var on = 0.0, t = 0.0, ok = 0.0, bt = -1.0 }
 let PWR = PWRT()
 
-func brgTo() -> (d: Double, b: Double) { return (0, 0) }
-func fcT() {}
+
+// 07/08 대기: 카메라 줌/시점, 헤이즈
+final class ZMT { var c = 1.0, f = 1.0, e = 1.0 }
+let ZM = ZMT()
+final class LKT { var y = 0.0, p = 0.0, t = 0.0, on = 0.0 }
+let LK = LKT()
+let UPQ = QT(), HQ = QT(), HE = Euler()
+final class HazeT { var bad = false; var m = Mesh(); var p = V3(); var d = V3(); var mat = ShaderMaterial() }
+var HZ: HazeT? = nil
+func hazeInit() {}
+func makePilot() -> Object3D { return Group() }
+func makeChute() -> Object3D { return Group() }
+func pilotPose(_ g: Object3D, _ hang: Double) {}
+protocol WXProto { func vec(_ out: V3, _ p: V3, _ tn: Double, _ agl: Double, _ wk: Double) -> V3 }
+var WX: WXProto? = nil
+protocol FlightPathProto { func wcaAppr() -> Double; func ff() -> Double }
+var FlightPath: FlightPathProto? = nil

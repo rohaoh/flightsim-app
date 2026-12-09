@@ -306,7 +306,7 @@ final class FlightState {
     var v = V3(), thr = 0.0, flap = 0.0, gt = 0.0, gd = 0.0, brake = 0.0
     var n1 = [0.0, 0.0], fire = [0.0, 0.0], cut = [0.0, 0.0], edead = [0.0, 0.0], bot = [2.0, 2.0], ft = [0.0, 0.0], wing = [1.0, 1.0]
     var gT = 0.0, gl = 0.0, gv = 0.0, tail = 1.0, dead = false, ej = false, air = false, assist = 1.0, ejArm = 0.0
-    var ps: Double? = nil, sa = 0.0, stall = 0.0, wp = 0.0, wr = 0.0, wy = 0.0, hasTO = 0.0
+    var ps: Double? = nil, sa = 0.0, stall = false, wp = 0.0, wr = 0.0, wy = 0.0, hasTO = 0.0
     var landed: LandedInfo? = nil
     var maxAlt = 0.0, sink = 0.0, tgt = 0
     var dep: Int? = nil
@@ -575,10 +575,10 @@ func gyroAuto() {
 func gyroCalibrate() { gyro.ready = false }
 /// document 'visibilitychange' 대응: 앱 생명주기에서 호출
 func gyroVisibility(_ hidden: Bool) { if !hidden { gyro.ready = false; gyro.p = 0; gyro.r = 0 } }
-struct InpState { var p: Double, r: Double, y: Double }
+final class InpState { var p: Double, r: Double, y: Double; init(p: Double, r: Double, y: Double) { self.p = p; self.r = r; self.y = y } }
 func inp() -> InpState {
     let useGyro = gyro.enabled
-    var r = InpState(p: ((kd("KeyS") || kd("ArrowDown")) ? 1 : 0) - ((kd("KeyW") || kd("ArrowUp")) ? 1 : 0), r: ((kd("KeyD") || kd("ArrowRight")) ? 1 : 0) - ((kd("KeyA") || kd("ArrowLeft")) ? 1 : 0), y: (kd("KeyE") ? 1 : 0) - (kd("KeyQ") ? 1 : 0))
+    let r = InpState(p: ((kd("KeyS") || kd("ArrowDown")) ? 1 : 0) - ((kd("KeyW") || kd("ArrowUp")) ? 1 : 0), r: ((kd("KeyD") || kd("ArrowRight")) ? 1 : 0) - ((kd("KeyA") || kd("ArrowLeft")) ? 1 : 0), y: (kd("KeyE") ? 1 : 0) - (kd("KeyQ") ? 1 : 0))
     if dr.on != 0 && cm != 2 { r.r += dr.x; r.p += dr.y }
     if useGyro { r.p += gyro.p; r.r += gyro.r; r.y += gyro.y }
     r.p = cl(r.p, -1, 1); r.r = cl(r.r, -1, 1); r.y = cl(r.y, -1, 1); return r
@@ -642,7 +642,7 @@ func reset(_ air: Bool) {
     s.v = V3(); s.thr = air ? 0.25 : 0; s.flap = air ? 0 : 1; s.gt = air ? 0 : 1; s.gd = air ? 0 : 1; s.brake = air ? 0 : 1
     s.n1 = air ? [0.4, 0.4] : [0, 0]; s.fire = [0, 0]; s.cut = air ? [0, 0] : [1, 1]; s.edead = [0, 0]; s.bot = [2, 2]; s.ft = [0, 0]; s.wing = [1, 1]
     s.gT = 0; s.gl = 0; s.gv = 0; s.tail = 1; s.dead = false; s.ej = false; s.air = air; s.assist = 1; s.ejArm = 0
-    s.ps = nil; s.sa = 0; s.stall = 0; s.wp = 0; s.wr = 0; s.wy = 0; s.hasTO = air ? 1 : 0; s.landed = nil; s.maxAlt = 0; s.sink = 0
+    s.ps = nil; s.sa = 0; s.stall = false; s.wp = 0; s.wr = 0; s.wy = 0; s.hasTO = air ? 1 : 0; s.landed = nil; s.maxAlt = 0; s.sink = 0
     s.tgt = CFG.free ? (CFG.dep + 1) % RW.count : CFG.dst; s.dep = CFG.dep
     st = s
     ap = AutoPilot(); ap.appr = 0; ap.vs = 0; ap.on = 0; ap.altT = 1300; ap.hdgT = 0; ap.spdT = 125; ap.i = 0
@@ -859,3 +859,8 @@ func ffTick(_ dt: Double) {
     }
     if F.ex != 0 { F.et += dt; if F.et > 9 { FFT.forEach { $0.visible = false }; FFS = FFSt() } }
 }
+
+final class Pilot { var o: Object3D, v: V3, t: Double, ch: Double, d = 0.0, c: Object3D? = nil, end = 0.0
+    init(o: Object3D, v: V3, t: Double, ch: Double) { self.o = o; self.v = v; self.t = t; self.ch = ch } }
+final class LandedInfo { var t: String, d: String, tone: String, shown: Bool
+    init(t: String, d: String, tone: String, shown: Bool) { self.t = t; self.d = d; self.tone = tone; self.shown = shown } }

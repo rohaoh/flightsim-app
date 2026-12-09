@@ -64,6 +64,7 @@ class Renderer {
     func copyTextureToTexture(_ src: Texture, _ dst: Texture) {}
     func resetState() {}
     func dispose() {}
+    var canCopyFramebuffer = true   // typeof R.copyFramebufferToTexture=='function' 대응
     var onContextLost: (() -> Void)?
     var onContextRestored: (() -> Void)?
 }

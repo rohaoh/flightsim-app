@@ -808,3 +808,547 @@ func icpNeed(_ x: Double, _ hd: Double) -> Double {
     let a = abs(x), k = a > 1000 ? 5370 + (a - 1000) * 1.73 : 1910 * log(Swift.max(a, 60) / 60)
     return k * 1.15 + abs(hd) * 20
 }
+
+func apprOK() -> String {
+    let q = ils(), hd = jsMod(att().hd + 180, 360) - 180
+    if !st.air || q.d < 1500 || q.d > 14000 || abs(hd) > 80 { return "ILS 포착 불가: 활주로 남쪽 1.5~14km, 활주로 방향으로 접근해" }
+    if q.d - 1800 < icpNeed(q.x, hd) { return "ILS 포착 불가: 중심선에서 너무 멀어 — 정렬 후 다시 (LNAV 경로를 따르면 자동으로 맞춰줘)" }
+    var d = 1500.0
+    while d <= Swift.min(q.d, 14000) { if obsH(q.rw.x, q.rw.z + q.rw.len / 2 - 300 + d) + 60 + HG > q.rw.el + HG + d * 0.0524 { return "ILS 불가: 진입 경로에 지형·장애물" }; d += 500 }
+    return ""
+}
+func appr() {
+    if st.dead || st.ej { return }
+    if ap.appr != 0 { ap.appr = 0; ap.on = 0; gyro.ready = false; toast("접근 모드 해제"); return }
+    let w = apprOK(); if !w.isEmpty { toast(w, "w"); return }
+    ap.on = 1; ap.appr = 1; ap.nav = 0; ap.taOn = 0; ap.taH = nil; ap.i = 0; ap.gy = 0; ap.xi = 0; ap.gi = 0; st.ps = nil; st.sa = 0; st.trim = 0; st.spl = 0; st.gt = 1; st.flap = 3
+    toast("APPR: ILS 자동착륙 — 중앙선 자동 포착", "g")
+}
+func goAround(_ why: String) {
+    st.gt = 0; st.flap = Swift.min(st.flap, 1); st.thr = 1; ap.spdT = 100; ap.i = 0; ap.taOn = 0; ap.taH = nil; ap.gaN = ap.gaN + 1
+    if !CFG.free && ap.gaN < 2 { ap.nav = 1; routeSet(); toast(why + " — 경로를 다시 잡고 한 번 더 진입해요", "w") }
+    else { ap.nav = 0; ap.navArm = 0; toast(why + (CFG.free ? "" : " · 두 번째라 자동 재접근을 멈춰요. 고도 유지 중 — LNAV를 다시 켜거나 수동 착륙하세요"), "w") }
+}
+func autoLand() {
+    if st == nil || st.dead || st.ej { return }
+    if !st.air { toast("자동 착륙은 이륙한 뒤에 쓸 수 있어요", "w"); return }
+    if ap.appr != 0 { toast("이미 자동 착륙 중이에요"); return }
+    let old = st.tgt, keep = st.pax > 0 && !CFG.free, hd = att().hd, p = P.position; var now = -1; var nd = 1e9; var best = old; var bc = 1e12
+    for i in 0..<RW.count {
+        if keep && i != old { continue }
+        let w = RW[i]; st.tgt = i
+        if apprOK().isEmpty { let d = ils().d; if d < nd { nd = d; now = i } }
+        let dx = w.x - p.x, dz = w.z + w.len / 2 - 300 + 8000 - p.z, d = hypot(dx, dz, 0), b = atan2(dx, -dz) * 57.2958
+        let c1: Double = abs(jsMod(b - hd + 540, 360) - 180) * 60
+        let c2: Double = abs(jsMod(hd + 180, 360) - 180) * 30
+        let c = d + c1 + c2
+        if c < bc { bc = c; best = i }
+    }
+    let i = now >= 0 ? now : best; st.tgt = i; ap.gaN = 0
+    if CFG.free || i != old { CFG.free = false; CFG.fb = 0; CFG.dst = i; st.tg = nil }
+    if st.dep == i || (st.dep == nil && CFG.dep == i) { st.dep = (i + 1) % RW.count }
+    if ap.on == 0 { apT() }; if ap.on == 0 { return }
+    if now >= 0 { appr(); if ap.appr != 0 { toast("자동 착륙 — " + RW[i].sn + " 활주로가 정면이라 바로 접근해요", "g"); return } }
+    ap.appr = 0; ap.nav = 1; ap.taOn = 0; ap.taH = nil; routeSet(); toast("자동 착륙 — " + RW[i].sn + " 활주로로 경로를 잡고 정렬한 뒤 착륙해요", "g")
+}
+/* AP 수직 명령 보정: (1) 바로 직전 값에서 초당 3 m/s 씩만 바뀌게(승객 승차감, 고도 포착 때 피치가 확 꺾이지 않게) (2) 실속 여유 보호: 속도가 현재 형상 실속속도의 1.2배 아래면 상승 금지, 추력이 모자라 목표 속도보다 8m/s 이상 느리면 상승률 감소. 지형회피·ILS(urgent)는 보정 없음 */
+func apVs(_ v0: Double, _ urgent: Bool, _ dt: Double, _ vy: Double) -> Double {
+    var v = v0
+    if ap.on == 0 || ap.vc == nil || !(ap.vct > performanceNow() - 500) { ap.vc = urgent ? v : vy }
+    ap.vct = performanceNow()
+    if !urgent {
+        let fi = Swift.min(3, Int(floor(st.fp))), vsl = sqrt(2 * (EM + st.fuel + Double(Int(st.pax)) * 95) * G / (1.225 * WA * Swift.min(2.3, 0.2 + FL[fi] + 1.5)))
+        if v > 0 {
+            if st.ias < vsl * 1.2 { v = Swift.min(v, 0) }
+            else if st.thr > 0.9 && st.ias < ap.spdT - 8 { v *= cl(1 - (ap.spdT - 8 - st.ias) / 12, 0, 1) }
+        }
+        ap.vc = ap.vc! + cl(v - ap.vc!, -3 * dt, 3 * dt)
+    } else { ap.vc = v }
+    return ap.vc!
+}
+func apNavT() {
+    if st.dead || st.ej { return }
+    if st.air && ap.nav == 0 { ap.gaN = 0 }
+    if CFG.free { toast("자유 비행에는 경로가 없어", "w"); return }
+    if !st.air {
+        ap.navArm = Double(Int(ap.navArm) ^ 1); if ap.navArm != 0 && (NPL.isEmpty || RPk == "A") { routeSet() }
+        toast(ap.navArm != 0 ? "LNAV 대기 — 이륙 링을 따라 이륙하면 자동 연결 (링 → 순항 → 착륙 링까지 LNAV가 담당)" : "LNAV 대기 해제", ap.navArm != 0 ? "g" : "w"); return
+    }
+    ap.navArm = 0
+    if ap.nav != 0 { ap.nav = 0; toast("LNAV 해제"); return }
+    if ap.on == 0 { apT() }; if ap.on == 0 { return }
+    ap.nav = 1; ap.appr = 0; if NPL.isEmpty || RPk != "A" { routeSet() }
+    toast("LNAV ON — 경로 자동 추적 · 지형 회피 우선", "g")
+}
+func lnav(_ p: V3, _ at: AttState) {
+    if !st.air || CFG.free || NPL.isEmpty { return }
+    let n = NPL.count, j = RRn
+    if j < 1 && DEP.rw != nil && DEP.fr != 0 {
+        var m: Mesh? = nil, lst: Mesh? = nil
+        for r in DEP.r { if r.visible { lst = r; if m == nil && (r.position.z - p.z) * DEP.dz > 700 { m = r } } }
+        m = m ?? lst
+        if let m = m { ap.hdgT = jsMod(atan2(m.position.x - p.x, -(m.position.z - p.z)) * 57.2958 + 360, 360); ap.altT = m.position.y; return }
+    }
+    if j >= n {
+        let q = ils(), t = performanceNow(), hd = jsMod(at.hd + 180, 360) - 180; ap.spdT = Swift.min(ap.spdT, 85)
+        ap.hdgT = jsMod(cl(-q.x * 0.05, -30, 30) + 360, 360); ap.altT = q.rw.el + HG + cl(q.d, 0, 14000) * 0.0524 + 30
+        if !(ap.lt > t) {
+            ap.lt = t + 500
+            if q.d < 3500 || q.d > 16000 || (q.d < 8500 && abs(q.x) > 700) { if !(ap.rt > t) { ap.rt = t + 8000; toast("ILS 정렬 실패 → 경로 재설정", "w"); routeSet() } }
+            else if q.d >= 3500 && q.d <= 14000 && abs(q.x) < 200 && abs(hd) < 10 && abs(q.h - q.gs) < 150 && apprOK().isEmpty { appr() }
+        }
+        return
+    }
+    if j >= n - 3 { ap.spdT = Swift.min(ap.spdT, 95) }
+    let T = NPL[j]
+    if j == 0 { ap.hdgT = jsMod(atan2(T.x - p.x, -(T.z - p.z)) * 57.2958 + 360, 360); ap.altT = T.y; return }
+    let a = NPL[j - 1], abx = T.x - a.x, abz = T.z - a.z, L0 = hypot(abx, abz, 0), L = L0 != 0 ? L0 : 1, u = cl(((p.x - a.x) * abx + (p.z - a.z) * abz) / (L * L), 0, 1), gs = hypot(st.v.x, st.v.z, 0), LA = cl(gs * 8, 700, 1400)
+    let sd = u * L + LA; var tx: Double, tz: Double, ty: Double
+    if sd <= L || j + 1 >= n { let w = Swift.min(1, sd / L); tx = a.x + abx * w; tz = a.z + abz * w; ty = a.y + (T.y - a.y) * w }
+    else {
+        let b = NPL[j + 1], bx = b.x - T.x, bz = b.z - T.z, L20 = hypot(bx, bz, 0), L2 = L20 != 0 ? L20 : 1, w = Swift.min(1, (sd - L) / L2)
+        tx = T.x + bx * w; tz = T.z + bz * w; ty = T.y + (b.y - T.y) * w
+    }
+    ap.hdgT = jsMod(atan2(tx - p.x, -(tz - p.z)) * 57.2958 + 360, 360); ap.altT = ty
+}
+struct TAR { var ex: Double, vs: Double, h: Double? }
+func apTA(_ p: V3, _ v: V3, _ at: AttState) -> TAR? {
+    let gs = hypot(v.x, v.z, 0); if gs < 25 || !st.air { ap.taOn = 0; return nil }
+    let rq: IlsR? = ap.appr != 0 ? ils() : nil, base = ap.appr != 0 ? 40.0 : CLR, clr = base + (ap.taOn != 0 ? 60.0 : 0.0)
+    let dmax = ap.appr != 0 ? Swift.min(Swift.max(0, rq!.d - 200), gs * 12) : gs * 40
+    func ex(_ dx: Double, _ dz: Double) -> Double {
+        var m = 0.0; var d = 300.0
+        while d <= dmax {
+            for lo in [-250.0, 0, 250] {
+                let x = p.x + dx * d - dz * lo, z = p.z + dz * d + dx * lo
+                if (ap.appr != 0 || st.gt != 0) && (rwAt(x, z, 600) != nil || platAt(x, z, 400)) { continue }
+                let h = obsH(x, z); if ap.appr != 0 && h < rq!.rw.el + 25 { continue }
+                var yp = p.y + v.y / gs * d
+                if let rq = rq { if rq.h - rq.gs > -60 { yp = Swift.max(yp, rq.rw.el + HG + Swift.max(0, rq.d - d) * 0.0524) } }
+                else if v.y < 0 { yp = Swift.max(yp, Swift.min(p.y, ap.altT)) }
+                let e = (h + clr + HG - yp) / d; if e > m { m = e }
+            }
+            d += 300
+        }
+        return m
+    }
+    if let rq = rq, abs(rq.x) < 250 && rq.h - rq.gs > -60 { ap.taOn = 0; ap.taH = nil; return nil }
+    let e = ex(v.x / gs, v.z / gs), now = performanceNow()
+    if e <= 0 { ap.taOn = 0; return ap.taH != nil && ap.taHT != nil && now < ap.taHT! ? TAR(ex: 0, vs: 0, h: ap.taH) : nil }
+    if ap.taOn == 0 { toast("지형·장애물 회피 — AP 상승/우회", "w") }
+    ap.taOn = 1; var h: Double? = nil
+    if e > 0.06 && ap.appr == 0 {
+        var bo = 0.0; var be = e
+        for o in [30.0, -30, 60, -60, 90, -90, 135, -135] {
+            let r = (atan2(v.x, -v.z) * 57.2958 + o) * Double.pi / 180, e2 = ex(sin(r), -cos(r))
+            if e2 < be * 0.6 && e2 < be { be = e2; bo = o; if e2 < 0.03 { break } }
+        }
+        if bo != 0 { h = jsMod(jsMod(atan2(v.x, -v.z) * 57.2958 + bo, 360) + 360, 360); ap.taH = h; ap.taHT = now + 5000 }
+    }
+    if h == nil && ap.taH != nil && ap.taHT != nil && now < ap.taHT! { h = ap.taH }
+    return TAR(ex: e, vs: cl(v.y + e * gs * 1.25 + 1.5, 2, 13), h: h)
+}
+func apprStart() {
+    reset(true); let rw = RW[st.tgt], z = rw.z + rw.len / 2 + 4000
+    P.position.set(rw.x + 60, rw.el + HG + 4300 * 0.0524, z); P.quaternion.set(0, 0, 0, 1); cq.copy(P.quaternion); st.v.set(0, -3.7, -72); st.ias = 70; st.gt = 1; st.gd = 1; gearG.visible = true; st.flap = 3; st.fp = 3; st.thr = 0.4; routeSet(); appr()
+}
+/* 음성 안내: 영어 음성 자동 선택 + 표준 항공 콜아웃, 없으면 한국어 폴백 */
+final class VOT {
+    var v: SpeechVoice? = nil, ko = false, ready = false, last = 0.0
+    func pick() {
+        let L = speechSynthesis.getVoices(); if L.isEmpty { return }
+        func sc(_ v: SpeechVoice) -> Double {
+            let n = (v.name + " " + v.voiceURI).lowercased(); var s = 0.0
+            if rxTest("^en[-_]us", v.lang, ci: true) { s += 30 } else if rxTest("^en", v.lang, ci: true) { s += 18 } else { return -1 }
+            if rxTest("natural|neural|online", n) { s += 60 }; if rxTest("google us english|google uk english male", n) { s += 45 }; if rxTest("samantha|alex|daniel|aaron|nicky|evan|zira|david|mark|guy|aria|jenny", n) { s += 28 }
+            if rxTest("enhanced|premium", n) { s += 25 }; if rxTest("espeak|festival|robot|compact|novelty|bad news|bubbles|whisper|zarvox|trinoids|cellos|boing|organ|bells|good news|jester|hysterical|albert|fred|junior|kathy|ralph|superstar", n) { s -= 80 }; if v.localService { s += 4 }; return s
+        }
+        var best: SpeechVoice? = nil; var bs = -1.0
+        for v in L { let x = sc(v); if x > bs { bs = x; best = v } }
+        if best != nil && bs >= 0 { self.v = best; ko = false }
+        else { let k = L.first(where: { rxTest("^ko", $0.lang, ci: true) }); self.v = k; ko = k != nil }
+        ready = true
+    }
+}
+let VO = VOT()
+func core06_initVO() { VO.pick(); speechSynthesis.onvoiceschanged = { VO.pick() } }
+let KO: [String: String] = ["Stall, stall": "실속, 실속", "Pull up": "기수를 올려", "Terrain": "지형 주의", "Too low, gear": "고도 낮음, 기어", "Rotate": "로테이트", "Minimums": "최저 고도", "Sink rate": "침강률 과다", "Bank angle": "뱅크 각도", "Glideslope": "글라이드슬로프", "Retard": "스로틀 감소", "Overspeed": "과속"]
+let WORDS: [String: String] = ["1000": "One thousand", "500": "Five hundred", "100": "One hundred", "50": "Fifty", "40": "Forty", "30": "Thirty", "20": "Twenty", "10": "Ten"]
+var said: [String: Double] = [:]
+struct SayOpts { var voice: SpeechVoice? = nil, rate: Double? = nil, pitch: Double? = nil, onend: (() -> Void)? = nil }
+@discardableResult func say(_ t: String, _ gap: Double = 4000, _ pr: Int = 1, _ o: SayOpts? = nil) -> Bool? {
+    let n = performanceNow()
+    if snd.mute || !snd.ok || n - (said[t] ?? -1e9) < gap { return nil }
+    if !VO.ready { VO.pick() }
+    let ss = speechSynthesis
+    if ss.speaking || ss.pending { if pr < 2 { return nil }; ss.cancel() }
+    said[t] = n
+    var x = t
+    if !t.isEmpty && t.allSatisfy({ $0.isASCII && $0.isNumber }) { x = WORDS[t] ?? t }
+    if VO.ko, let k = KO[x] { x = k }
+    let u = SpeechUtterance(x)
+    if let v = VO.v { u.voice = v; u.lang = v.lang } else { u.lang = "en-US" }
+    u.rate = VO.ko ? 1.05 : 0.92; u.pitch = 0.85; u.volume = 1
+    if let o = o { // 선택 인자 o: ATC 관제소별 음성 (기존 호출은 영향 없음)
+        if let v = o.voice { u.voice = v; u.lang = v.lang }; if let r = o.rate, r != 0 { u.rate = r }; if let p = o.pitch, p != 0 { u.pitch = p }
+        if let e = o.onend { u.onend = e; u.onerror = e }
+    }
+    ss.speak(u); return true
+}
+func brgTo() -> (d: Double, b: Double) {
+    let rw = RW[st.tgt]
+    var tg: XZPos? = nil
+    if CFG.free { tg = nil } else if st.pax != 0 { tg = !st.air ? tgGate() : nil } else { tg = (BK != nil && BK!.on == 0) ? bkTarget() : nil }
+    let tx: Double = tg != nil ? tg!.x : rw.x, tz: Double = tg != nil ? tg!.z : rw.z
+    let dx = tx - P.position.x, dz = tz - P.position.z
+    return (hypot(dx, dz, 0), jsMod(atan2(dx, -dz) * 57.2958 + 360, 360))
+}
+
+func apTo() { ap.hdgT = jsMod(jsRound(brgTo().b / 5) * 5, 360); toast(ap.on != 0 ? "AP 방향 → " + RW[st.tgt].sn : "방향 목표만 설정 (AP 켜면 현재 방향으로 재설정)", ap.on != 0 ? "g" : "") }
+func ffT() {
+    ff = ff == 1 ? 2 : ff == 2 ? 4 : 1
+    if ff > 1 && slow != 0 { slowT() }
+    DOM("tbff").toggle("on", ff > 1); DOM("tbff").textContent = ff > 1 ? jsNumberString(ff) + "x" : ""
+    toast(ff > 1 ? "빨리감기 " + jsNumberString(ff) + "x" : "정상 속도")
+}
+func slowT() {
+    if slow == 0 && ff > 1 { ff = 1; DOM("tbff").classes.remove("on"); DOM("tbff").textContent = "" }
+    slow = Double(Int(slow) ^ 1); DOM("sm").style["display"] = slow != 0 ? "block" : "none"; DOM("tbs").toggle("on", slow != 0)
+    toast(slow != 0 ? "슬로모션 0.25x" : "정상 속도")
+}
+func muteT() {
+    snd.initAudio(); snd.setMute(!snd.mute); DOM("tbm").textContent = ""; DOM("tbm").dataset["ic"] = snd.mute ? "mute" : "snd"; DOM("tbm").toggle("mt", snd.mute)
+}
+func ejectBtn() {
+    if st.dead || st.ej { return }
+    let n = performanceNow()
+    if n - st.ejArm > 2200 { st.ejArm = n; toast("비상탈출 — 2초 안에 한 번 더 누르면 사출", "w"); return }
+    st.ej = true; ap.on = 0; st.assist = 0; let o = makePilot()
+    P.updateMatrixWorld(true); o.position.copy(P.localToWorld(V3(0, 2.1, -13))); o.quaternion.copy(P.quaternion); S.add(o); let up = V3(0, 1, 0).applyQuaternion(P.quaternion)
+    pil = Pilot(o: o, v: st.v.clone().multiplyScalar(0.6).addScaledVector(up, 32), t: 0, ch: 0); cm = 3; toast("사출! 좌석 로켓 점화", "w")
+}
+func destroyPart(_ k: String) {
+    snd.initAudio()
+    if k == "e0" { killEng(0) } else if k == "e1" { killEng(1) } else if k == "w0" { killWing(0) } else if k == "w1" { killWing(1) } else if k == "t" { killTail() } else if k == "f" { crash("기체 폭발") }
+}
+
+/* ===================== 물리 ===================== */
+/* 지상 속도 제한(실제 운항 관행): 유도로 30kt · 계류장 15kt · 스탠드 접근 5kt */
+func txLim(_ p: V3) -> Double {
+    var d = 1e9
+    for g in GS { let q = hypot(p.x - g.x, p.z - g.z, 0); if q < d { d = q } }
+    return d < 45 ? 2.6 : d < 130 ? 7.7 : 15.4
+}
+func step(_ dt: Double) {
+    if st.dead { return }
+    let p = P.position, v = st.v, at = att()
+    let gh = Swift.max(0, terrain(p.x, p.z)), down = st.gd > 0.8, H = down ? HG : HB, agl = p.y - gh - H
+    let tn = performanceNow() / 1000, wk = cl((agl - 10) / 150, 0, 1)
+    let wnd: V3
+    if let wx = WX { wnd = wx.vec(T3, p, tn, agl, wk) }
+    else { wnd = T3.set(5 + sin(tn * 0.7) * 1.5 + sin(tn * 2.3), sin(tn * 1.9) * 0.8, sin(tn * 1.1)).multiplyScalar(wk) }
+    let va = v.clone().sub(wnd), spd = Swift.max(va.length(), 0.1), m = EM + st.fuel + Double(Int(st.pax)) * 95
+    st.fp += cl(st.flap - st.fp, -dt * 0.25, dt * 0.25); st.sp += cl(st.spl / 3 - st.sp, -dt * 2, dt * 2); if agl > 3 { st.rev = 0 }
+    let f = Vf.set(0, 0, -1).applyQuaternion(P.quaternion), u = Vu.set(0, 1, 0).applyQuaternion(P.quaternion), r = Vr.set(1, 0, 0).applyQuaternion(P.quaternion)
+    let I = inp()
+    if ap.on != 0 {
+        let gp = gyro.enabled ? gyro.p : 0, gr = gyro.enabled ? gyro.r : 0
+        let key = ["KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].contains(where: { kd($0) }) || (dr.on != 0 && cm != 2 && Swift.max(abs(dr.x), abs(dr.y)) > 0.15)
+        ap.gy = Swift.max(abs(gp), abs(gr)) > 0.45 ? ap.gy + dt : 0
+        ap.ky = key ? ap.ky + dt : 0
+        if ap.ky > 0.5 || ap.gy > 0.5 { apOff("AP 해제 — 수동 조종") } else if st.stall { apOff("AP 해제 — 실속! 직접 회복해") }
+    }
+    var tg = InpState(p: 0, r: 0, y: 0); var ta: TAR? = nil
+    if ap.navArm != 0 && st.air && agl > 25 { ap.navArm = 0; apNavT() }
+    if ap.on != 0 && ap.appr == 0 && ap.nav != 0 { lnav(p, at) }
+    if ap.on != 0 {
+        ta = apTA(p, v, at)
+        if let t = ta, ap.appr != 0, t.ex > 0 { ap.appr = 0; ap.vs = 0; ap.altT = p.y + 250; ap.hdgT = t.h != nil ? t.h! : at.hd; goAround("지형·장애물 — 접근 중단, 복행") }
+    }
+    if ap.on != 0 && ap.appr != 0 {
+        let q = ils(), gsp = Swift.max(30, hypot(v.x, v.z, 0)), trk = atan2(v.x, -v.z) * 57.2958, drift = jsMod(trk - at.hd + 540, 360) - 180, ax = abs(q.x)
+        ap.xi = 0
+        /* 접근 속도: 기종·현재 무게의 착륙 형상 실속속도 x1.3 (먼 거리에서는 +5m/s 에서 서서히 줄임). 고정 70 m/s 가 아님 */
+        let vs0 = sqrt(2 * (EM + st.fuel + Double(Int(st.pax)) * 95) * G / (1.225 * WA * 2.3)), vrf = cl(vs0 * 1.3, 48, 85), eg = q.h - q.gs
+        /* 중심선: 단거리에서는 가로 이동 명령 각도를 제한(짧은 최종에서 급선회 방지) */
+        let lim = cl(q.d / 250, 6, 30), want = cl(-q.x * 0.05, -lim, lim); ap.hdgT = jsMod(want - cl(drift, -15, 15) + 360, 360)
+        ap.spdT = q.h < 15 ? vrf - 3 : vrf + cl((q.h - 30) / 60, 0, 1) * 5
+        /* 글라이드슬로프: 비례 + 적분(맞바람·뒷바람으로 계속 쌓이는 오차 제거), 15m 이하는 부드러운 플레어 */
+        ap.gi = q.h < 40 ? ap.gi : cl(ap.gi + (-eg) * 0.004 * dt, -1.5, 1.5)
+        ap.vs = q.h < 15 ? -(0.7 + q.h * 0.16) : cl(-gsp * 0.0524 - eg * 0.12 + ap.gi, -7, 2)
+        /* 불안정 접근: 낮은 고도에서 활공각 이탈이 크면 복행 */
+        if q.h < 70 && q.h > 20 && abs(eg) > 50 { ap.appr = 0; ap.altT = p.y + 300; ap.hdgT = 0; ap.vs = 0; goAround("불안정 접근 — 복행") }
+        if q.h < 60 && q.h > 15 && ax > q.rw.w * 0.45 { ap.appr = 0; ap.altT = p.y + 300; ap.hdgT = 0; ap.vs = 0; goAround("ILS 이탈 — 복행") }
+    }
+    if ap.on != 0 && ap.vsOn != 0 && ap.appr == 0 && ((ap.vsSel > 0.3 && p.y >= ap.altT - 15) || (ap.vsSel < -0.3 && p.y <= ap.altT + 15)) { ap.vsOn = 0 }
+    if ap.on != 0 {
+        let gam = asin(cl(v.y / spd, -1, 1))
+        let taUrgent = ta != nil && ta!.ex > 0
+        let vsIn: Double = taUrgent ? ta!.vs : ap.appr != 0 ? ap.vs : ap.vsOn != 0 ? ap.vsSel : cl((ap.altT - p.y) * 0.1, ap.exp != 0 ? -12 : -7, ap.exp != 0 ? 14 : 9)
+        let vsT = apVs(vsIn, taUrgent || ap.appr != 0, dt, v.y), gtt = asin(cl(vsT / spd, -0.3, 0.3))
+        ap.i = cl(ap.i + (gtt - gam) * 0.3 * dt, -0.3, 0.3)
+        tg.p = cl(2 * (gtt - gam) + ap.i + 0.8 * (1 / Swift.max(0.5, cos(at.bk)) - 1), -1, 1) /* 선회 중 양력 손실 보상(경사 25도 약 +.08) */
+        do {
+            let nw = performanceNow(), dh: Double = (ap.hp == nil || nw - ap.hpt > 300) ? 0 : jsMod(at.hd - ap.hp! + 540, 360) - 180
+            ap.hr = ap.hr + ((dh / Swift.max(dt, 0.001)) - ap.hr) * Swift.min(1, dt * 3); ap.hp = at.hd; ap.hpt = nw
+        } /* 방향 변화율(도/초, 완화) — 목표 방향 직전 경사를 미리 줄임 */
+        let taH: Double? = ta != nil ? ta!.h : nil
+        let hTgt: Double = taH != nil ? taH! : ap.hdgT + (FlightPath != nil ? FlightPath!.wcaAppr() : 0)
+        let he = jsMod(hTgt - at.hd + 540, 360) - 180
+        let ffb: Double = (taH != nil || FlightPath == nil) ? 0 : FlightPath!.ff()
+        let bt = cl(he * 0.8 + ffb - (ffb != 0 ? 0 : 2.5 * ap.hr), -(ffb != 0 ? 25 : 28), ffb != 0 ? 25 : 28); tg.r = cl((bt - at.bk * 57.3) * 0.06, -1, 1)
+        if st.ps == nil { st.ps = spd }
+        let ac = (spd - st.ps!) / Swift.max(dt, 0.001); st.ps = spd; st.sa += (ac - st.sa) * Swift.min(1, dt * 2)
+        if ap.noAt == 0 {
+            let capOn = ap.nav != 0 && ap.cap != nil && ap.cap! != 0
+            let sT: Double = capOn ? Swift.min(ap.spdT, ap.cap!) : ap.spdT
+            let tgt: Double = cl(0.2 + 0.05 * (sT - st.ias) - 0.25 * st.sa + (ap.appr != 0 ? 0 : vsT * 0.012), 0, 1)
+            st.thr += (tgt - st.thr) * dt
+        }
+        if ap.appr != 0 && agl < 8 { st.thr = Swift.max(0, st.thr - dt) }
+        if taUrgent { st.thr += (1 - st.thr) * Swift.min(1, dt * 2) }
+    }
+    else if !st.ej {
+        tg = I
+        if kd("KeyR") || kd("ShiftLeft") || kd("ShiftRight") { st.thr = Swift.min(1, st.thr + dt * 0.35) }
+        if kd("KeyF") || kd("ControlLeft") || kd("ControlRight") { st.thr = Swift.max(0, st.thr - dt * 0.35) }
+    }
+    if st.roll != 0 {
+        let q = ils(), hd = jsMod(at.hd + 180, 360) - 180
+        tg.y = cl((cl(-q.x * 0.5, -6, 6) - hd) * 0.12 - v.x * 0.01, -1, 1)
+        if spd < 30 { st.rev = 0; st.thr = 0 }
+        if spd < 2 || I.y != 0 || st.air { st.roll = 0 }
+    }
+    let k6 = Swift.min(1, dt * 6); ctl.p += (tg.p - ctl.p) * k6; ctl.r += (tg.r - ctl.r) * k6
+    ctl.y += ((st.ej ? 0 : st.roll != 0 ? tg.y : I.y) - ctl.y) * k6
+    // 엔진
+    var th = [0.0, 0.0]
+    for i in 0..<2 {
+        if EW[i] <= 0 { st.cut[i] = 1 }
+        let dead = st.cut[i] != 0 || ew(i) == 0
+        let t2: Double = dead ? 0 : (0.2 + 0.8 * cl(st.thr + st.td[i], 0, 1)) * (st.fire[i] > 0.6 ? 0.5 : 1)
+        st.n1[i] += (t2 - st.n1[i]) * Swift.min(1, dt * (t2 > st.n1[i] ? 0.16 : 0.28)); th[i] = Swift.max(0, (st.n1[i] - 0.2) / 0.8)
+    }
+    for i in 0..<2 {
+        if st.fire[i] > 0 {
+            if st.cut[i] == 0 { st.fire[i] = Swift.min(1, st.fire[i] + dt * 0.045) } else { st.fire[i] = Swift.max(0.001, st.fire[i] - dt * 0.008) }
+            if st.fire[i] >= 1 { st.ft[i] += dt; if st.ft[i] > 9 { toast("화재로 날개 구조 파손!", "w"); killWing(i) } } else { st.ft[i] = 0 }
+        }
+    }
+    if st.fsys {
+        let c0f: Double = st.cut[0] != 0 ? 0 : EW[0] * (0.05 + 1.1 * th[0]), c1f: Double = st.cut[1] != 0 ? 0 : EW[1] * (0.05 + 1.1 * th[1])
+        st.fuel = Swift.max(0, st.fuel - FB * (c0f + c1f) * dt)
+        if st.fuel == 0 && !(st.cut[0] != 0 && st.cut[1] != 0) { st.cut = [1, 1]; toast("연료 고갈 — 엔진 정지!", "w") }
+    }
+    // 공력
+    let rho = 1.225 * exp(-Swift.max(p.y, 0) / 8500), qd = 0.5 * rho * spd * spd, vf = va.dot(f), vu = va.dot(u), vr = va.dot(r), al = atan2(-vu, Swift.max(vf, 1)), be = atan2(vr, Swift.max(vf, 1)), fi = Int(floor(st.fp))
+    let c0 = 0.2 + FL[fi] + (FL[Swift.min(3, fi + 1)] - FL[fi]) * (st.fp - Double(fi)), lw = (st.wing[0] != 0 ? 0.5 : 0.1) + (st.wing[1] != 0 ? 0.5 : 0.1)
+    var CL = c0 + 5 * al; if al > 0.3 { CL = c0 + 1.5 - 7 * (al - 0.3) }; if al < -0.25 { CL = c0 - 1.25 + 2.5 * (al + 0.25) }
+    let gndNow = p.y < gh + H + 0.6; CL = cl(CL, -0.9, 2.3) * lw * (1 - (gndNow ? 0.85 : 0.35) * st.sp); st.ias = spd * sqrt(rho / 1.225)
+    let ge = pow(16 * Swift.max(agl + 3, 3) / 32, 2), gk = ge / (1 + ge); st.stall = al > 0.3 && spd > 25 && agl > 8
+    var CD: Double = CD0 + CDI * CL * CL * gk
+    CD += st.sp * 0.15; CD += st.gd * 0.02; CD += st.fp * 0.012
+    CD += pow(Swift.max(0, spd / (340.3 - 0.0045 * Swift.min(p.y, 11000)) - 0.8) / 0.1, 2) * 0.05
+    CD += (2 - st.wing[0] - st.wing[1]) * 0.03; CD += (st.tail != 0 ? 0 : 0.02)
+    let mach = spd / (340.3 - 0.0045 * Swift.min(Swift.max(p.y, 0), 11000)), Tt = (th[0] * EW[0] + th[1] * EW[1]) * TT * pow(rho / 1.225, 0.75) * (1 - TMK * Swift.min(mach, 0.85))
+    st.gT = cl(qd * WA * CL / m / G, -1.5, 4)
+    AC.set(0, -G, 0).addScaledVector(Ld.copy(u).addScaledVector(va, -u.dot(va) / (spd * spd)).normalize(), qd * WA * CL / m).addScaledVector(f, Tt * (st.rev != 0 ? -0.4 : 1) / m).addScaledVector(va, -qd * WA * CD / m / spd).addScaledVector(r, -qd * WA * 0.9 * be / m)
+    if gndNow && st.ias < VR && AC.y > 0 { AC.y = 0 }; v.addScaledVector(AC, dt); if gndNow && st.ias < VR && v.y > 0 { v.y = 0 }; p.addScaledVector(v, dt)
+    // 회전
+    let eff = cl(st.ias / 85, 0, 1.3), ef = st.tail != 0 ? 1.0 : 0.12, gnd = p.y < gh + H + 0.6, sf = gnd ? 0 : Swift.min(1, spd / 60) * st.tail, atr = cl((m * G / Swift.max(qd * WA, 1) - c0) / 5, -0.1, 0.25)
+    var pt: Double = cl(ctl.p + st.trim, -1, 1) * 0.5 * eff * ef - (al - atr) * 1.3 * sf
+    pt += (st.tail != 0 ? 0 : -0.22 + sin(performanceNow() / 700) * 0.15)
+    if gnd && st.ias < VR && pt > 0 { pt = 0 }
+    if st.stall { shake = Swift.max(shake, 0.1); st.wd = st.wd + (sin(performanceNow() / 340) * 0.3 - st.wd) * dt * 2 } else { st.wd = st.wd * exp(-dt * 2) }
+    let onG = gnd && !st.air
+    var rl: Double = 0
+    if !onG {
+        rl = -ctl.r * 0.7 * Swift.max(eff, 0.3)
+        rl += (st.stall ? st.wd * 0.35 : 0)
+        rl += be * 0.7 * sf
+        rl += ((st.assist != 0 && ap.on == 0 && tg.r == 0 && !st.ej && !gnd && abs(at.bk) < 0.6) ? at.bk * 0.5 : 0)
+        rl += (st.wing[0] != 0 ? 0 : 1.1); rl -= (st.wing[1] != 0 ? 0 : 1.1)
+    }
+    var yw: Double = -ctl.y * 0.25 * eff * ef + ctl.r * 0.04 * eff * sf
+    yw -= be * 1.5 * sf
+    yw -= (th[0] * EW[0] * EA[0] - th[1] * EW[1] * EA[1]) * 0.1
+    let yg: Double
+    if onG { yg = cl(ctl.y + ctl.r * 0.9, -1, 1) * 0.5 * Swift.min(1, spd / 5) * (spd > 45 ? Swift.max(0.25, 1 - (spd - 45) / 70) : 1) }
+    else { yg = gnd ? (ctl.y + ctl.r * 0.7) * 0.45 * Swift.min(1, spd / 12) : 0 }
+    yw -= yg
+    st.wp += (pt - st.wp) * Swift.min(1, dt * 2); st.wr += (rl - st.wr) * Swift.min(1, dt * 2.4); st.wy += (yw - st.wy) * Swift.min(1, dt * 3)
+    P.quaternion.multiply(QT().setFromEuler(Euler(st.wp * dt, st.wy * dt, st.wr * dt))).normalize()
+    if p.y > st.maxAlt { st.maxAlt = p.y }
+    if hitCity(p) { crash("건물에 충돌했다"); return }
+    // 지면
+    let gy = gh + H
+    if !st.air && (agl > 4 || (agl > 0.3 && v.y > 0.1 && st.ias >= VR * 0.8)) { st.air = true; st.landed = nil; routeSet(); if st.hasTO == 0 { st.hasTO = 1; toast("이륙 성공! G로 기어를 올릴 수 있다", "g") } }
+    if p.y <= gy {
+        var bnc = 0.0; let sink = -v.y, a1 = att(), bk = abs(a1.bk * 57.3), rwy = rwAt(p.x, p.z, LAND.rwMargin), onRw = rwy != nil
+        if terrain(p.x, p.z) <= 0.05 { p.y = gy; splash(p, 2.2); crash("바다에 추락했다"); return }
+        if st.air {
+            let sMax = down ? LAND.sinkDown : LAND.sinkBelly, oS = down ? LAND.offSink : LAND.offSinkBelly, oV = down ? LAND.offSpd : LAND.offSpdBelly
+            if sink > sMax || bk > LAND.bank || a1.pi < LAND.nose || (!onRw && (sink > oS || spd > oV)) {
+                crash(sink > sMax ? "착지 충격 과다 (하강률 " + jsNumberString(jsRound(sink * 196.85)) + "fpm)" : bk > LAND.bank ? "기울어진 채 착지" : a1.pi < LAND.nose ? "기수부터 접지" : spd > oV + 10 ? "지형(산)에 고속 충돌" : "비상착륙 실패 (충격 과다)"); return
+            }
+            if ap.on != 0 && ap.appr != 0 { st.roll = 1; st.brake = 1; st.rev = 1; st.spl = 3; st.thr = 0.5 }
+            for w in st.sus { w.v += sink * 0.8 }; st.gv -= sink * 4; tireSmoke(8 + Int(sink * 3), Swift.min(2.2, 0.7 + sink * 0.18))
+            st.air = false; bnc = sink > 1.8 && st.spl == 0 ? Swift.min(sink * 0.2, 1.1) : 0; ap.on = 0; ap.appr = 0; ap.navArm = 0; st.sink = sink; snd.touch(sink / 10); em(V3(p.x, gy - H + 0.6, p.z), rv(6).add(V3(0, 4, 0)), 1.5, rnd(8, 14), 0)
+            let emg = st.cut[0] != 0 || st.cut[1] != 0 || st.tail == 0 || st.wing[0] == 0 || st.wing[1] == 0, perfect = sink <= 3.2 && bk <= 6 && onRw && abs(p.x - rwy!.x) < rwy!.w * 0.3
+            let ti = onRw ? (emg ? (perfect ? "기적의 비상 착륙 성공!" : "착륙 성공") : perfect ? "완벽한 착륙!" : sink > 3.5 ? "거친 착륙" : "착륙 성공") : "비상착륙 성공"
+            let lf = apD(apIx(p.x, p.z)).fee; if onRw && !CFG.free && st.pax != 0 { MONEY -= lf; LED.fee += lf; sv() }
+            var ld = onRw ? rwy!.name + "에 접지했다. " + (!CFG.free && st.pax != 0 ? "착륙료 -$" + toLocale(lf) + ". " : "") : "활주로 밖에 비상착륙했다. "
+            ld += (emg ? "손상된 기체를 끝까지 제어해 냈다. " : ""); ld += (down ? "" : "(동체 착륙) ")
+            st.landed = LandedInfo(t: ti, d: ld, tone: perfect ? "g" : "y", shown: false)
+            toast(ti + " · 하강률 " + jsNumberString(jsRound(sink * 196.85)) + "fpm — B로 브레이크", perfect ? "g" : "w")
+        }
+        p.y = gy; if v.y < 0 { v.y = bnc }
+        let fh = Vh.set(f.x, 0, f.z).normalize(), vF = v.x * fh.x + v.z * fh.z, txl: Double = (!onRw && pvAt(p.x, p.z)) ? txLim(p) : 0, sx = v.x - fh.x * vF, sz = v.z - fh.z * vF, vh0 = hypot(v.x, v.z, 0)
+        let idleT = (th[0] + th[1]) < 0.06, rest = idleT && vh0 < 2.5, stl = idleT && vh0 < 0.35, kk = exp(-dt * (rest ? 20 : down ? 8 : 1.5))
+        var dec0: Double = 0.025 * G + ((txl != 0 && vF > txl) ? (vF - txl) * 1.2 + 0.5 : 0)
+        dec0 += (st.brake != 0 ? 0.45 * G : 0); dec0 += (down ? 0 : 0.5 * G); dec0 += (onRw || pvAt(p.x, p.z) ? 0 : 0.08 * G); dec0 += (rest ? 0.3 * G : 0)
+        let dec = dec0 * dt, nf = vF > 0 ? Swift.max(0, vF - dec) : Swift.min(0, vF + dec)
+        v.set(fh.x * nf + sx * kk, 0, fh.z * nf + sz * kk); E.setFromQuaternion(P.quaternion, .YXZ); E.z *= exp(-dt * 4); if E.x < 0 || spd < 55 { E.x *= exp(-dt * 3) }
+        if E.x > 0.19 && st.ts == 0 { st.ts = 1; toast("꼬리 접촉 위험! 기수를 너무 높이 들었다", "w") }
+        if E.x < 0.12 { st.ts = 0 }; E.x = Swift.min(E.x, 0.2)
+        if stl { E.x *= exp(-dt * 10); E.z *= exp(-dt * 10); if abs(E.x) < 2e-4 { E.x = 0 }; if abs(E.z) < 2e-4 { E.z = 0 } }
+        P.quaternion.setFromEuler(E); if stl && !st.ej { v.set(0, 0, 0); st.wp = 0; st.wr = 0; st.wy = 0 }
+        if !down && spd > 8 { for _ in 0..<2 { em(P.position.clone().add(V3(rnd(-2, 2), -H + 0.4, rnd(-3, 6))), rv(6).add(V3(0, 4, 0)), 0.4, rnd(1, 2.5), 1) } }
+        if !onRw && !pvAt(p.x, p.z) && spd > (down ? LAND.rollOff : LAND.rollOffBelly) { crash("활주로를 이탈해 고속으로 충돌했다"); return }
+        if let l = st.landed, !l.shown, spd < 1.5 { l.shown = true; msg(l.t, l.d, l.tone) }
+    }
+}
+
+/* ===================== 효과/잔해 ===================== */
+func fx(_ dt: Double) {
+    if fl.intensity > 0.01 { fl.intensity *= exp(-dt * 2.5) }; if shake > 0.005 { shake = Swift.max(0, shake - dt * 2.4) }
+    if !st.dead {
+        P.updateMatrixWorld(true)
+        if APU.n > 0.02 && GFX != "low" && !(cm == 1 && !st.dead) && R.canCopyFramebuffer {
+            if HZ == nil { hazeInit() }
+            if let hz = HZ, !hz.bad {
+                let u = hz.mat.uniforms, m = hz.m
+                fus.localToWorld(hz.p.set(0, 0.1, 10.95)); hz.d.set(0, 0, 1).transformDirection(fus.matrixWorld); m.position.copy(hz.p).addScaledVector(hz.d, 1.3); m.position.y += 0.35; m.quaternion.copy(C.quaternion); m.scale.set(2.4, 2.4, 1)
+                let dist = m.position.distanceTo(C.position), pxm = Double(R.domElementHeight) / (2 * Swift.max(1, dist) * tan(C.fov * Double.pi / 360)); m.visible = dist < 300
+                u["uPx"]?.value = cl(0.05 * pxm, 1, 16); u["uFade"]?.value = cl(APU.n, 0, 1); u["uTime"]?.value = performanceNow() / 1000
+            }
+        } else if let hz = HZ { hz.m.visible = false }
+        for i in 0..<2 {
+            let f = st.fire[i]; let ek = f > 0 && ew(i) != 0 ? engPick(i) : -1
+            if ek >= 0 {
+                engO[ek].g.getWorldPosition(T1)
+                for _ in 0..<Int(ceil(f * 3)) { em(T1.clone().add(rv(0.8)), st.v.clone().multiplyScalar(0.08).add(V3(rnd(-2, 2), rnd(0, 3), rnd(-2, 2))), rnd(0.5, 1), rnd(2, 4) * (0.6 + f), 1) }
+                em(T1, st.v.clone().multiplyScalar(0.05).add(V3(0, 2, 0)), rnd(2, 3.5), rnd(4, 8), 0)
+            }
+        }
+        for k in ["w0", "w1", "t"] {
+            if stump[k]!.visible && random() < 0.7 {
+                stump[k]!.getWorldPosition(T2); em(T2, st.v.clone().multiplyScalar(0.05).add(V3(0, 3, 0)), rnd(0.4, 0.8), rnd(3, 6), 1); em(T2, st.v.clone().multiplyScalar(0.05).add(V3(0, 3, 0)), rnd(2, 3.5), rnd(6, 12), 0)
+            }
+        }
+    }
+    for q in PT {
+        if q.life <= 0 { continue }
+        q.life -= dt; if q.life <= 0 { q.s.visible = false; continue }
+        let a = q.life / q.max
+        q.v.y -= q.g * dt; q.v.multiplyScalar(Swift.max(0, 1 - dt * q.d)); q.s.position.addScaledVector(q.v, dt)
+        partLook(q, a, dt)
+    }
+    var i = SWV.count - 1
+    while i >= 0 {
+        let s = SWV[i]; s.life -= dt
+        if s.life <= 0 { S.remove(s.m); s.m.material.dispose(); SWV.remove(at: i); i -= 1; continue }
+        s.m.scale.addScalar(s.sp * dt); if !s.flat { s.m.lookAt(C.position) }; (s.m.material as! MeshBasicMaterial).opacity = s.life / s.max * 0.8
+        i -= 1
+    }
+    var ax = 0.0, ay = 0.0, az = 0.0, n = 0.0
+    i = DB.count - 1
+    while i >= 0 {
+        let d = DB[i]; d.t += dt; let o = d.o
+        if d.t > 45 && d.keep == 0 { S.remove(o); DB.remove(at: i); resFree([o]); i -= 1; continue }
+        let ht = terrain(o.position.x, o.position.z), gh2 = Swift.max(0, ht), gnd = o.position.y <= gh2 + 0.8 && d.v.y <= 0
+        if n < 6 { ax += o.position.x; ay += o.position.y; az += o.position.z; n += 1 }
+        if !gnd {
+            d.v.y -= 9.81 * dt; d.v.multiplyScalar(1 - dt * 0.08); o.position.addScaledVector(d.v, dt); o.rotation.x += d.w.x * dt; o.rotation.y += d.w.y * dt; o.rotation.z += d.w.z * dt
+            if o.position.y <= gh2 + 0.8 {
+                o.position.y = gh2 + 0.8
+                if d.hit == 0 && -d.v.y > 10 { d.hit = 1; if ht <= 0.05 { splash(o.position, d.sec * 1.1); d.burn = 0 } else { boom(o.position, d.sec, ZERO) } }
+                d.v.y = abs(d.v.y) * 0.15; d.v.x *= 0.5; d.v.z *= 0.5; d.w.multiplyScalar(0.3)
+            }
+        } else { d.v.multiplyScalar(exp(-dt * 2)); o.position.addScaledVector(d.v, dt); o.position.y = gh2 + 0.8 }
+        if d.burn != 0 && (d.keep != 0 ? WF.i > 0.02 : d.t < 30) && random() < (d.keep != 0 ? 0.4 * Swift.min(1, WF.i + 0.2) : 0.4) {
+            em(o.position.clone().add(rv(1.5)), V3(rnd(-1, 1), rnd(1, 4), rnd(-1, 1)), rnd(0.5, 1), rnd(3, 6), 1)
+            if random() < 0.6 { em(o.position, V3(0, 3, 0), rnd(2, 4), rnd(6, 12), 0) }
+        }
+        i -= 1
+    }
+    if st.dead && n != 0 { wreck.lerp(T1.set(ax / n, ay / n, az / n), Swift.min(1, dt * 4)) }
+    if let pl = pil {
+        pl.t += dt; let o = pl.o, pg = Swift.max(0, terrain(o.position.x, o.position.z))
+        if pl.ch == 0 {
+            pl.v.y -= G * dt
+            if pl.t < 0.7 { for _ in 0..<3 { em(o.position, V3(rnd(-2, 2), -12, rnd(-2, 2)), 0.5, rnd(2, 4), 1) } }
+            if pl.t > 2.2 && pl.d == 0 {
+                pl.d = 1
+                if o.position.y - pg > 25 { pl.ch = 1; let c = makeChute(); c.scale.setScalar(0.1); o.add(c); pl.c = c; pilotPose(o, 1); toast("낙하산 전개!", "g") }
+                else { toast("고도 부족 — 낙하산이 펴지지 않았다", "w") }
+            }
+        } else {
+            pl.v.y += (-5.5 - pl.v.y) * Swift.min(1, dt * 1.5); pl.v.x *= exp(-dt * 0.5); pl.v.z *= exp(-dt * 0.5); pl.c!.scale.setScalar(Swift.min(1, pl.c!.scale.x + dt)); o.quaternion.slerp(UPQ, Swift.min(1, dt * 1.2))
+        }
+        o.position.addScaledVector(pl.v, dt)
+        if o.position.y <= pg && pl.end == 0 {
+            pl.end = 1; o.position.y = pg; pl.v.set(0, 0, 0); let w = terrain(o.position.x, o.position.z) <= 0.05
+            if pl.ch != 0 { msg("탈출 성공", w ? "바다에 착수했다. 구조를 기다리자." : "낙하산으로 무사히 착지했다.", "g") } else { msg("탈출 실패", "고도가 부족했다.", "r") }
+        }
+    }
+}
+
+/* ===================== 카메라 ===================== */
+func camProj(_ f: Double, _ n0: Double) {
+    var n = n0; if n >= 1 { n = Swift.max(1, Swift.min(14, (C.position.y - 3) * 0.02)) }
+    if abs(C.fov - f) > 0.01 || C.near != n { C.fov = f; C.near = n; C.updateProjectionMatrix() }
+}
+func fcT() {
+    fc = Double(Int(fc) ^ 1); DOM("tbf").toggle("on", fc != 0); DOM("fcp").style["display"] = fc != 0 ? "grid" : "none"
+    if fc != 0 {
+        let d = C.getWorldDirection(V3()); fcP.copy(C.position); fcY = atan2(-d.x, -d.z); fcPt = asin(cl(d.y, -1, 1)); toast("프리캠 — 드래그=시점, 버튼=이동, ＋/－·핀치=속도 (기체는 계속 비행)", "g")
+    } else { fcM.f = 0; fcM.r = 0; fcM.u = 0; toast("프리캠 해제") }
+}
+func fcU(_ dt: Double) {
+    DOM("cp").style["display"] = "none"; if !st.dead { fus.visible = true }; if let ck = CK { ck.G.visible = false }; camProj(62, 1); P.updateMatrixWorld(true)
+    let cp = cos(fcPt), v = fcS * dt, f = fcM.f * v, r = fcM.r * v
+    fcP.x += -sin(fcY) * cp * f + cos(fcY) * r; fcP.z += -cos(fcY) * cp * f - sin(fcY) * r; fcP.y += sin(fcPt) * f + fcM.u * v
+    let gy = Swift.max(0, terrain(fcP.x, fcP.z)) + 2; if fcP.y < gy { fcP.y = gy }
+    C.position.copy(fcP); C.quaternion.copy(HQ.setFromEuler(HE.set(fcPt, fcY, 0, .YXZ))); C.up.set(0, 1, 0)
+}
+func camU(_ dt: Double) {
+    if fc != 0 { fcU(dt); return }
+    if let pl = pil, cm == 3 {
+        if let ck = CK { ck.G.visible = false }; camProj(62, 1); C.position.copy(pl.o.position).add(T1.set(0, 3.2, 11).multiplyScalar(ZM.e)); T2.copy(pl.o.position); T2.y += pl.ch != 0 ? 3.2 : 1.3; C.lookAt(T2); return
+    }
+    if cm == 3 { cm = 0 }
+    let mode = st.dead ? 2.0 : cm
+    if mode == 1 && ckF != 1 { DOM("tb").classes.insert("fold"); DOM("tbc").textContent = "▼" }
+    ckF = mode; DOM("cp").style["display"] = mode == 1 && !matchMedia("(pointer:fine)") ? "block" : "none"; if !st.dead { fus.visible = mode != 1 }; if let ck = CK { ck.G.visible = mode == 1 }
+    P.updateMatrixWorld(true); let foc = st.dead ? wreck : P.position
+    if mode == 1 {
+        let asp = innerWidth / innerHeight; var fv = 72.0; if asp < 1.25 { fv = Swift.min(98, 2 * atan(tan(33 * Double.pi / 180) * 1.25 / asp) * 57.2958) }
+        fv = 2 * atan(tan(fv * Double.pi / 360) / ZM.f) * 57.2958; camProj(fv, 0.2)
+        C.position.copy(P.localToWorld(T1.set(0, 2.6, -13.25))); C.quaternion.copy(P.quaternion).multiply(HQ.setFromEuler(HE.set(LK.p - 0.12, LK.y, 0, .YXZ)))
+        do {
+            let tt = performanceNow() * 0.001, sp = Swift.min(1, st.v.length() / 160), vb = (st.air ? 0.0012 : 0.0009) * sp
+            C.position.add(T1.set(sin(tt * 23) * vb + sin(tt * 9.1) * vb * 0.8, sin(tt * 31) * vb * 1.3, 0).applyQuaternion(C.quaternion)); C.rotateZ(sin(tt * 0.35) * 0.004 * sp)
+        }
+    } else {
+        camProj(62, 1)
+        if mode == 0 { cq.slerp(P.quaternion, 1 - exp(-dt * 6)); C.position.copy(T1.set(0, 5.5, 32).multiplyScalar(ZM.c).applyQuaternion(cq).add(P.position)); C.up.set(0, 1, 0) }
+        else { let d = st.dead ? Swift.max(orb.d, 70) : orb.d; C.position.set(sin(orb.y) * cos(orb.p), sin(orb.p), cos(orb.y) * cos(orb.p)).multiplyScalar(d).add(foc) }
+        let gy = Swift.max(0, terrain(C.position.x, C.position.z)) + 2; if C.position.y < gy { C.position.y = gy }
+        if mode == 0 { C.lookAt(T2.set(0, 1.5, -40).applyQuaternion(cq).add(P.position)) } else { C.lookAt(foc) }
+    }
+    if shake > 0.01 { C.position.x += (random() - 0.5) * shake * 1.6; C.position.y += (random() - 0.5) * shake * 1.6; C.position.z += (random() - 0.5) * shake * 1.6 }
+}
+
+/// 원본 06 의 최상위 실행 코드 (링 메시, 경로선, 탑승 버튼, 음성 선택) — Boot 에서 순서대로 호출
+func core06_init() { core06_initRings(); core06_initMi(); core06_initVO() }
