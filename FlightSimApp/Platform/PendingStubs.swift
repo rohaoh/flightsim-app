@@ -7,7 +7,6 @@ var gearG: Group = Group()
 var P: Object3D! = Group()
 func sv() {}
 
-func disAll() {}
 
 final class SndStub { func boom(_ sc: Double) {}; func alarm(_ k: String) {}; func gear() {}; var mute = false, ok = true; func initAudio() {}; func setMute(_ m: Bool) { mute = m }; func touch(_ k: Double) {}; func click() {}; func eng(_ thr: Double, _ k: Double, _ kt: Double, _ dead: Bool) {} }
 let snd = SndStub()
