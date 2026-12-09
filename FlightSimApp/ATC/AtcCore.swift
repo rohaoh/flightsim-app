@@ -161,9 +161,10 @@ final class ATCLogicT {
         if s == T.state { return true }
         let ok = (TRANS[T.state] ?? []).contains(s)
         if !ok { print("[ATC] 거부된 상태 전환", T.state, "→", s, why ?? ""); return false }
-        T.state = s; ATCManager.emit("state", ["state": s, "why": why as Any]); return true
+        let pv = T.state; T.state = s; ATCManager.emit("state", ["state": s, "why": why as Any]); if pv != s { autoPrev = pv }; return true
     }
-    func forceState(_ s: String) { T.state = s; ATCManager.emit("state", ["state": s, "why": "sync"]) }
+    var autoPrev: String? = nil   // 05-atc-auto: ATCAuto._prev
+    func forceState(_ s: String) { autoPrev = T.state; T.state = s; ATCManager.emit("state", ["state": s, "why": "sync"]) }
     func connection() -> String {
         if !T.on { return "OFF" }; if !ATCAC.ok() { return "IDLE" }; if ATCAC.dead() { return "LOST" }
         let c = CTRL[T.station]!; if c.local && ATCAC.distTo(T.airport) > RANGE_LOCAL { return "RANGE" }; return "OK"
