@@ -242,7 +242,10 @@ func gearAnim(_ dt: Double) {
     u.rate = (!st.air && !st.dead) ? st.v.length() / (0.43 * mdl.scale.x) : u.rate * Swift.max(0, 1 - dt * (st.gd < 0.97 ? 3 : 0.35)); u.spin -= u.rate * dt
     for w in u.wh { w.rotation.x = u.spin }
 }
-func flap() { if !st.dead { st.flap = Double((Int(st.flap) + 1) % 4) } }
+/// ext/70-highspeed 가 감싸므로 호출은 flapHook 를 거친다 (원본의 window.flap 대응)
+var flapHook: () -> Void = { flapBase() }
+func flap() { flapHook() }
+func flapBase() { if !st.dead { st.flap = Double((Int(st.flap) + 1) % 4) } }
 let SPLN = ["수납", "1단 (1/3)", "2단 (2/3)", "3단 (전개)"]
 func splStep(_ d: Int) {
     if st.dead { return }
@@ -766,7 +769,10 @@ func skySyncT() { SKT.real ^= 1; SKT.t = 0; toast(SKT.real != 0 ? "실제 시각
 func skyHr(_ d: Double) {
     SKT.real = 0; skyTime(SKT.h + d); var n = String(Int(floor(SKT.h))); while n.count < 2 { n = "0" + n }; toast("하늘 시각 " + n + ":00")
 }
-func brk() { st.brake = Double(Int(st.brake) ^ 1) }
+/// ext/74b-autobrake 가 감싸므로 호출은 brkHook 를 거친다 (원본의 window.brk 대응)
+var brkHook: () -> Void = { brkBase() }
+func brk() { brkHook() }
+func brkBase() { st.brake = Double(Int(st.brake) ^ 1) }
 func asst() { st.assist = Double(Int(st.assist) ^ 1); toast("안정화 보조 " + (st.assist != 0 ? "ON" : "OFF")) }
 func camN() {
     if fc != 0 { fcT(); return }
@@ -980,7 +986,10 @@ let KO: [String: String] = ["Stall, stall": "실속, 실속", "Pull up": "기수
 let WORDS: [String: String] = ["1000": "One thousand", "500": "Five hundred", "100": "One hundred", "50": "Fifty", "40": "Forty", "30": "Thirty", "20": "Twenty", "10": "Ten"]
 var said: [String: Double] = [:]
 struct SayOpts { var voice: SpeechVoice? = nil, rate: Double? = nil, pitch: Double? = nil, onend: (() -> Void)? = nil }
-@discardableResult func say(_ t: String, _ gap: Double = 4000, _ pr: Int = 1, _ o: SayOpts? = nil) -> Bool? {
+/// ext/60-tts 가 감싸므로 호출은 sayHook 를 거친다 (원본의 window.say 대응)
+var sayHook: (String, Double, Int, SayOpts?) -> Bool? = { t, g, p, o in sayBase(t, g, p, o) }
+@discardableResult func say(_ t: String, _ gap: Double = 4000, _ pr: Int = 1, _ o: SayOpts? = nil) -> Bool? { return sayHook(t, gap, pr, o) }
+func sayBase(_ t: String, _ gap: Double, _ pr: Int, _ o: SayOpts?) -> Bool? {
     let n = performanceNow()
     if snd.mute || !snd.ok || n - (said[t] ?? -1e9) < gap { return nil }
     if !VO.ready { VO.pick() }

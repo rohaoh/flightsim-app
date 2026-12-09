@@ -34,13 +34,13 @@ final class ClassList {
     unowned var owner: El
     init(_ o: El) { owner = o }
     func contains(_ c: String) -> Bool { return items.contains(c) }
-    func add(_ c: String...) { for x in c where !items.contains(x) && !x.isEmpty { items.append(x) }; domTouch() }
+    func add(_ c: String...) { for x in c where !items.contains(x) && !x.isEmpty { items.append(x) }; domTouch(); owner.notifyAttr() }
     func insert(_ c: String) { add(c) }
-    func remove(_ c: String...) { for x in c { items.removeAll { $0 == x } }; domTouch() }
+    func remove(_ c: String...) { for x in c { items.removeAll { $0 == x } }; domTouch(); owner.notifyAttr() }
     func toggle(_ c: String, _ force: Bool? = nil) -> Bool {
         let on = force ?? !items.contains(c)
         if on { if !items.contains(c) { items.append(c) } } else { items.removeAll { $0 == c } }
-        domTouch(); return on
+        domTouch(); owner.notifyAttr(); return on
     }
     func replace(_ a: String, _ b: String) { if let i = items.firstIndex(of: a) { items[i] = b; domTouch() } }
     var string: String { get { return items.joined(separator: " ") } set { items = newValue.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" }).map(String.init); domTouch() } }
@@ -112,13 +112,13 @@ class El {
             if isText { textValue = newValue; domTouch(); notifyMutation(); return }
             if kids.count == 1 && kids[0].isText && kids[0].textValue == newValue { return }
             for k in kids { k.parent = nil }
-            kids = newValue.isEmpty ? [] : [El.text(newValue)]; kids.forEach { $0.parent = self }; domTouch(); notifyMutation()
+            kids = newValue.isEmpty ? [] : [El.text(newValue)]; kids.forEach { $0.parent = self }; domTouch(); notifyChildren(); notifyMutation()
         }
     }
     var innerText: String { get { return textContent } set { textContent = newValue } }
     var innerHTML: String {
         get { return kids.map { $0.outerHTML }.joined() }
-        set { for k in kids { k.parent = nil }; kids = HTMLParser.parse(newValue); kids.forEach { $0.parent = self }; domTouch(); notifyMutation() }
+        set { for k in kids { k.parent = nil }; kids = HTMLParser.parse(newValue); kids.forEach { $0.parent = self }; domTouch(); notifyChildren(); notifyMutation() }
     }
     var outerHTML: String {
         if isText { return HTMLParser.escape(textValue) }
@@ -165,7 +165,7 @@ class El {
     var previousSibling: El? { guard let p = parent, let i = p.kids.firstIndex(where: { $0 === self }), i > 0 else { return nil }; return p.kids[i - 1] }
     var nextElementSibling: El? { var n = nextSibling; while let x = n, x.isText { n = x.nextSibling }; return n }
     @discardableResult func appendChild(_ c: El) -> El {
-        c.parent?.removeChild(c); c.parent = self; kids.append(c); if !c.id.isEmpty { _elRegistry[c.id] = c }; domTouch(); return c
+        c.parent?.removeChild(c); c.parent = self; kids.append(c); if !c.id.isEmpty { _elRegistry[c.id] = c }; domTouch(); notifyChildren(); return c
     }
     func append(_ cs: El...) { for c in cs { appendChild(c) } }
     func append(_ s: String) { appendChild(El.text(s)) }
@@ -173,9 +173,9 @@ class El {
     @discardableResult func insertBefore(_ c: El, _ ref: El?) -> El {
         c.parent?.removeChild(c); c.parent = self
         if let r = ref, let i = kids.firstIndex(where: { $0 === r }) { kids.insert(c, at: i) } else { kids.append(c) }
-        domTouch(); return c
+        domTouch(); notifyChildren(); return c
     }
-    @discardableResult func removeChild(_ c: El) -> El { if let i = kids.firstIndex(where: { $0 === c }) { kids.remove(at: i); c.parent = nil; domTouch() }; return c }
+    @discardableResult func removeChild(_ c: El) -> El { if let i = kids.firstIndex(where: { $0 === c }) { kids.remove(at: i); c.parent = nil; domTouch(); notifyChildren() }; return c }
     func remove() { parent?.removeChild(self) }
     func replaceChildren(_ cs: [El] = []) { for k in kids { k.parent = nil }; kids = []; for c in cs { appendChild(c) }; domTouch() }
     func after(_ c: El) { guard let p = parent else { return }; if let n = nextSibling { p.insertBefore(c, n) } else { p.appendChild(c) } }
@@ -233,6 +233,17 @@ class El {
     var mutationObs: [() -> Void] = []
     func notifyMutation() { var n: El? = self; while let x = n { for f in x.mutationObs { f() }; n = x.parent } }
     func observeMutations(_ f: @escaping () -> Void) { mutationObs.append(f) }
+    /// MutationObserver {childList:true} (직계 자식 변화) 대응
+    var childObs: [() -> Void] = []
+    /// MutationObserver {childList:true, subtree:true} 대응 (자손의 자식 변화도 받는다)
+    var subObs: [() -> Void] = []
+    func notifyChildren() { for f in childObs { f() }; var n: El? = self; while let x = n { for f in x.subObs { f() }; n = x.parent } }
+    func observeSubtree(_ f: @escaping () -> Void) { subObs.append(f) }
+    func observeChildren(_ f: @escaping () -> Void) { childObs.append(f) }
+    /// MutationObserver {subtree:true, attributes:true, attributeFilter:['class']} 대응 (class 변화는 조상으로 전달)
+    var attrObs: [() -> Void] = []
+    func notifyAttr() { var n: El? = self; while let x = n { for f in x.attrObs { f() }; n = x.parent } }
+    func observeClassChanges(_ f: @escaping () -> Void) { attrObs.append(f) }
     /// 원본 ext/58-atcfix 가 inp.focus 를 덮어쓰는 것의 대응: true 를 돌려주면 focus() 호출을 무시
     var focusGuard: (() -> Bool)? = nil
     func focus() { if let g = focusGuard, g() { return }; document.activeElement = self }
@@ -487,4 +498,11 @@ extension El {
 extension El {
     /// Node.isConnected: 문서 트리에 붙어 있는지
     var isConnected: Bool { var e: El? = self; while let x = e { if x === document.documentElement { return true }; e = x.parent }; return false }
+}
+
+/// getComputedStyle(el).display 대응 (미니 DOM: hidden 이면 none, 인라인 display 가 있으면 그 값, 아니면 block)
+struct ComputedStyleW { var display: String }
+func getComputedStyle(_ e: El) -> ComputedStyleW {
+    if e.hidden { return ComputedStyleW(display: "none") }
+    return ComputedStyleW(display: e.style["display"] ?? "block")
 }

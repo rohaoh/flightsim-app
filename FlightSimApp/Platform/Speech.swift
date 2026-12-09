@@ -61,6 +61,9 @@ final class AVSpeech: NSObject, SpeechBackend, AVSpeechSynthesizerDelegate {
 final class SpeechSynth {
     var backend: SpeechBackend
     var onvoiceschanged: (() -> Void)? = nil
+    /// 감싸기용 훅 (원본의 speechSynthesis.speak / cancel 덮어쓰기 대응, ext/65-ttsdebug)
+    var speakHook: ((SpeechUtterance, (SpeechUtterance) -> Void) -> Void)? = nil
+    var cancelHook: ((() -> Void) -> Void)? = nil
     init() {
         #if canImport(AVFoundation)
         backend = AVSpeech()
@@ -69,8 +72,8 @@ final class SpeechSynth {
         #endif
     }
     func getVoices() -> [SpeechVoice] { return backend.getVoices() }
-    func speak(_ u: SpeechUtterance) { backend.speak(u) }
-    func cancel() { backend.cancel() }
+    func speak(_ u: SpeechUtterance) { if let h = speakHook { h(u) { [unowned self] x in self.backend.speak(x) } } else { backend.speak(u) } }
+    func cancel() { if let h = cancelHook { h { [unowned self] in self.backend.cancel() } } else { backend.cancel() } }
     func pause() { backend.pause() }
     func resume() { backend.resume() }
     var speaking: Bool { return backend.speaking }
