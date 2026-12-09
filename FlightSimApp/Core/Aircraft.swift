@@ -312,7 +312,7 @@ final class FlightState {
     var dep: Int? = nil
     // 이후 코드가 덧붙이는 필드
     var hnd: [Double]? = nil, man: [Double]? = nil
-    var asT: Double? = nil, wd = 0.0, paxW = 0.0, bw = 0.0, bok = 0.0, bh = 0.0, sinkW = 0.0
+    var asT: Double? = nil, paxH = 0.0, wd = 0.0, paxW = 0.0, bw = 0.0, bok = 0.0, bh = 0.0, sinkW = 0.0
     var divert: DivertInfo? = nil
     var hitC: Double? = nil, gF = 0.0, ts = 0.0, flapBad = 0.0, trT = 0.0, puT = 0.0
     var ditch: DitchInfo? = nil

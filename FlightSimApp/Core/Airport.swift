@@ -6,6 +6,18 @@ struct StnRd { var x: Double; var z0: Double; var z1: Double }
 struct Stn {
     var train: [StnPt] = [], fuel: [StnPt] = [], cater: [StnPt] = [], gpu: [StnPt] = [], fire: [StnPt] = [], depot: [StnPt] = []
     var rd: [StnRd] = [], maint: [StnPt] = []
+    func list(_ t: String) -> [StnPt] {
+        switch t {
+        case "train": return train
+        case "fuel": return fuel
+        case "cater": return cater
+        case "gpu": return gpu
+        case "fire": return fire
+        case "depot": return depot
+        case "maint": return maint
+        default: return []
+        }
+    }
     mutating func push(_ t: String, _ p: StnPt) {
         switch t {
         case "train": train.append(p)

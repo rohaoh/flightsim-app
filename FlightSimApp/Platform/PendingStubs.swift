@@ -9,13 +9,9 @@ final class SvcQ { var ph = 0; var u = 0.0; var re = false }
 final class SVXT { var cat = SvcQ(), bag = SvcQ() }
 var SVX: SVXT? = nil
 func sv() {}
-func chRemoving() -> Bool { return false }
 
-func stnNear(_ ty: String, _ p: V3) -> StnPt? { return nil }
 func disAll() {}
 
-func drvT(_ s0: V3, _ sp: V3) -> Double { return Swift.max(7, hypot(s0.x - sp.x, s0.z - sp.z, 0) / 9) }
-var fsUi: (() -> Void)? = nil
 final class SndStub { func boom(_ sc: Double) {}; func alarm(_ k: String) {}; func gear() {}; var mute = false, ok = true; func initAudio() {}; func setMute(_ m: Bool) { mute = m }; func touch(_ k: Double) {}; func click() {}; func eng(_ thr: Double, _ k: Double, _ kt: Double, _ dead: Bool) {} }
 let snd = SndStub()
 
@@ -39,8 +35,6 @@ final class Booking { var on = 0.0, tg = 0, tgg: Gate? = nil, dep = 0, no = "", 
 var BK: Booking? = nil
 func bkOK(_ q: Gate) -> Bool { return BK != nil && BK!.on == 0 && q.i == BK!.dep && (BK!.gt == nil || q === BK!.gt) }
 func bkTarget() -> XZPos? { return nil }
-var svcStart: ((Double, Int) -> Void)? = nil
-var svcReset: (() -> Void)? = nil
 
 
 // 07/08 대기: 카메라 줌/시점, 헤이즈
@@ -52,3 +46,5 @@ func menuOpen() {}
 func padBuild(_ G: Group, _ bx: Any, _ dk2: Material, _ mtl: Material, _ M: Any) -> [PadDeck] { return [] }
 func padTick(_ dt: Double, _ fr: Int) {}
 func padOut(_ k: Int) {}
+var inMenu = 1
+var loading = 0

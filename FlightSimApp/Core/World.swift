@@ -17,8 +17,6 @@ var GFX: String = {
 var VB: Int = { return LS.get("sim_vb") == "0" ? 0 : 1 }()
 func envK() -> Double { return GFX == "low" ? 0.35 : 1 }
 
-final class PhT { var ph = -1.0; var t = 0.0; var pl: Any?; var `as`: Any? }
-var GPS = PhT(), CLN = PhT()
 final class CabinT { var max = 0.0 }
 let CABIN = CabinT()
 var WMAXU = UniformValue(0.0), WOPU = UniformValue(0.0), WOT = UniformValue(nil), WEM = UniformValue(nil)
