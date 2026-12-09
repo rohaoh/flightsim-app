@@ -1199,13 +1199,14 @@ var _gp: GateProfile? = nil
 var _gk = ""
 let _ngw = V3()
 func gpf() -> GateProfile {
-    let T: ACTItem = (ACI >> 1) >= 0 && (ACI >> 1) < ACT.count ? ACT[ACI >> 1] : ACTItem()
-    let flv: Double = (T.fl != nil && T.fl! != 0) ? T.fl! : 1
-    let key = jsNumberString(T.s) + "/" + jsNumberString(T.l) + "/" + jsNumberString(flv)
+    let T: ACTItem? = (ACI >> 1) >= 0 && (ACI >> 1) < ACT.count ? ACT[ACI >> 1] : nil
+    let ts = T?.s ?? 1.8, tl = T?.l ?? 1
+    let flv: Double = (T?.spec?["fl"] != nil && T!.spec!["fl"]! != 0) ? T!.spec!["fl"]! : 1
+    let key = jsNumberString(ts) + "/" + jsNumberString(tl) + "/" + jsNumberString(flv)
     if _gk == key { return _gp! }
     _gk = key
-    let k = T.s * T.l * flv, ng = 7.2 * k
-    _gp = GateProfile(pk: key, sc: T.s, k: k, ng: ng, dl: NG - ng, yd: 3.35 * T.s / 1.8, cx: -(3.35 + 1.25 * T.s), cz: -(NG - 0.26 * k), tc: Swift.max(0.85, Swift.min(1.2, T.s / 1.8)), pf: Swift.max(0.8, Swift.min(1.2, 1.8 / T.s)))
+    let k = ts * tl * flv, ng = 7.2 * k
+    _gp = GateProfile(pk: key, sc: ts, k: k, ng: ng, dl: NG - ng, yd: 3.35 * ts / 1.8, cx: -(3.35 + 1.25 * ts), cz: -(NG - 0.26 * k), tc: Swift.max(0.85, Swift.min(1.2, ts / 1.8)), pf: Swift.max(0.8, Swift.min(1.2, 1.8 / ts)))
     return _gp!
 }
 func pxT(_ n: Double) -> Double { return Swift.max(3.5, 7 * n / 143) }
@@ -1458,7 +1459,7 @@ final class ACDT {
     }
 }
 let ACD = ACDT()
-let ACPR: [[Double]] = [[-10.6, 0.035], [-6.2, 1.38], [-3.8, 1.48], [0, 1.5], [4.8, 1.46], [7.3, 1.3], [9.1, 0.98], [10.2, 0.58], [10.8, 0.12]]
+var ACPR: [[Double]] = [[-10.6, 0.035], [-6.2, 1.38], [-3.8, 1.48], [0, 1.5], [4.8, 1.46], [7.3, 1.3], [9.1, 0.98], [10.2, 0.58], [10.8, 0.12]]
 func acRad(_ z: Double) -> Double {
     var i = 1
     while i < ACPR.count - 1 && z > ACPR[i][0] { i += 1 }
