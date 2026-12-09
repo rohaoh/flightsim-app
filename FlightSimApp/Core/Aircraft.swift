@@ -360,7 +360,7 @@ func apIx(_ x: Double, _ z: Double) -> Int {
 final class CFGT { var fb = 0.0; var dep = 0, dst = 1; var free = false; var ring = 2; var st = "gate"; var gate = 0.0, dgate = 0.0 }
 var CFG = CFGT()
 var FS = 1.0, TOT: [Double] = [0, 0], MONEY = 0.0, NEG = 0.0
-final class LEDT { var fuel = 0.0, fee = 0.0, gate = 0.0, svc = 0.0 }
+final class LEDT { var fuel = 0.0, fee = 0.0, gate = 0.0, svc = 0.0, ops = 0.0, bonus = 0.0 }
 var LED = LEDT()
 
 /* ===== 항공기 조명 시스템 ===== */

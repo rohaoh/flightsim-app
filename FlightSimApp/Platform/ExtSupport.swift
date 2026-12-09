@@ -52,3 +52,20 @@ private func describeObj(_ v: Any) -> String {
     if let c = v as? Vector3 { return "(" + jsNumberString(c.x) + "," + jsNumberString(c.y) + "," + jsNumberString(c.z) + ")" }
     return ""
 }
+
+/// JSON.parse (실패하면 nil) / JSON.stringify
+func jsonParse(_ s: String?) -> Any? {
+    guard let s = s, let d = s.data(using: .utf8) else { return nil }
+    return try? JSONSerialization.jsonObject(with: d, options: [.fragmentsAllowed])
+}
+func jsonStringify(_ v: Any) -> String {
+    guard JSONSerialization.isValidJSONObject(v) || v is String || v is NSNumber, let d = try? JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed, .sortedKeys]), let s = String(data: d, encoding: .utf8) else { return "null" }
+    return s
+}
+/// confirm()/alert() 대응: 앱 UI 가 훅을 채운다 (기본은 확인)
+var confirmHook: ((String) -> Bool)? = nil
+func confirm(_ m: String) -> Bool { return confirmHook?(m) ?? true }
+var alertHook: ((String) -> Void)? = nil
+func alert(_ m: String) { alertHook?(m) }
+/// document.getElementById 단축 ($)
+func gid(_ id: String) -> El? { return document.getElementById(id) }

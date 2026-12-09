@@ -655,7 +655,8 @@ func mis(_ dt: Double) {
         } else if st.bd > 0 { st.bd = Swift.max(0, st.bd - dt * 0.5) }
     }
 }
-func settle(_ a: Int, _ b: Int, _ pax: Double, _ fare: Double) {
+var settle: (Int, Int, Double, Double) -> Void = { a, b, pax, fare in settleBase(a, b, pax, fare) }   // ext 가 감싼다
+func settleBase(_ a: Int, _ b: Int, _ pax: Double, _ fare: Double) {
     let f = LED.fuel, l = LED.fee, g = LED.gate, v = LED.svc, n = fare - f - l - g - v
     func F(_ v: Double) -> String { return "$" + toLocale(abs(v)) }
     var h = "<h3>" + RW[a].sn + " → " + RW[b].sn + " 정산</h3>"

@@ -25,12 +25,14 @@ func bkInit(_ free: Bool) {
     let dep = CFG.dep, tg = CFG.dst, gl = bkGates(dep), gi = Int(CFG.gate), g: Gate? = CFG.st == "gate" && gi >= 0 && gi < gl.count ? gl[gi] : nil
     bkMake(dep, 0, tg, Int(CFG.dgate)); BK!.gt = g; if st.pax != 0 { BK!.on = 1; st.dep = dep; st.tg = BK!.tgg }
 }
-func tabSelInit() {
+var tabSelInit: () -> Void = { tabSelInitBase() }   // ext 가 감싼다
+func tabSelInitBase() {
     var best = 0, bd = 1e18
     for (i, r) in RW.enumerated() { let d = hypot(P.position.x - r.x, P.position.z - r.z, 0); if d < bd { bd = d; best = i } }
     let s = TabSel(); s.dep = best; s.dg = 0; s.tg = (best + 1) % RW.count; s.tgg = 0; TAB.sel = s
 }
-func tabAct(_ a: String) {
+var tabAct: (String) -> Void = { a in tabActBase(a) }   // ext 가 감싼다
+func tabActBase(_ a: String) {
     if TAB.sel == nil { tabSelInit() }; let S = TAB.sel!, n = RW.count
     func m(_ v: Int, _ d: Int, _ l: Int) -> Int { return ((v + d) % l + l) % l }
     if a == "cancel" { if let b = BK, b.on == 0 { BK = nil; toast("예약을 취소했어요") } }
@@ -64,7 +66,8 @@ func tabNav() -> String {
 }
 var gopsHtml: (() -> String)? = nil
 var mapHtml: (() -> String)? = nil
-func tabRender() {
+var tabRender: () -> Void = { tabRenderBase() }   // ext 가 감싼다
+func tabRenderBase() {
     func f(_ n: Double) -> String { return toLocale(jsRound(n)) }
     let pg = TAB.pg, now = Date(); let cal = Calendar.current
     func gn(_ i: Int, _ k: Int) -> String { let L = bkGates(i); return !L.isEmpty ? L[k % L.count].n : "-" }
@@ -105,7 +108,8 @@ func tabRender() {
         if same { B.scrollTop = y; B.style["animation"] = "none" } else { B.style["animation"] = ""; B.scrollTop = 0 }
     }
 }
-func tabToggle(_ on: Bool) {
+var tabToggle: (Bool) -> Void = { on in tabToggleBase(on) }   // ext 가 감싼다
+func tabToggleBase(_ on: Bool) {
     TAB.open = on ? 1 : 0; DOM("tab").hidden = !on; _ = DOM("tbt").classList.toggle("on", on); if on { TAB.pg = "home"; tabRender() }; padSync(on)
 }
 func core09_initTablet() {
