@@ -67,3 +67,15 @@ class Renderer {
     var onContextLost: (() -> Void)?
     var onContextRestored: (() -> Void)?
 }
+
+/// PMREMGenerator 대응: 등장방형 환경 텍스처 -> 환경광 소스
+final class PMREMGenerator {
+    let renderer: Renderer
+    init(_ r: Renderer) { renderer = r }
+    func fromEquirectangular(_ t: Texture) -> RenderTarget {
+        let rt = RenderTarget(1, 1)
+        rt.texture.userData["equirect"] = t
+        return rt
+    }
+    func dispose() {}
+}

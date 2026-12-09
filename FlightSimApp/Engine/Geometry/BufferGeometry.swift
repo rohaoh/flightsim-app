@@ -88,6 +88,7 @@ class BufferGeometry {
 
     @discardableResult func setIndex(_ a: [UInt32]) -> BufferGeometry { index = IndexBuffer(a); return self }
     @discardableResult func setIndex(_ a: [Int]) -> BufferGeometry { index = IndexBuffer(a); return self }
+    @discardableResult func setIndex(_ ib: IndexBuffer) -> BufferGeometry { index = ib; return self }
     func getIndex() -> IndexBuffer? { return index }
     @discardableResult func setAttribute(_ name: String, _ a: BufferAttribute) -> BufferGeometry {
         if attributes[name] == nil { attributeOrder.append(name) }

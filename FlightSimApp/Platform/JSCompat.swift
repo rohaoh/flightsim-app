@@ -116,3 +116,33 @@ extension Array {
     /// JS 배열의 범위 밖 접근은 undefined — 옵셔널로
     subscript(safe i: Int) -> Element? { return i >= 0 && i < count ? self[i] : nil }
 }
+
+/// JS Array.prototype.sort 는 안정 정렬 (Swift 의 sort 는 문서상 비보장) -> 안정 정렬 헬퍼
+extension Array {
+    func jsSorted(_ by: (Element, Element) -> Double) -> [Element] {
+        return enumerated().sorted { a, b in
+            let d = by(a.element, b.element)
+            if d != 0 { return d < 0 }
+            return a.offset < b.offset
+        }.map { $0.element }
+    }
+    mutating func jsSort(_ by: (Element, Element) -> Double) { self = jsSorted(by) }
+}
+
+/// 삽입 순서를 보존하는 Map (JS Map 대응)
+struct OrderedMap<K: Hashable, V> {
+    private(set) var keys: [K] = []
+    private var dict: [K: V] = [:]
+    subscript(k: K) -> V? {
+        get { return dict[k] }
+        set {
+            if let nv = newValue { if dict[k] == nil { keys.append(k) }; dict[k] = nv }
+            else if dict[k] != nil { dict[k] = nil; keys.removeAll { $0 == k } }
+        }
+    }
+    var count: Int { return keys.count }
+    var values: [V] { return keys.map { dict[$0]! } }
+    func has(_ k: K) -> Bool { return dict[k] != nil }
+    mutating func removeAll() { keys = []; dict = [:] }
+    func forEach(_ f: (V, K) -> Void) { for k in keys { f(dict[k]!, k) } }
+}

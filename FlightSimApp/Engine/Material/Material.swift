@@ -34,13 +34,14 @@ func jsColor(_ v: Any?) -> Color {
     }
 }
 
-/// 셰이더 패치 지점 (three.js 의 onBeforeCompile 문자열 치환 -> 네이티브 MSL 조각 주입)
+/// three.js onBeforeCompile 의 shader 객체 대응.
+/// 렌더러가 재질 종류별 MSL 템플릿(vertexShader/fragmentShader, `#include <청크>` 자리 포함)과 uniforms 를 채운 뒤 콜백을 부른다.
+/// 콜백은 원본(GLSL)과 같은 방식으로 문자열 치환을 하되 조각은 MSL 로 쓴다.
 final class ShaderPatch {
     var uniforms: [String: UniformValue] = [:]
-    var vertexPars = "", vertexBegin = "", vertexEnd = ""
-    var fragmentPars = "", colorFragment = "", emissiveFragment = "", fragmentEnd = "", normalFragment = "", roughnessFragment = ""
+    var vertexShader = ""
+    var fragmentShader = ""
     var defines: [String: String] = [:]
-    var key = ""   // customProgramCacheKey
 }
 
 /// 유니폼 값 (three.js { value: x })
@@ -82,7 +83,6 @@ class Material {
     /// three.js onBeforeCompile 대응: 렌더러가 프로그램을 만들기 직전 호출
     var onBeforeCompile: ((ShaderPatch) -> Void)?
     var customProgramCacheKey: (() -> String)?
-    var patch: ShaderPatch?
     var gpuHandle: AnyObject?
     var onDispose: (() -> Void)?
     init() {}
@@ -302,9 +302,15 @@ final class PointsMaterial: Material {
 }
 
 /// 사용자 정의 셰이더 (원본의 GLSL 대신 MSL 문자열을 담는다)
+/// MSL 규약 (Engine/Renderer/ShaderConvention.swift 참고): 원본 GLSL 과 같은 이름을 그대로 쓰는 MSL
+///  - varyings: 단계 간 전달 변수 선언 (예: "float3 vW;"). 양쪽 단계에서 지역 변수처럼 맨이름으로 접근
+///  - pars: 전역 보조 함수/상수 (MSL)
+///  - vertexShader: vertex 본문. 지역 변수 position, normal, uv, color(정점색 있을 때), instanceMatrix(인스턴싱), modelMatrix, viewMatrix, projectionMatrix, modelViewMatrix, cameraPosition 사용 가능. gl_Position 에 대입
+///  - fragmentShader: fragment 본문. 위 행렬/cameraPosition + 모든 varyings. 유니폼은 u.<이름>, 텍스처는 t_<이름>/s_<이름>(샘플러). gl_FragColor 에 대입, discard_fragment() 가능
 final class ShaderMaterial: Material {
     override var type: String { return "ShaderMaterial" }
     var uniforms: [String: UniformValue] = [:]
+    var varyings = "", pars = ""
     var vertexShader = "", fragmentShader = ""
     var lights = false
     var extensions: [String: Bool] = [:]
@@ -315,6 +321,8 @@ final class ShaderMaterial: Material {
     override func setValue(_ k: String, _ v: Any) {
         switch k {
         case "uniforms": if let u = v as? [String: UniformValue] { uniforms = u }
+        case "varyings": varyings = v as? String ?? ""
+        case "pars": pars = v as? String ?? ""
         case "vertexShader": vertexShader = v as? String ?? ""
         case "fragmentShader": fragmentShader = v as? String ?? ""
         case "lights": lights = jsB(v)
