@@ -89,42 +89,42 @@ FlightSimApp/
 | `js/ext/57-audiofx.js` | `Ext/AudioFx.swift` | 완료 |
 | `js/ext/58-atcfix.js` | `Ext/AtcFix.swift` | 완료 |
 | `js/ext/59-audiosession.js` | `Ext/AudioSession.swift` | 완료 |
-| `js/ext/60-tts.js` | `Ext/Tts.swift` |  |
+| `js/ext/60-tts.js` | `Ext/Tts.swift` | 완료 |
 | `js/ext/61-guide.js` | `Ext/Guide.swift` | 완료 |
 | `js/ext/61b-aeroplus.js` | `Ext/AeroPlus.swift` | 완료 |
 | `js/ext/62-physguard.js` | `Ext/PhysGuard.swift` | 완료 |
 | `js/ext/63-pause.js` | `Ext/Pause.swift` | 완료 |
 | `js/ext/64-hudcache.js` | `Ext/HudCache.swift` | 완료 |
-| `js/ext/65-ttsdebug.js` | `Ext/Ttsdebug.swift` |  |
-| `js/ext/66-silentnotice.js` | `Ext/Silentnotice.swift` |  |
-| `js/ext/67-structure.js` | `Ext/Structure.swift` |  |
-| `js/ext/68-toolbar.js` | `Ext/Toolbar.swift` |  |
-| `js/ext/69-stalldrop.js` | `Ext/Stalldrop.swift` |  |
-| `js/ext/70-economy.js` | `Ext/Economy.swift` |  |
-| `js/ext/70-highspeed.js` | `Ext/Highspeed.swift` |  |
-| `js/ext/70b-envelope.js` | `Ext/Envelope.swift` |  |
-| `js/ext/71-flightextra.js` | `Ext/Flightextra.swift` |  |
-| `js/ext/72-uipolish.js` | `Ext/Uipolish.swift` |  |
-| `js/ext/73-layout.js` | `Ext/Layout.swift` |  |
-| `js/ext/74-landassist.js` | `Ext/Landassist.swift` |  |
-| `js/ext/74b-autobrake.js` | `Ext/Autobrake.swift` |  |
-| `js/ext/74c-callouts.js` | `Ext/Callouts.swift` |  |
-| `js/ext/74d-groundeffect.js` | `Ext/Groundeffect.swift` |  |
-| `js/ext/74e-toconfig.js` | `Ext/Toconfig.swift` |  |
-| `js/ext/75-atcdrag.js` | `Ext/Atcdrag.swift` |  |
-| `js/ext/76-paxdiversion.js` | `Ext/Paxdiversion.swift` |  |
-| `js/ext/78-texktx.js` | `Ext/Texktx.swift` |  |
-| `js/ext/79-citylife.js` | `Ext/Citylife.swift` |  |
+| `js/ext/65-ttsdebug.js` | `Ext/TtsDebug.swift` | 완료 |
+| `js/ext/66-silentnotice.js` | `Ext/SilentNotice.swift` | 완료 |
+| `js/ext/67-structure.js` | `Ext/Structure.swift` | 완료 |
+| `js/ext/68-toolbar.js` | `Ext/Toolbar.swift` | 완료 |
+| `js/ext/69-stalldrop.js` | `Ext/StallDrop.swift` | 완료 |
+| `js/ext/70-economy.js` | `Ext/Economy.swift` | 완료 |
+| `js/ext/70-highspeed.js` | `Ext/HighSpeed.swift` | 완료 |
+| `js/ext/70b-envelope.js` | `Ext/Envelope.swift` | 완료 |
+| `js/ext/71-flightextra.js` | `Ext/FlightExtra.swift` | 완료 |
+| `js/ext/72-uipolish.js` | `Ext/UiPolish.swift` | 완료 |
+| `js/ext/73-layout.js` | `Ext/Layout.swift` | 완료 |
+| `js/ext/74-landassist.js` | `Ext/LandAssist.swift` | 완료 |
+| `js/ext/74b-autobrake.js` | `Ext/AutoBrake.swift` | 완료 |
+| `js/ext/74c-callouts.js` | `Ext/Callouts.swift` | 완료 |
+| `js/ext/74d-groundeffect.js` | `Ext/GroundEffect.swift` | 완료 |
+| `js/ext/74e-toconfig.js` | `Ext/ToConfig.swift` | 완료 |
+| `js/ext/75-atcdrag.js` | `Ext/AtcDrag.swift` | 완료 |
+| `js/ext/76-paxdiversion.js` | `Ext/PaxDiversion.swift` | 완료 |
+| `js/ext/78-texktx.js` | `Ext/TexKtx.swift` | 완료 |
+| `js/ext/79-citylife.js` | `Ext/CityLife.swift` | 완료 |
 | `js/ext/80-net-link.js` | `Ext/NetLink.swift` |  |
-| `js/ext/80-trees.js` | `Ext/Trees.swift` |  |
+| `js/ext/80-trees.js` | `Ext/Trees.swift` | 완료 |
 | `js/ext/81-net-mirror.js` | `Ext/NetMirror.swift` |  |
 | `js/ext/82-net-atc.js` | `Ext/NetAtc.swift` |  |
 | `js/ext/82-net-sync.js` | `Ext/NetSync.swift` |  |
 | `js/ext/82-net-view.js` | `Ext/NetView.swift` |  |
-| `js/ext/82-people.js` | `Ext/People.swift` |  |
+| `js/ext/82-people.js` | `Ext/People.swift` | 완료 |
 | `js/ext/83-net-room.js` | `Ext/NetRoom.swift` |  |
 | `js/ext/84-cabin.js` | `Ext/Cabin.swift` |  |
-| `js/ext/84b-ifescreens.js` | `Ext/Ifescreens.swift` |  |
+| `js/ext/84b-ifescreens.js` | `Ext/IfeScreens.swift` | 완료 |
 | `js/ext/85-net-cabin.js` | `Ext/NetCabin.swift` |  |
 | `js/ext/85-net-ctl.js` | `Ext/NetCtl.swift` |  |
 | `js/ext/86-cockpit-plus.js` | `Ext/CockpitPlus.swift` |  |
