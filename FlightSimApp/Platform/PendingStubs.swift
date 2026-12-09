@@ -30,9 +30,6 @@ final class AutoPilot { var appr = 0.0, vs = 0.0, on = 0.0, altT = 1300.0, hdgT 
 final class Ctl { var p = 0.0, r = 0.0, y = 0.0 }
 final class Debris { var o: Object3D, v: V3, w: V3, t = 0.0, burn = 0.0, sec = 0.0, hit = 0.0, keep = 0.0
     init(o: Object3D, v: V3, w: V3, burn: Double, sec: Double) { self.o = o; self.v = v; self.w = w; self.burn = burn; self.sec = sec } }
-final class CockpitKit { var G: Object3D = Group() }
-var CK: CockpitKit? = nil
-func buildCockpit() -> CockpitKit { return CockpitKit() }
 enum Motion { static var available = true; static var angle = 0.0
     static func start(_ cb: @escaping (Double?, Double?) -> Void) {}; static func stop() {} }
 
@@ -60,3 +57,10 @@ protocol FlightPathProto { func wcaAppr() -> Double; func ff() -> Double }
 var FlightPath: FlightPathProto? = nil
 func wpCycle() {}
 func menuOpen() {}
+final class HotRec {}
+func ckStby(_ g: Canvas2DContext) {}
+func ckOan(_ g: Canvas2DContext) {}
+func ckHotInit(_ c: CockpitKit) {}
+func padBuild(_ G: Group, _ bx: Any, _ dk2: Material, _ mtl: Material, _ M: Any) -> [Any] { return [] }
+var STBY: CkTex? = nil
+var OAN: CkTex? = nil
