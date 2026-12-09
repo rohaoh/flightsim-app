@@ -1,9 +1,12 @@
 // 08-cockpit.js (5/5): 경고 확인, 스탠바이/오버헤드 알림, 아지랑이, 와이퍼, ckUpdate, 직접 조작(핫스팟), 전원 부팅, 포인터 이벤트
 import Foundation
 
-/// 패드(태블릿) 보관 위치 정보 (원본 padBuild 가 돌려주는 메시의 userData rp/rq/sc)
-final class PadDeck { var o: Object3D, rp: V3, rq: Quaternion, sc: Double
-    init(_ o: Object3D, _ rp: V3, _ rq: Quaternion, _ sc: Double) { self.o = o; self.rp = rp; self.rq = rq; self.sc = sc } }
+/// 패드(태블릿) 한 대 (원본 padBuild 가 돌려주는 메시 pd 와 그 userData)
+final class PadDeck { var o: Object3D, ud: PadUD
+    init(_ o: Object3D, _ ud: PadUD) { self.o = o; self.ud = ud }
+    var rp: V3 { return ud.rp }
+    var rq: Quaternion { return ud.rq }
+    var sc: Double { return ud.sc } }
 
 var WPM = 0
 let WPN = ["OFF", "SLOW", "FAST"]

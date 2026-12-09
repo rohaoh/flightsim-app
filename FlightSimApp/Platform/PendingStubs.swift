@@ -27,10 +27,6 @@ enum Motion { static var available = true; static var angle = 0.0
 
 func showErr(_ s: String) {}
 
-final class Booking { var on = 0.0, tg = 0, tgg: Gate? = nil, dep = 0, no = "", gt: Gate? = nil, fc = "std" }
-var BK: Booking? = nil
-func bkOK(_ q: Gate) -> Bool { return BK != nil && BK!.on == 0 && q.i == BK!.dep && (BK!.gt == nil || q === BK!.gt) }
-func bkTarget() -> XZPos? { return nil }
 
 
 // 07/08 대기: 카메라 줌/시점, 헤이즈
@@ -39,8 +35,5 @@ var WX: WXProto? = nil
 protocol FlightPathProto { func wcaAppr() -> Double; func ff() -> Double }
 var FlightPath: FlightPathProto? = nil
 func menuOpen() {}
-func padBuild(_ G: Group, _ bx: Any, _ dk2: Material, _ mtl: Material, _ M: Any) -> [PadDeck] { return [] }
-func padTick(_ dt: Double, _ fr: Int) {}
-func padOut(_ k: Int) {}
 var inMenu = 1
 var loading = 0
