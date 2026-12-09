@@ -18,3 +18,8 @@ func DOM(_ id: String) -> El {
     if let e = _elRegistry[id] { return e }
     let e = El(id); _elRegistry[id] = e; return e
 }
+
+extension El {
+    /// classList.toggle(name, force)
+    func toggle(_ c: String, _ force: Bool) { if force { classes.insert(c) } else { classes.remove(c) } }
+}

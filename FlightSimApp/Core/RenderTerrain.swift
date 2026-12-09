@@ -617,9 +617,8 @@ func POOLTEX() -> CanvasTexture {
     g.fillStyle = gr; g.fillRect(0, 0, 128, 128); _poolT = CanvasTexture(c); return _poolT!
 }
 struct FZItem { var x: Double; var z: Double; var r: Double; var i: Int }
-var GA: [Any] = [], FZ: [FZItem] = [], APR: [[Mesh]] = [], GLP: [Double] = []
+var GA: [Gate] = [], FZ: [FZItem] = [], APR: [[Mesh]] = [], GLP: [Double] = []
 var LOTG: [Object3D] = [], APSG: [Material] = [], MAST: [[Double]] = []
-var NI = 0.0   // 임시: 06-controls-physics 변환 시 이동
 
 func core02_initTerrainAssets() {
     LEAF = makeLEAF()

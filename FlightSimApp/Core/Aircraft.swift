@@ -357,7 +357,7 @@ func apIx(_ x: Double, _ z: Double) -> Int {
     for (i, r) in RW.enumerated() { let d = hypot(r.x - x, r.z - z, 0); if d < m { m = d; b = i } }
     return b
 }
-final class CFGT { var dep = 0, dst = 1; var free = false; var ring = 2; var st = "gate"; var gate = 0.0, dgate = 0.0 }
+final class CFGT { var fb = 0.0; var dep = 0, dst = 1; var free = false; var ring = 2; var st = "gate"; var gate = 0.0, dgate = 0.0 }
 var CFG = CFGT()
 var FS = 1.0, TOT: [Double] = [0, 0], MONEY = 0.0, NEG = 0.0
 final class LEDT { var fuel = 0.0, fee = 0.0, gate = 0.0, svc = 0.0 }
@@ -524,6 +524,7 @@ final class GearDoor { let g: Group, sd: Double, mx: Double; init(g: Group, sd: 
 final class GearUD { var rg: [GearLeg] = [], wh: [Object3D] = [], rate = 0.0, spin = 0.0, rot: MeshStandardMaterial? = nil, doors: [GearDoor] = [] }
 var gearU = GearUD()
 
+var THT: Double? = nil, WA = 125.0, VR = 60.0
 let E = Euler(), Vf = V3(), Vu = V3(), Vr = V3(), Vh = V3(), T1 = V3(), T2 = V3(), T3 = V3(), AC = V3(), Ld = V3(), ZERO = V3()
 let G = 9.81, FL: [Double] = [0, 0.35, 0.6, 0.85]
 var K: [String: Bool] = [:]

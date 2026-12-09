@@ -549,7 +549,7 @@ func fuelOps(_ dt: Double) {
 }
 
 // PAPI, 터미널
-final class PapiRec { let m: Mesh, i: Int, w: Bool, s: Double; init(m: Mesh, i: Int, w: Bool, s: Double) { self.m = m; self.i = i; self.w = w; self.s = s } }
+final class PapiRec { let m: Mesh, i: Int; var w: Bool, s: Double; init(m: Mesh, i: Int, w: Bool, s: Double) { self.m = m; self.i = i; self.w = w; self.s = s } }
 var PAPI: [PapiRec] = []
 func core04_initPapi() {
     for rw in RW {
