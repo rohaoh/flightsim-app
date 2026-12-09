@@ -146,3 +146,13 @@ struct OrderedMap<K: Hashable, V> {
     mutating func removeAll() { keys = []; dict = [:] }
     func forEach(_ f: (V, K) -> Void) { for k in keys { f(dict[k]!, k) } }
 }
+
+/// Number.prototype.toLocaleString() (en-US 기본: 천 단위 쉼표, 소수 최대 3자리)
+func toLocale(_ x: Double) -> String {
+    if x.isNaN { return "NaN" }
+    if x.isInfinite { return x < 0 ? "-∞" : "∞" }
+    let f = NumberFormatter()
+    f.locale = Locale(identifier: "en_US"); f.numberStyle = .decimal; f.maximumFractionDigits = 3; f.minimumFractionDigits = 0; f.usesGroupingSeparator = true
+    f.roundingMode = .halfUp
+    return f.string(from: NSNumber(value: x)) ?? String(x)
+}

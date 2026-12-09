@@ -113,7 +113,7 @@ final class BridgeMats { var body: MeshStandardMaterial, dark: MeshStandardMater
         glass = MeshStandardMaterial(["color": 0x10202e, "roughness": 0.15, "metalness": 0.5]); yel = MeshBasicMaterial(["color": 0xfacc15]); tire = mat(0x15181c, ["roughness": 0.95])
     } }
 var BM: BridgeMats? = nil
-var RT2: Any? = nil
+var RT2: TugReturn? = nil
 let BR_R = [-15.0, -46.9], BR_C = [-5.6, -12.5], BR_YR = 5.1, BR_YD = 3.35
 
 /// 상태 표시용 캔버스 라벨 스프라이트(공항 내 반복 코드)
@@ -1025,5 +1025,294 @@ func core03_initExpand() {
             for (i, q) in a.enumerated() { D.rotation.set(0, q[2], 0); D.scale.set(1, 1, 1); D.position.set(q[0], el + 0.13, q[1]); D.updateMatrix(); im.setMatrixAt(i, D.matrix) }
             im.frustumCulled = false; im.castShadow = true; S.add(im)
         }
+    }
+}
+
+// ===== 탑승교(제트브리지): 로툰다 + 3단 신축 터널 + 회전 캡 + 캐노피 + 바퀴 지지대. 기체 좌표계(코=-z, 좌현=-x) =====
+func makeBridge(_ gx: Double, _ el: Double, _ gz: Double, _ yaw: Double) -> BridgeGroup {
+    if BM == nil { BM = BridgeMats() }
+    let bmm = BM!
+    let G = BridgeGroup(); G.position.set(gx, el, gz); G.rotation.y = yaw
+    @discardableResult func bx(_ w: Double, _ h: Double, _ d: Double, _ m: Material, _ x: Double, _ y: Double, _ z: Double, _ p: Object3D? = nil) -> Mesh {
+        let o = mesh(BoxGeometry(w, h, d), m, x, y, z); o.castShadow = true; o.receiveShadow = true; (p ?? G).add(o); return o
+    }
+    @discardableResult func cy(_ r: Double, _ h: Double, _ m: Material, _ x: Double, _ y: Double, _ z: Double, _ p: Object3D? = nil) -> Mesh {
+        let o = mesh(CylinderGeometry(r, r, h, 24), m, x, y, z); o.castShadow = true; o.receiveShadow = true; (p ?? G).add(o); return o
+    }
+    let dx = BR_C[0] - BR_R[0], dz = BR_C[1] - BR_R[1], L1 = hypot(dx, dz), th = atan2(dx, dz)
+    // 로툰다(터미널 접속부) + 기둥
+    cy(3.1, 3.6, bmm.body, BR_R[0], BR_YR + 1.4, BR_R[1]); cy(3.14, 0.35, bmm.blue, BR_R[0], BR_YR + 0.9, BR_R[1]); cy(0.6, BR_YR - 0.4, bmm.grey, BR_R[0], (BR_YR - 0.4) / 2, BR_R[1])
+    let Y = Group(); Y.position.set(BR_R[0], 0, BR_R[1]); Y.rotation.y = th; G.add(Y)
+    let Pt = Group(); Pt.position.set(0, BR_YR, 0); Pt.rotation.x = atan((BR_YR - BR_YD) / L1); Y.add(Pt)
+    // 3단 신축 터널
+    var secs: [(g: Group, gl: Mesh)] = []
+    for wh in [[3.4, 3.0], [3.1, 2.8], [2.8, 2.6]] {
+        let w = wh[0], h = wh[1]
+        let g = Group(); Pt.add(g); bx(w, h, 1, bmm.body, 0, h / 2, 0, g); bx(w + 0.04, 0.22, 1, bmm.blue, 0, h * 0.3, 0, g); let gl = bx(w + 0.06, 0.8, 1, bmm.glass, 0, h * 0.68, 0, g); bx(w - 0.2, 0.12, 1, bmm.dark, 0, 0.06, 0, g)
+        secs.append((g: g, gl: gl))
+    }
+    // 바퀴 달린 지지대
+    let col = Group(); Y.add(col)
+    var legs: [Mesh] = []
+    for x in [-1.15, 1.15] {
+        let l = bx(0.35, 1, 0.35, bmm.grey, x, 0.5, 0, col)
+        let cg = CylinderGeometry(0.45, 0.45, 0.35, 16); cg.rotateZ(Double.pi / 2)
+        let w = mesh(cg, bmm.tire, x, 0.45, 0); col.add(w); legs.append(l)
+    }
+    let beam = bx(2.9, 0.3, 0.5, bmm.grey, 0, 1, 0, col)
+    // 회전 캡 + 캐노피
+    let cab = Group(); Y.add(cab); cy(1.65, 3.1, bmm.body, 0, 1.55, 0, cab); bx(3.0, 3.1, 2.8, bmm.body, 0, 1.55, 1.4, cab); bx(3.04, 0.8, 1.6, bmm.glass, 0, 2.1, 1.5, cab); bx(3.02, 0.14, 2.8, bmm.yel, 0, 0.1, 1.4, cab); let hood = Group(); cab.add(hood)
+    G.u = BridgeU(secs: secs, Y: Y, Pt: Pt, col: col, legs: legs, beam: beam, cab: cab, hood: hood, L1: L1, s: -1)
+    bridgeSet(G, 0); return G
+}
+/* 탑승교 끝(후드): 뒤쪽은 캐빈 단면, 앞쪽은 동체 원통 곡면을 따라 굽어 붙는 주름관 + 고무 가스켓 */
+func bridgeHood(_ u: BridgeU, _ gp: GateProfile) {
+    let H = u.hood
+    while let c = H.children.last { H.children.removeLast(); (c as? Mesh)?.geometry.dispose() }
+    let sc = gp.sc != 0 ? gp.sc : 1.8, D = -gp.cx, Y0 = 1.05 * sc / 1.8, Rf = 1.28 * sc + 0.02
+    func zf(_ y: Double) -> Double { let d = y - Y0; return D - (Swift.max(0.05, Rf * Rf - d * d)).squareRoot() }
+    let N = 56, K = 8
+    func sgn(_ v: Double) -> Double { return v > 0 ? 1 : (v < 0 ? -1 : 0) }
+    func se(_ t: Double, _ n: Double) -> (Double, Double) { let c = cos(t), q = sin(t); return (sgn(c) * pow(abs(c), 2 / n), sgn(q) * pow(abs(q), 2 / n)) }
+    let B = (a: 1.5, b: 1.55, yc: 1.55, n: 10.0), F = (a: 1.1, b: 1.15, yc: 1.15, n: 5.0)
+    var V: [Double] = [], ix: [Int] = [], front: [Vector3] = [], hvX: [Double] = [], hvY: [Double] = [], hvZ: [Double] = [], hvC: [Double] = []
+    for k in 0...K {
+        let f = Double(k) / Double(K), e = f * f * (3 - 2 * f)
+        for i in 0..<N {
+            let t = Double(i) / Double(N) * Double.pi * 2
+            let (bx_, by_) = se(t, B.n), (fx, fy) = se(t, F.n)
+            let xb = bx_ * B.a, yb = B.yc + by_ * B.b, xf = fx * F.a, yf = F.yc + fy * F.b, zF = zf(yf)
+            let x = xb + (xf - xb) * e, y = yb + (yf - yb) * e, z = 2.8 + (zF - 2.8) * f
+            let yc = B.yc + (F.yc - B.yc) * e
+            if i == 0 { hvC.append(yc) }
+            V.append(contentsOf: [x, y, z])
+            if k == K { front.append(Vector3(xf, yf, zF - 0.08)); hvX.append(xf); hvY.append(yf); hvZ.append(zF - 0.08) }
+        }
+    }
+    for k in 0..<K { for i in 0..<N { let a = k * N + i, b = k * N + (i + 1) % N, c = a + N, d = b + N; ix.append(contentsOf: [a, b, c, b, d, c]) } }
+    let g = BufferGeometry(); g.setAttribute("position", BufferAttribute(V, 3)); g.setIndex(ix); g.computeVertexNormals()
+    let bm = Mesh(g, MeshStandardMaterial(["color": 0x2b3036, "roughness": 0.9, "side": DoubleSide])); bm.castShadow = true; H.add(bm)
+    let tg = Mesh(TubeGeometry(CatmullRomCurve3(front, true), N * 2, 0.15, 8, true), rubM()); H.add(tg)
+    u.hv = BridgeHV(g: g, tg: tg, N: N, K: K, xf: hvX, yf: hvY, zN: hvZ, V0: V.map { Float($0) }, yc: hvC, zFlat: (hvZ.max() ?? 0) + 0.4)
+    bridgeHoodApply(u, 0)
+}
+var _rub: MeshStandardMaterial? = nil
+func rubM() -> MeshStandardMaterial {
+    if let r = _rub { return r }
+    _rub = MeshStandardMaterial(["color": 0x0f1113, "roughness": 0.96, "metalness": 0]); return _rub!
+}
+// 고무 패킹: 접근 중에는 살짝 접혀 있다가, 기체에 닿을 때 동체 곡면/각도에 맞춰 늘어나 밀착
+func bridgeHoodApply(_ u: BridgeU, _ e: Double) {
+    let hv = u.hv!, N = hv.N, K = hv.K, pos = hv.g.attributes["position"]!, V0 = hv.V0, amp = 0.075 * sin(Double.pi * e)
+    var zf: [Double] = []
+    // 접근 중에는 평평한 끝면 + 촘촘히 접힌 주름관, 기체에 닿으면 천천히 펴지며 동체 곡면/문에 밀착
+    for i in 0..<N {
+        let zh: Double = (hv.hit != nil && hv.hit![i] != nil) ? hv.hit![i]! : hv.zN[i]
+        zf.append(hv.zFlat + (zh - hv.zFlat) * e)
+    }
+    for k in 0...K {
+        let f = Double(k) / Double(K), pl: Double = (k > 0 && k < K) ? 1 + (k % 2 != 0 ? amp : 0) : 1, yc = hv.yc[k]
+        for i in 0..<N {
+            let o = (k * N + i) * 3
+            pos.setXYZ(k * N + i, Double(V0[o]) * pl, yc + (Double(V0[o + 1]) - yc) * pl, k != 0 ? 2.8 + (zf[i] - 2.8) * f : Double(V0[o + 2]))
+        }
+    }
+    pos.needsUpdate = true; hv.g.computeVertexNormals(); hv.g.computeBoundingSphere()
+    var pts: [Vector3] = []
+    for (i, z) in zf.enumerated() { pts.append(Vector3(hv.xf[i], hv.yf[i], z - 0.02)) }
+    hv.tg.geometry.dispose(); hv.tg.geometry = TubeGeometry(CatmullRomCurve3(pts, true), N * 2, 0.15, 8, true)
+}
+func bridgeFit(_ u: BridgeU, _ s: Double) {
+    guard let hv = u.hv else { return }
+    hv.tgt = s >= 0.999 ? 1 : 0
+    if hv.tgt != 0 && hv.hit == nil {
+        let H = u.hood; H.updateWorldMatrix(true, true); fus.updateWorldMatrix(true, true)
+        let rc: Raycaster
+        if let r = hv.rc { rc = r } else { rc = Raycaster(); hv.rc = rc }
+        let dir = V3(0, 0, -1).transformDirection(H.matrixWorld); rc.far = 8; rc.camera = C
+        var hit: [Double?] = []
+        for i in 0..<hv.N {
+            let o = H.localToWorld(V3(hv.xf[i], hv.yf[i], hv.zN[i] + 3)); rc.set(o, dir)
+            let h = rc.intersectObject(fus, true).first(where: { ($0.object is Mesh) && $0.object.visible })
+            hit.append(h != nil ? H.worldToLocal(h!.point.clone()).z + 0.02 : nil)
+        }
+        hv.hit = hit
+    }
+}
+func hoodTick(_ dt: Double) {
+    for g in GS {
+        guard let u = g.br.u, let hv = u.hv else { continue }
+        let d = hv.tgt - hv.t; if abs(d) < 1e-4 { continue }
+        hv.t += (d > 0 ? 1.0 : -1.0) * Swift.min(abs(d), dt * (d > 0 ? 0.2 : 0.5)); let x = hv.t
+        if hv.tgt == 0 && hv.t <= 0 { hv.hit = nil }
+        bridgeHoodApply(u, x * x * (3 - 2 * x))
+    }
+}
+func bridgeSet(_ br: BridgeGroup, _ s: Double) {
+    let u = br.u!, gp = gpf()
+    if u.s == s && u.pk == gp.pk { return }
+    u.s = s; u.pk = gp.pk
+    if u.hk != gp.pk { u.hk = gp.pk; bridgeHood(u, gp) }
+    let bdx = gp.cx - BR_R[0], bdz = gp.cz - BR_R[1], bth = atan2(bdx, bdz); u.L1 = hypot(bdx, bdz); u.Y.rotation.y = bth; u.Pt.rotation.x = atan((BR_YR - gp.yd) / u.L1)
+    func sm(_ x: Double) -> Double { return x * x * (3 - 2 * x) }
+    let ex = sm(cl(s / 0.75, 0, 1)), sw = sm(cl((s - 0.3) / 0.7, 0, 1)), Lt = 12 + (u.L1 - 12) * ex, fl = BR_YR - (BR_YR - gp.yd) * Lt / u.L1
+    let e2 = 9 + (Lt - 9) * 0.5, R: [[Double]] = [[0, 9], [3, e2], [e2 - 6, Lt]]
+    for (k, q) in u.secs.enumerated() {
+        let a = R[k][0], b = R[k][1], n = b - a
+        q.g.scale.z = n; q.g.position.z = (a + b) / 2; q.gl.scale.z = Swift.max(0.05, (n - 0.8) / n)
+    }
+    u.col.position.set(0, 0, Lt - 1); let h = Swift.max(0.3, fl - 0.2)
+    for l in u.legs { l.scale.y = h; l.position.y = h / 2 }
+    u.beam.position.y = h - 0.1
+    u.cab.position.set(0, fl, Lt); u.cab.rotation.y = sw * (Double.pi / 2 - bth); bridgeFit(u, s)
+}
+
+// ===== 터그 격납고: 기체 우측 앞(터미널 쪽)에 위치, 기체 쪽 벽에 셔터 문. 기체 좌표계(코=-z, 우현=+x) =====
+func makeGarage(_ gx: Double, _ el: Double, _ gz: Double, _ yaw: Double) -> GarageGroup {
+    let G = GarageGroup(); G.position.set(gx, el, gz); G.rotation.y = yaw
+    let wl = mat(0xcbd2d9, ["roughness": 0.8]), rf = mat(0x5f6a75, ["roughness": 0.7, "metalness": 0.2]), fl = mat(0x2a2f35, ["roughness": 0.95])
+    @discardableResult func bx(_ w: Double, _ h: Double, _ d: Double, _ m: Material, _ x: Double, _ y: Double, _ z: Double) -> Mesh {
+        let o = mesh(BoxGeometry(w, h, d), m, x, y, z); o.castShadow = true; o.receiveShadow = true; G.add(o); return o
+    }
+    bx(0.4, 5.5, 10, wl, 53.3, 2.75, -43); bx(12, 5.5, 0.4, wl, 47.5, 2.75, -47.8); bx(12, 5.5, 0.4, wl, 47.5, 2.75, -38.2)
+    bx(0.4, 5.5, 2.5, wl, 41.7, 2.75, -46.75); bx(0.4, 5.5, 2.5, wl, 41.7, 2.75, -39.25); bx(0.4, 1.1, 5, wl, 41.7, 4.95, -43)
+    bx(13, 0.45, 11.2, rf, 47.5, 5.75, -43); bx(11.6, 0.08, 9.6, fl, 47.5, 0.05, -43); bx(0.1, 0.25, 5.1, BM!.yel, 41.45, 4.55, -43)
+    let door = bx(0.25, 4.4, 5, BM!.grey, 41.5, 2.2, -43); G.u = door; return G
+}
+func pbPath(_ g: Gate, _ s0: Double) -> [Double] {
+    var s = s0
+    let S1 = g.cu - 290 - PR, A = PR * Double.pi / 2, sz = g.sz
+    if s <= S1 { return [g.cu - s, g.zl, -1, 0] }
+    s -= S1
+    if s <= A { let f = s / PR; return [g.cu - S1 - PR * sin(f), g.zl - sz * PR + sz * PR * cos(f), -cos(f), -sz * sin(f)] }
+    s -= A
+    return [290, g.zl - sz * PR - sz * s, 0, -sz]
+}
+func wrapA(_ a: Double) -> Double { return atan2(sin(a), cos(a)) }
+func tugSteer(_ tx: Double, _ tz: Double, _ dt: Double, _ rate: Double) {
+    let want = atan2(-tx, -tz), cur = TUGO.rotation.y
+    TUGO.rotation.y = cur + Swift.max(-rate * dt, Swift.min(rate * dt, wrapA(want - cur)))
+}
+// 기종 프로필: 모델 z는 s*l, x/y는 s 배. 앞바퀴(모델 z=-7.2)가 항상 정지선에 서고, 도어는 앞바퀴 바로 뒤
+struct GateProfile { var pk: String; var sc: Double; var k: Double; var ng: Double; var dl: Double; var yd: Double; var cx: Double; var cz: Double; var tc: Double; var pf: Double }
+var _gp: GateProfile? = nil
+var _gk = ""
+let _ngw = V3()
+func gpf() -> GateProfile {
+    let T: ACTItem = (ACI >> 1) >= 0 && (ACI >> 1) < ACT.count ? ACT[ACI >> 1] : ACTItem()
+    let flv: Double = (T.fl != nil && T.fl! != 0) ? T.fl! : 1
+    let key = jsNumberString(T.s) + "/" + jsNumberString(T.l) + "/" + jsNumberString(flv)
+    if _gk == key { return _gp! }
+    _gk = key
+    let k = T.s * T.l * flv, ng = 7.2 * k
+    _gp = GateProfile(pk: key, sc: T.s, k: k, ng: ng, dl: NG - ng, yd: 3.35 * T.s / 1.8, cx: -(3.35 + 1.25 * T.s), cz: -(NG - 0.26 * k), tc: Swift.max(0.85, Swift.min(1.2, T.s / 1.8)), pf: Swift.max(0.8, Swift.min(1.2, 1.8 / T.s)))
+    return _gp!
+}
+func pxT(_ n: Double) -> Double { return Swift.max(3.5, 7 * n / 143) }
+func bez(_ o: V3, _ A: V3, _ C: V3, _ B: V3, _ t: Double) {
+    let a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t
+    o.set(a * A.x + b * C.x + c * B.x, 0, a * A.z + b * C.z + c * B.z)
+}
+func tgGate() -> Gate? {
+    guard let st = st, !CFG.free else { return nil }
+    if st.tg == nil || st.tg!.i != st.tgt {
+        let L = GS.filter { $0.i == st.tgt }
+        st.tg = L[st.tgt == CFG.dst ? Int(toInt32(CFG.dgate)) % L.count : Int(floor(random() * Double(L.count)))]
+    }
+    return st.tg
+}
+func svcLeaving(_ q: SvcQ) -> Bool { return q.ph < 0 || (q.ph == 2 && !q.re) }
+final class PBState {
+    var ph = 0, t = 0.0, d = 0.0
+    var g: Gate
+    var S0: V3? = nil, C: V3? = nil, P0: V3? = nil, n: V3? = nil, R: V3? = nil
+    var wm = false
+    init(g: Gate, d: Double) { self.g = g; self.d = d }
+}
+final class TugReturn {
+    var g: Gate, A: V3, C: V3, B: V3
+    var D: Double, t = 0.0, ph = 0, open = 0.0
+    init(g: Gate, A: V3, C: V3, B: V3, D: Double) { self.g = g; self.A = A; self.C = C; self.B = B; self.D = D }
+}
+func pbReq() {
+    guard let st = st, !st.dead, !st.air, st.pb == nil else { return }
+    if CLN.ph >= 0 && CLN.ph != 4 { toast(CLN.ph == 5 ? "청소 차량이 연결돼 있어요 — \"모든 연결 해제\" 후 푸시백하세요" : "청소팀이 작업 중이에요 — 끝날 때까지 기다려요", "w"); return }
+    if let sx = SVX, !(svcLeaving(sx.cat) && svcLeaving(sx.bag)) { toast("케이터링·수하물 차량이 작업·연결 중이에요 — \"모든 연결 해제\"를 먼저 누르세요", "w"); return }
+    if (FO != nil && FO!.ph != 3 && FO!.ph != 4) || (GPS.ph >= 0 && GPS.ph < 3) { toast("연료차·GPU가 연결돼 있어요 — \"모든 연결 해제\"를 먼저 누르세요", "w"); return }
+    RT2 = nil
+    guard let gate = st.gate else { toast("게이트 정지선 안에 서야 터그를 부를 수 있어요", "w"); return }
+    if st.bd > 0 { toast("승객 탑승/하차가 끝날 때까지 기다려요", "w"); return }
+    if chRemoving() { return }
+    st.pb = PBState(g: gate, d: -(P.position.x - gate.x) * gate.ts); tugOK = 0; TUGO.scale.setScalar(gpf().tc)
+    var pf = 0.0
+    if !CFG.free && st.pax != 0 { pf = apD(st.dep == nil ? CFG.dep : st.dep!).big ? 350 : 150; MONEY -= pf; LED.svc += pf; sv() }
+    toast("터그 트럭 호출 — 푸시백 준비" + (pf != 0 ? " · 서비스료 -$" + toLocale(pf) : ""), "g")
+}
+func gateTick(_ dt: Double) {
+    hoodTick(dt)
+    guard let st = st else { return }
+    let p = P.position, V = st.v, gp = gpf(), dl = gp.dl, ngd: Double = (st.ngd != nil && st.ngd! != 0) ? st.ngd! : gp.ng
+    if !st.dead && !st.air && st.pb == nil {
+        if st.gate == nil {
+            if V.length() < 3.2 {
+                for g in GS {
+                    if hypot(p.x - (g.x + g.ts * dl), p.z - g.z) < g.r {
+                        st.gate = g; toast("게이트 " + g.n + " 접현 · " + (ACT[ACI >> 1 < ACT.count ? ACI >> 1 : 0]).n + " (앞바퀴 정지선 · 탑승교 도어 높이 맞춤)", "g"); break
+                    }
+                }
+            }
+        } else {
+            let g = st.gate!, k = Swift.min(1, dt * 2.2)
+            P.updateMatrixWorld(true); _ = gearG.children[0].getWorldPosition(_ngw)
+            do { let ex = g.ox + g.ts * 388 - _ngw.x, ez = g.z - _ngw.z; p.x += ex * k; p.z += ez * k; st.ngd = (_ngw.x - p.x) * g.ts }
+            QD.setFromEuler(ED.set(0, g.yaw, 0, .YXZ)); P.quaternion.slerp(QD, k); V.x = 0; V.z = 0
+            if st.thr > 0.2 { pbT -= dt; if pbT < 0 { pbT = 4; toast("게이트에 묶여 있어요 — 푸시백(T)이 필요해요", "w") } }
+        }
+    }
+    if let pb = st.pb, !st.dead {
+        let g = pb.g, L = XL.set(0, 0, -g.ts), T = TUGO; pb.t += dt; V.x = 0; V.z = 0
+        let nose = XF.set(g.ts, 0, 0), H = XB.set(g.x, 0, g.z).addScaledVector(nose, NG + 7.3 * gp.tc)
+        if pb.ph == 0 { // 곡선 접근: 옆 대기구역 → 노즈 앞, 도착 시 기체를 정면으로 바라봄
+            let D = 9.0, a = Swift.min(1, pb.t / D), e = a * a * (3 - 2 * a)
+            if pb.S0 == nil { let o = XA.set(g.x, 0, g.z); pb.S0 = o.clone().addScaledVector(nose, 43).addScaledVector(L, -44); pb.C = o.clone().addScaledVector(nose, 43) }
+            T.visible = true; bez(XA, pb.S0!, pb.C!, H, e); T.position.copy(XA)
+            let t1 = Swift.min(0.999, e), dx = 2 * (1 - t1) * (pb.C!.x - pb.S0!.x) + 2 * t1 * (H.x - pb.C!.x), dz = 2 * (1 - t1) * (pb.C!.z - pb.S0!.z) + 2 * t1 * (H.z - pb.C!.z)
+            if tugOK == 0 { T.rotation.y = atan2(-dx, -dz); tugOK = 1 } else { tugSteer(dx, dz, dt, 3) }
+            if a >= 1 { pb.ph = 1; pb.t = 0 }
+        } else if pb.ph == 1 {
+            T.position.copy(H); T.rotation.y = g.yaw + Double.pi
+            let hooked = (FO != nil && FO!.ph == 3) || GPS.ph == 3 || (SVX != nil && [SVX!.cat, SVX!.bag].contains(where: { $0.ph == 2 && $0.u > 0 }))
+            if hooked && !pb.wm { pb.wm = true; toast("터그 대기 — 호스·케이블·장비가 분리되면 출발해요") }
+            if pb.t > 1.4 && !hooked { pb.ph = 2; toast("푸시백 시작", "g") }
+        } else if pb.ph == 2 { // 곡선 푸시백: 직선 → 90° 회전 → 유도선 위로
+            let sp = Swift.max(0.6, Swift.min(4 * gp.pf, Swift.min(0.6 + pb.t * 1.2 * gp.pf, 0.6 + (g.pbL - pb.d) * 0.7)))
+            pb.d = Swift.min(g.pbL, pb.d + sp * dt)
+            let q = pbPath(g, pb.d), tx = g.ts * q[2], tz = q[3]; p.x = g.ox + g.ts * q[0]; p.z = g.oz + q[1]
+            let yaw = atan2(tx, tz); P.quaternion.setFromEuler(ED.set(0, yaw, 0, .YXZ))
+            T.position.set(p.x - tx * (ngd + 7.3 * gp.tc), 0, p.z - tz * (ngd + 7.3 * gp.tc)); T.rotation.y = yaw + Double.pi
+            if pb.d >= g.pbL - 1e-3 { pb.ph = 3; pb.t = 0; pb.P0 = T.position.clone(); pb.n = V3(-tx, 0, -tz); pb.R = V3(-pb.n!.z, 0, pb.n!.x) }
+        } else { // 해제: 터그 분리 후 기체는 자유, 터그는 격납고로 복귀
+            if pb.t > 1.5 {
+                let o = V3(g.x, 0, g.z), C = o.clone().addScaledVector(XF.set(g.ts, 0, 0), 43), B = C.clone().addScaledVector(XL.set(0, 0, -g.ts), -44), A = pb.P0!.clone(), len = A.distanceTo(C) + C.distanceTo(B)
+                RT2 = TugReturn(g: g, A: A, C: C, B: B, D: Swift.max(10, len / 6.5)); st.pb = nil; st.gate = nil; st.pa = 0; toast("푸시백 완료 — 브레이크 해제 후 유도선을 따라 이동!", "g")
+            }
+        }
+        T.position.y = g.el
+    } else if TUGO.visible && RT2 == nil { TUGO.visible = false }
+    if let r = RT2 {
+        let T = TUGO; r.t += dt; T.visible = true; T.position.y = r.g.el
+        if r.ph == 0 {
+            let a = Swift.min(1, r.t / r.D), e = a * a * (3 - 2 * a); bez(XA, r.A, r.C, r.B, e); T.position.x = XA.x; T.position.z = XA.z
+            let t1 = Swift.min(0.999, e), dx = 2 * (1 - t1) * (r.C.x - r.A.x) + 2 * t1 * (r.B.x - r.C.x), dz = 2 * (1 - t1) * (r.C.z - r.A.z) + 2 * t1 * (r.B.z - r.C.z); tugSteer(dx, dz, dt, 2.4)
+            r.open = a > 0.7 ? 1 : 0; if a >= 1 { r.ph = 1; r.t = 0 }
+        } else {
+            r.open = r.t < 1.2 ? 1 : 0; if r.t > 1.8 { T.visible = false; RT2 = nil }
+        }
+    }
+    for g in GS {
+        let o: Double = ((st.pb != nil && st.pb!.g === g && st.pb!.ph == 0 && st.pb!.t < 4) || (RT2 != nil && RT2!.g === g && RT2!.open != 0)) ? 1 : 0
+        g.dr += (o - g.dr) * Swift.min(1, dt * 3); let k = 1 - 0.97 * g.dr; g.door.scale.y = k; g.door.position.y = 4.4 - 2.2 * k
+        let t: Double = (g === st.gate && st.pb == nil) ? 1 : 0
+        if abs(g.cur - t) > 0.001 { g.cur += (t - g.cur > 0 ? 1.0 : -1.0) * Swift.min(abs(t - g.cur), dt * 0.2); bridgeSet(g.br, g.cur) }
     }
 }
