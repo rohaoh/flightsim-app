@@ -628,7 +628,10 @@ func resFree(_ roots: [Object3D?]) {
     for (k, x) in a.m where u.m[k] == nil { x.dispose() }
     for (k, x) in a.t where u.t[k] == nil { x.dispose() }
 }
-func reset(_ air: Bool) {
+/// ext/76-paxdiversion 이 감싸므로 호출은 resetHook 를 거친다 (원본의 window.reset 대응)
+var resetHook: (Bool) -> Void = { resetBase($0) }
+func reset(_ air: Bool) { resetHook(air) }
+func resetBase(_ air: Bool) {
     var _old: [Object3D?] = [P]
     DB.forEach { _old.append($0.o) }; SWV.forEach { _old.append($0.m) }; if let pil = pil { _old.append(pil.o) }
     foClear(); if P != nil { S.remove(P) }; DB.forEach { S.remove($0.o) }; DB.removeAll(); SWV.forEach { S.remove($0.m) }; SWV.removeAll()

@@ -11,7 +11,6 @@ var P: Object3D! = Group()
 // 05 에서 06 으로 넘어간 전방 참조
 var acOn = 0.0
 final class DitchInfo { var t = 0.0; var stop = false }
-final class DivertInfo { }
 var TT = 120000.0, FB = 6.0, EM = 48000.0
 final class AutoPilot { var appr = 0.0, vs = 0.0, on = 0.0, altT = 1300.0, hdgT = 0.0, spdT = 125.0, i = 0.0
     var nav = 0.0, taOn = 0.0, taH: Double? = nil, gy = 0.0, xi = 0.0, gi = 0.0, vsOn = 0.0, exp = 0.0, ch = 0.0, vsSel = 0.0, navArm = 0.0, noAt = 0.0, cap: Double? = nil, vc: Double? = nil, gaN = 0.0, hr = 0.0, taHT: Double? = nil, split = 0.0, ky = 0.0, hp: Double? = nil, vct = 0.0, rt = 0.0, lt = 0.0, hpt = 0.0 }

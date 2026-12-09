@@ -445,7 +445,10 @@ func buildTerrainChunk(_ ci: Int, _ cj: Int) -> Gen {
     }
 }
 var TPL = 0, TOK = 0
-func buildTreeChunk(_ ci: Int, _ cj: Int) -> Gen {
+/// ext/80-trees 가 감싸므로 호출은 buildTreeChunkHook 를 거친다 (원본의 buildTreeChunk 재대입 대응)
+var buildTreeChunkHook: (Int, Int) -> Gen = { buildTreeChunkBase($0, $1) }
+func buildTreeChunk(_ ci: Int, _ cj: Int) -> Gen { return buildTreeChunkHook(ci, cj) }
+func buildTreeChunkBase(_ ci: Int, _ cj: Int) -> Gen {
     return Gen { gen in
         let x0 = X0 + Double(ci) * CH, z0 = Z0 + Double(cj) * CH
         let sd32 = toInt32(SEED) ^ Int32(truncatingIfNeeded: imul(ci + 7, 73856093)) ^ Int32(truncatingIfNeeded: imul(cj + 13, 19349663))

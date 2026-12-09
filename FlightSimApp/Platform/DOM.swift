@@ -58,6 +58,8 @@ final class StyleDecl {
         var o = ""; for ch in k { if ch.isUppercase { o += "-" + ch.lowercased() } else { o.append(ch) } }; return o
     }
     func setProperty(_ k: String, _ v: String) { self[k] = v }
+    /// setProperty(k, v, 'important') — cssText 직렬화처럼 `값 !important` 로 보관
+    func setProperty(_ k: String, _ v: String, _ pr: String) { self[k] = pr.isEmpty ? v : v + " !" + pr }
     func removeProperty(_ k: String) { self[k] = nil }
     func getPropertyValue(_ k: String) -> String { return props[k] ?? "" }
     var cssText: String {
@@ -178,6 +180,17 @@ class El {
     @discardableResult func removeChild(_ c: El) -> El { if let i = kids.firstIndex(where: { $0 === c }) { kids.remove(at: i); c.parent = nil; domTouch(); notifyChildren() }; return c }
     func remove() { parent?.removeChild(self) }
     func replaceChildren(_ cs: [El] = []) { for k in kids { k.parent = nil }; kids = []; for c in cs { appendChild(c) }; domTouch() }
+    /// insertAdjacentHTML(beforebegin | afterbegin | beforeend | afterend, html)
+    func insertAdjacentHTML(_ pos: String, _ html: String) {
+        let ns = HTMLParser.parse(html)
+        switch pos {
+        case "beforebegin": if let p = parent { for n in ns { p.insertBefore(n, self) } }
+        case "afterbegin": for (i, n) in ns.enumerated() { n.parent?.removeChild(n); n.parent = self; kids.insert(n, at: i) }; domTouch(); notifyChildren()
+        case "beforeend": for n in ns { appendChild(n) }
+        case "afterend": if let p = parent { var ref = nextSibling; for n in ns { if let r = ref { p.insertBefore(n, r) } else { p.appendChild(n) }; ref = n.nextSibling } }
+        default: break
+        }
+    }
     func after(_ c: El) { guard let p = parent else { return }; if let n = nextSibling { p.insertBefore(c, n) } else { p.appendChild(c) } }
     func before(_ c: El) { parent?.insertBefore(c, self) }
     func contains(_ c: El) -> Bool { var n: El? = c; while let x = n { if x === self { return true }; n = x.parent }; return false }

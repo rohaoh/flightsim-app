@@ -151,7 +151,10 @@ func pplClip(_ w: Object3D) {
         }
     }
 }
-func pplTick(_ dt: Double) {
+/// ext/82-people 가 감싸므로 호출은 pplTickHook 를 거친다 (원본의 window.pplTick 대응)
+var pplTickHook: (Double) -> Void = { pplTickBase($0) }
+func pplTick(_ dt: Double) { pplTickHook(dt) }
+func pplTickBase(_ dt: Double) {
     let T = performanceNow() * 0.001
     for w in PPL {
         let u = w.p!

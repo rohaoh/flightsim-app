@@ -115,11 +115,22 @@ class Mesh: Object3D, GeometryHolder {
 
 final class SkinnedMesh: Mesh {
     override var type: String { return "SkinnedMesh" }
-    var skeleton: Skeleton?
+    var skeleton: Skeleton!
     var bindMatrix = Matrix4(), bindMatrixInverse = Matrix4()
     var bindMode = "attached"
+    override func makeInstance() -> Object3D { return SkinnedMesh(geometry, materials: materials) }
+    override func copyBase(from s: Object3D, recursive: Bool) {
+        super.copyBase(from: s, recursive: recursive)
+        if let o = s as? SkinnedMesh { bindMode = o.bindMode; bindMatrix.copy(o.bindMatrix); bindMatrixInverse.copy(o.bindMatrixInverse); skeleton = o.skeleton }
+    }
+    func bind(_ sk: Skeleton, _ bm: Matrix4? = nil) {
+        skeleton = sk
+        var m = bm
+        if m == nil { updateMatrixWorld(true); skeleton.calculateInverses(); m = matrixWorld }
+        bindMatrix.copy(m!); bindMatrixInverse.copy(m!).invert()
+    }
 }
-final class Bone: Object3D { override var type: String { return "Bone" } }
+final class Bone: Object3D { override var type: String { return "Bone" }; override func makeInstance() -> Object3D { return Bone() } }
 final class Skeleton {
     var bones: [Bone]
     var boneInverses: [Matrix4]
@@ -129,6 +140,7 @@ final class Skeleton {
         boneInverses = inv ?? bones.map { _ in Matrix4() }
         boneMatrices = [Float](repeating: 0, count: bones.count * 16)
     }
+    func clone() -> Skeleton { return Skeleton(bones, boneInverses) }
     func calculateInverses() {
         boneInverses = bones.map { $0.matrixWorld.clone().invert() }
     }
@@ -174,7 +186,7 @@ final class InstancedMesh: Mesh {
         for k in 0..<16 { m.elements[k] = Double(instanceMatrix.array[o + k]) }
     }
     func setColorAt(_ i: Int, _ c: Color) {
-        if instanceColor == nil { instanceColor = InstancedBufferAttribute([Float](repeating: 1, count: count * 3), 3) }
+        if instanceColor == nil { instanceColor = InstancedBufferAttribute([Float](repeating: 0, count: instanceMatrix.array.count / 16 * 3), 3) }  // three: instanceMatrix.count(용량) * 3, 0 으로 채움
         instanceColor!.array[i * 3] = Float(c.r); instanceColor!.array[i * 3 + 1] = Float(c.g); instanceColor!.array[i * 3 + 2] = Float(c.b)
     }
     func getColorAt(_ i: Int, _ c: Color) {

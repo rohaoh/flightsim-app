@@ -47,7 +47,9 @@ class Texture {
     var gpuHandle: AnyObject?
     var gpuVersion = -1
     var isRenderTargetTexture = false
-    var needsUpdate: Bool { get { return false } set { if newValue { version += 1 } } }
+    /// Object.defineProperty(t,'needsUpdate',{set}) 대응 (ext/78-texktx 가 설정): 있으면 이 훅이 setter 를 대신한다
+    var needsUpdateTrap: ((Bool) -> Void)?
+    var needsUpdate: Bool { get { return false } set { if let h = needsUpdateTrap { h(newValue); return }; if newValue { version += 1 } } }
     var onUpdate: (() -> Void)?
     init() {}
     init(canvas: Canvas2D) { self.canvas = canvas }
@@ -78,14 +80,16 @@ final class CompressedImage {
 }
 
 final class CanvasTexture: Texture {
-    init(_ canvas: Canvas2D) {
+    init(_ canvas: Canvas2D, file: String = #fileID, line: Int = #line, col: Int = #column) {
         super.init(canvas: canvas)
         needsUpdate = true
-        // three-boot: 만든 위치로 식별되는 등록부 (js/ext/78-texktx 가 사용)
-        TEXREG.append(self)
+        // three-boot: 만든 위치(파일:줄:열#순번)로 식별되는 등록부 (js/ext/78-texktx 가 사용)
+        let s = file + ":" + String(line) + ":" + String(col); let n = _texSite[s] ?? 0; _texSite[s] = n + 1
+        userData["tk"] = s + "#" + String(n); TEXREG.append(self)
     }
 }
 var TEXREG: [Texture] = []
+private var _texSite: [String: Int] = [:]
 
 final class DataTexture: Texture {
     var rawFloat: [Float]?

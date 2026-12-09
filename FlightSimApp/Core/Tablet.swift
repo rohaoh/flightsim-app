@@ -16,7 +16,10 @@ func bkTarget() -> XZPos? {
     for q in bkGates(BK.dep) { let d = hypot(p.x - q.x, p.z - q.z, 0); if d < bd { bd = d; b = q } }
     if let b = b { return b }; return RW[BK.dep]
 }
-func bkMake(_ dep: Int, _ dgi: Int, _ tg: Int, _ tgi: Int) {
+/// ext/70-economy 가 감싸므로 호출은 bkMakeHook 를 거친다 (원본의 window.bkMake 대응)
+var bkMakeHook: (Int, Int, Int, Int) -> Void = { bkMakeBase($0, $1, $2, $3) }
+func bkMake(_ dep: Int, _ dgi: Int, _ tg: Int, _ tgi: Int) { bkMakeHook(dep, dgi, tg, tgi) }
+func bkMakeBase(_ dep: Int, _ dgi: Int, _ tg: Int, _ tgi: Int) {
     let dg = bkGates(dep), tgg = bkGates(tg); let b = Booking()
     b.dep = dep; b.tg = tg; b.gt = dg.isEmpty ? nil : dg[dgi % dg.count]; b.tgg = tgg.isEmpty ? nil : tgg[tgi % tgg.count]; b.no = "FS" + String(100 + dep * 10 + tg * 3); b.on = 0; BK = b
 }

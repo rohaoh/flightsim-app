@@ -621,7 +621,10 @@ func fuelT() {
     if st.dead { return }
     st.fsys = !st.fsys; FS = st.fsys ? 1 : 0; toast(st.fsys ? "연료 시스템 ON — 연료 소모 · 연료 구역(주황 기둥)에서 충전" : "연료 시스템 OFF — 연료 무한", st.fsys ? "g" : "w")
 }
-func mis(_ dt: Double) {
+/// ext/76-paxdiversion 이 감싸므로 호출은 misHook 를 거친다 (원본의 window.mis 대응)
+var misHook: (Double) -> Void = { misBase($0) }
+func mis(_ dt: Double) { misHook(dt) }
+func misBase(_ dt: Double) {
     apuTick(dt); if st.dead || st.ej { return }
     let p = P.position, sp = st.v.length(), gnd = !st.air && sp < 3
     if let b = BK, b.on != 0, st.pax == 0 { _ = b; BK = nil }
