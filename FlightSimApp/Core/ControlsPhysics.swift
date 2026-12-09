@@ -709,7 +709,7 @@ func mi() {
     DOM("miT").innerHTML = s; DOM("miBd").style["display"] = st.bw != 0 && st.pax == 0 ? "" : "none"
 }
 func core06_initMi() {
-    let b = DOM("miBd"); b.onclick = { if st != nil && st.bw != 0 { st.bok = 1; st.bw = 0; toast("탑승 승인 — 승객이 탑승 중", "g") } }
+    let b = DOM("miBd"); b.onclick = { _ in if st != nil && st.bw != 0 { st.bok = 1; st.bw = 0; toast("탑승 승인 — 승객이 탑승 중", "g") } }
 }
 
 final class SkyK { let top: [Double], mid: [Double], hor: [Double], sc: [Double], sun: [Double], n: Double, lp: [Double]

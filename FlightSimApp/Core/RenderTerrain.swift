@@ -123,7 +123,7 @@ func core02_initScene() {
         GLLOST = 1
         let d = DOM("gllost"); d.hidden = false
         d.textContent = "그래픽이 잠시 끊겼어요 · 복구 중… (계속 안 되면 눌러서 새로고침)"
-        d.onclick = { relaunchApp() }
+        d.onclick = { _ in relaunchApp() }
     }
     R.onContextRestored = { GLLOST = 0; DOM("gllost").hidden = true }
     R.setPixelRatio(Swift.min(devicePixelRatio, 3)); R.setSize(Int(innerWidth), Int(innerHeight))
