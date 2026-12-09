@@ -75,6 +75,7 @@ class BufferGeometry {
     var attributes: [String: BufferAttribute] = [:]
     var attributeOrder: [String] = []
     var groups: [(start: Int, count: Int, materialIndex: Int)] = []
+    var gkeyCache: String? = nil   // 10-drawbatch GK(WeakMap) 대응
     var boundingBox: Box3?
     var boundingSphere: Sphere?
     var drawRange: (start: Int, count: Int) = (0, Int.max)

@@ -35,7 +35,12 @@ class Object3D {
     var matrixWorldAutoUpdate = true
     var matrixWorldNeedsUpdate = false
     let layers = Layers()
-    var visible = true
+    var visible = true { didSet { if oldValue != visible { trapFn?("visible") } } }
+    /// 확장 모듈이 visible/material/geometry 변경을 감시하는 훅 (원본: Object.defineProperty 트랩)
+    var trapFn: ((String) -> Void)? = nil
+    static var addHook: ((Object3D) -> Void)? = nil        // Object3D.prototype.add 가로채기
+    static var removeHook: ((Object3D) -> Void)? = nil     // Object3D.prototype.remove 가로채기
+    static var traverseExtra: ((Object3D) -> [Object3D])? = nil  // Object3D.prototype.traverse 가로채기
     var castShadow = false
     var receiveShadow = false
     var frustumCulled = true
@@ -97,6 +102,7 @@ class Object3D {
     // 계층
     @discardableResult func add(_ objects: Object3D...) -> Object3D {
         for o in objects {
+            Object3D.addHook?(o)
             if o === self { continue }
             o.removeFromParent()
             o.parent = self
@@ -107,11 +113,12 @@ class Object3D {
     func add(_ o: Object3D?) { if let o = o { _ = add(o as Object3D) } }
     func addAll(_ list: [Object3D]) { for o in list { _ = add(o as Object3D) } }
     @discardableResult func remove(_ objects: Object3D...) -> Object3D {
-        for o in objects {
-            if let i = children.firstIndex(where: { $0 === o }) { o.parent = nil; children.remove(at: i) }
-        }
+        for o in objects { Object3D.removeHook?(o) }
+        for o in objects { removeRaw(o) }
         return self
     }
+    /// 훅을 거치지 않는 원래 remove (원본: 저장해 둔 Object3D.prototype.remove)
+    func removeRaw(_ o: Object3D) { if let i = children.firstIndex(where: { $0 === o }) { o.parent = nil; children.remove(at: i) } }
     @discardableResult func removeFromParent() -> Object3D {
         if let p = parent { _ = p.remove(self) }
         return self
@@ -139,6 +146,7 @@ class Object3D {
     func traverse(_ cb: (Object3D) -> Void) {
         cb(self)
         for c in children { c.traverse(cb) }
+        if let ex = Object3D.traverseExtra { for o in ex(self) { cb(o) } }
     }
     func traverseVisible(_ cb: (Object3D) -> Void) {
         if !visible { return }

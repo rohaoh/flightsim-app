@@ -52,8 +52,8 @@ final class Raycaster {
 
 class Mesh: Object3D, GeometryHolder {
     override var type: String { return "Mesh" }
-    var geometry: BufferGeometry
-    var material: Material { get { return materials[0] } set { materials = [newValue] } }
+    var geometry: BufferGeometry { didSet { if oldValue !== geometry { trapFn?("geometry") } } }
+    var material: Material { get { return materials[0] } set { let o = materials[0]; materials = [newValue]; if o !== newValue { trapFn?("material") } } }
     var materials: [Material]
     var isMaterialArray: Bool { return materials.count > 1 }
     var geometryRef: BufferGeometry? { return geometry }

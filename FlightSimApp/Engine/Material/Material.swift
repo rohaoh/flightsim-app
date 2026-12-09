@@ -78,6 +78,7 @@ class Material {
     var premultipliedAlpha = false
     var dithering = false
     var userData: [String: Any] = [:]
+    var mkeyCache: String? = nil   // 10-drawbatch MK(WeakMap) 대응
     var version = 0
     var needsUpdate: Bool { get { return false } set { if newValue { version += 1 } } }
     /// three.js onBeforeCompile 대응: 렌더러가 프로그램을 만들기 직전 호출
