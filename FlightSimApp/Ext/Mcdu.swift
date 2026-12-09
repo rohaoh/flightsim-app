@@ -285,13 +285,14 @@ private func mcPages() {
     }
     P_["SEC"] = {
         let AI = AICE
-        let eng = AI?.eng ?? false, wing = AI?.wing ?? false
-        let iceS: String = AI?.ice != nil ? mfs(AI!.ice! * 100) + "%" : "--"
-        let wxs: String = WXP != nil ? (WXP!.typeEn(WXP!.hereKind()).uppercased().isEmpty ? "CLEAR" : WXP!.typeEn(WXP!.hereKind()).uppercased()) : ""
-        return MCPage(t: "ENG / ANTI ICE", r: [mrow("ENG 1", st.cut[0] != 0 ? " <START" : " <SHUT DOWN", st.cut[0] != 0 ? mA : mG, { engT(0) }, "ENG ANTI ICE", (eng ? "ON" : "OFF") + ">", eng ? mG : mW, { AICE?.tog("eng") }),
-            mrow("ENG 2", st.cut[1] != 0 ? " <START" : " <SHUT DOWN", st.cut[1] != 0 ? mA : mG, { engT(1) }, "WING ANTI ICE", (wing ? "ON" : "OFF") + ">", wing ? mG : mW, { AICE?.tog("wing") }),
+        let eng = AI.eng != 0, wing = AI.wing != 0
+        let iceS: String = mfs(AI.ice * 100) + "%"
+        let wxEn: String = WXP != nil ? WXP!.TYPES[WXP!.here().k]!.en.uppercased() : "CLEAR"
+        let wxs: String = WXP != nil ? (wxEn.isEmpty ? "CLEAR" : wxEn) : ""
+        return MCPage(t: "ENG / ANTI ICE", r: [mrow("ENG 1", st.cut[0] != 0 ? " <START" : " <SHUT DOWN", st.cut[0] != 0 ? mA : mG, { engT(0) }, "ENG ANTI ICE", (eng ? "ON" : "OFF") + ">", eng ? mG : mW, { AICE.tog("eng") }),
+            mrow("ENG 2", st.cut[1] != 0 ? " <START" : " <SHUT DOWN", st.cut[1] != 0 ? mA : mG, { engT(1) }, "WING ANTI ICE", (wing ? "ON" : "OFF") + ">", wing ? mG : mW, { AICE.tog("wing") }),
             mrow("N1", mfs(st.n1[0] * 100) + "% / " + mfs(st.n1[1] * 100) + "%", mG, nil, "WIPER", WPN[WPM] + ">", mW, { wpCycle() }),
-            mrow("ICE", iceS, (AI?.ice ?? 0) > 0.35 ? mA : mG, nil, "WX", wxs, mG), mrow("", "", mW), mrow("", " <MENU", mW, { go("MENU") })])
+            mrow("ICE", iceS, AI.ice > 0.35 ? mA : mG, nil, "WX", wxs, mG), mrow("", "", mW), mrow("", " <MENU", mW, { go("MENU") })])
     }
     MC_PAGES = P_
 }

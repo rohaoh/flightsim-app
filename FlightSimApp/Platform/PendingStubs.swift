@@ -28,9 +28,5 @@ enum Motion { static var available = true; static var angle = 0.0
 
 
 // ---- ext 모듈 간 전방 참조 (해당 모듈 변환 시 제거) ----
-protocol WXPProto: AnyObject { func at(_ i: Int) -> String; func icon(_ k: String, _ sz: Double) -> String; func typeKo(_ k: String) -> String; func panel(_ on: Bool); func typeEn(_ k: String) -> String; func hereKind() -> String }
-var WXP: WXPProto? = nil
 protocol MCDUXProto: AnyObject { func open() }
 var MCDUX: MCDUXProto? = nil
-final class AICET { var eng = false, wing = false, ice: Double? = nil; func tog(_ k: String) {} }
-var AICE: AICET? = nil

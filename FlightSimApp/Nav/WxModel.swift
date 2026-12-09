@@ -102,7 +102,8 @@ final class WXT {
         return wxH10(s.dir) + "° " + jsNumberString(jsRound(s.kt)) + "kt" + (s.gust != 0 ? " 돌풍 " + jsNumberString(jsRound(s.gust)) + "kt" : "")
     }
     // 가상 관측값 (시드 생성 — 실제 기상 아님)
-    func obs(_ ap: Int) -> WxObs {
+    lazy var obs: (Int) -> WxObs = { [unowned self] ap in self.obsBase(ap) }
+    func obsBase(_ ap: Int) -> WxObs {
         let s = surface(ap), k = SEEDK + ":o:" + String(ap), h = SKT.h, el = s.el
         let tC = Int(jsRound(15 + 7 * sin((h - 9) / 24 * 2 * Double.pi) + (wxHash(k + "t") - 0.5) * 6 - el * 0.0065))
         let dew = tC - Int(jsRound(3 + wxHash(k + "dp") * 7))
@@ -116,7 +117,8 @@ final class WXT {
         let hh = padStart(String(Int(h.rounded(.down))), 2, "0"), mm = padStart(String(Int((jsMod(h, 1) * 60 / 10).rounded(.down)) * 10), 2, "0")
         return WxObs(s: s, tC: tC, dew: dew, qnh: qnh, vis: vis, cl: cl, letter: String(letters[li]), time: hh + mm)
     }
-    func metar(_ ap: Int) -> String {
+    lazy var metar: (Int) -> String = { [unowned self] ap in self.metarBase(ap) }
+    func metarBase(_ ap: Int) -> String {
         let o = obs(ap), s = o.s
         let w = s.kt < 3 ? "00000KT" : wxH10(s.dir) + padStart(jsNumberString(jsRound(s.kt)), 2, "0") + (s.gust != 0 ? "G" + jsNumberString(jsRound(s.gust)) : "") + "KT"
         let cm: [String: String] = ["few": "FEW", "scattered": "SCT", "broken": "BKN", "overcast": "OVC"]

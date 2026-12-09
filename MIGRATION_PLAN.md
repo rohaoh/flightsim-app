@@ -76,10 +76,10 @@ FlightSimApp/
 | `js/core/07-instruments-ui.js` | `Core/InstrumentsUi.swift` | 대용량: 섹션별로 분할 가능 |
 | `js/core/08-cockpit.js` | `Core/Cockpit.swift` | 대용량: 섹션별로 분할 가능 |
 | `js/core/09-loop-groundops-tablet.js` | `Core/LoopGroundopsTablet.swift` | 대용량: 섹션별로 분할 가능 |
-| `js/ext/10-drawbatch.js` | `Ext/Drawbatch.swift` |  |
-| `js/ext/20-pad-os.js` | `Ext/PadOs.swift` |  |
-| `js/ext/30-mcdu.js` | `Ext/Mcdu.swift` |  |
-| `js/ext/40-weather.js` | `Ext/Weather.swift` |  |
+| `js/ext/10-drawbatch.js` | `Ext/DrawBatch.swift` | 완료 |
+| `js/ext/20-pad-os.js` | `Ext/PadOS.swift` | 완료 |
+| `js/ext/30-mcdu.js` | `Ext/Mcdu.swift` | 완료 |
+| `js/ext/40-weather.js` | `Ext/Weather.swift` | 완료 |
 | `js/ext/50-model.js` | `Ext/Model.swift` |  |
 | `js/ext/51-airframe.js` | `Ext/Airframe.swift` |  |
 | `js/ext/52-acmerge.js` | `Ext/Acmerge.swift` |  |
