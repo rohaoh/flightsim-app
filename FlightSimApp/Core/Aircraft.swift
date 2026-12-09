@@ -385,6 +385,7 @@ final class LightSet {
     var sp2: [SpotLight] = []
     var lm: [String: [Mesh]] = ["lnd": [], "txi": [], "tof": []]
     var ebv = 0.0, esv = 0.0
+    func list2(_ k: String) -> [Object3D] { switch k { case "nav": return nav; case "bcn": return bcn; case "stb": return stb; default: return list(k) } }
     func list(_ k: String) -> [Object3D] { switch k { case "lnd": return lnd; case "txi": return txi; case "tof": return tof; default: return [] } }
 }
 func buildLights(_ lg: Object3D) {

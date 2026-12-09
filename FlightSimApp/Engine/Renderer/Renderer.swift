@@ -57,7 +57,15 @@ class Renderer {
     func setClearColor(_ c: Color, _ a: Double = 1) { clearColor.copy(c); clearAlpha = a }
     func setRenderTarget(_ rt: RenderTarget?) { renderTarget = rt }
     func getRenderTarget() -> RenderTarget? { return renderTarget }
-    func render(_ scene: Object3D, _ camera: Camera) {}
+    func render(_ scene: Object3D, _ camera: Camera) { if let w = renderWrap { w(scene, camera) } else { renderBase(scene, camera) } }
+    /// 실제 그리기 구현은 하위 클래스가 renderBase 를 재정의한다.
+    func renderBase(_ scene: Object3D, _ camera: Camera) {}
+    /// ext 모듈의 `R.render = function(){...}` 감싸기 (먼저 감싼 것이 안쪽). 이전 render 를 받아 새 render 를 돌려준다.
+    var renderWrap: ((Object3D, Camera) -> Void)? = nil
+    func wrapRender(_ f: (@escaping (Object3D, Camera) -> Void) -> (Object3D, Camera) -> Void) {
+        let cur: (Object3D, Camera) -> Void = renderWrap ?? { [unowned self] s, c in self.renderBase(s, c) }
+        renderWrap = f(cur)
+    }
     func compile(_ scene: Object3D, _ camera: Camera) {}
     func clear(_ color: Bool = true, _ depth: Bool = true, _ stencil: Bool = true) {}
     func clearDepth() {}
