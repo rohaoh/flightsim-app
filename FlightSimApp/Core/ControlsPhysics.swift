@@ -1224,7 +1224,8 @@ func step(_ dt: Double) {
 }
 
 /* ===================== 효과/잔해 ===================== */
-func fx(_ dt: Double) {
+var fx: (Double) -> Void = { dt in fxBase(dt) }   // ext 가 감싼다
+func fxBase(_ dt: Double) {
     if fl.intensity > 0.01 { fl.intensity *= exp(-dt * 2.5) }; if shake > 0.005 { shake = Swift.max(0, shake - dt * 2.4) }
     if !st.dead {
         P.updateMatrixWorld(true)
