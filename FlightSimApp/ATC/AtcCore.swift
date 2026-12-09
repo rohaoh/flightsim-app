@@ -27,12 +27,12 @@ let LS_ON = "sim_atc_on", LS_OPEN = "sim_atc_open"
 struct ATCStation { let id: String, short: String, name: String, local: Bool, duties: [String] }
 final class ATCLogE { var t: Double, from: String, stn: String, fq: Double, text: String
     init(_ t: Double, _ from: String, _ stn: String, _ fq: Double, _ text: String) { self.t = t; self.from = from; self.stn = stn; self.fq = fq; self.text = text } }
-final class ATCClear { var type: String, text: String, runway: String? = nil, gate: String? = nil, alt: Double? = nil, t: Double? = nil
+final class ATCClear { var type: String, text: String, runway: String? = nil, gate: String? = nil, alt: Double? = nil, t: Double? = nil, route: Route? = nil
     init(_ type: String, _ text: String) { self.type = type; self.text = text } }
 final class ATCPending {
     var type: String, next: String? = nil, gate: String? = nil, runway: String? = nil, text = "", rb = "", alt: Double? = nil
     var to: String? = nil, ap: Int? = nil, freq: Double? = nil, station: String = "", t: Double = 0
-    var route: Any? = nil, hdg: Double? = nil, auto = false
+    var route: Route? = nil, hdg: Double? = nil, auto = false
     init(_ type: String) { self.type = type }
 }
 struct ATCHandoff { var to: String }
@@ -118,8 +118,9 @@ let RWY = RwyT()
 
 /* ---------------- ATCController ---------------- */
 final class ATCController {
-    let id: String, short: String, name: String, local: Bool, duties: [String], handles: [String]
-    static let HANDLES: [String: [String]] = ["GROUND": ["PUSHBACK", "TAXI", "TAXI_IN", "FREQ_CHANGE"], "TOWER": ["TAKEOFF", "LANDING", "FREQ_CHANGE"], "DEPARTURE": ["CLIMB", "FREQ_CHANGE"], "CENTER": ["CLIMB", "FREQ_CHANGE"], "APPROACH": ["FREQ_CHANGE"]]
+    let id: String, short: String, name: String, local: Bool, duties: [String]
+    var handles: [String]
+    static var HANDLES: [String: [String]] = ["GROUND": ["PUSHBACK", "TAXI", "TAXI_IN", "FREQ_CHANGE"], "TOWER": ["TAKEOFF", "LANDING", "FREQ_CHANGE"], "DEPARTURE": ["CLIMB", "FREQ_CHANGE"], "CENTER": ["CLIMB", "FREQ_CHANGE"], "APPROACH": ["FREQ_CHANGE"]]
     init(_ d: ATCStation) { id = d.id; short = d.short; name = d.name; local = d.local; duties = d.duties; handles = ATCController.HANDLES[d.id] ?? [] }
     func freq(_ ap: Int) -> Double { return ATCData.freqOf(id, STN_AP(ap)) }
     func STN_AP(_ ap: Int) -> Int { return local ? ap : ap }
