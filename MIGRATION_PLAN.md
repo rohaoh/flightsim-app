@@ -123,7 +123,7 @@ FlightSimApp/
 | `js/ext/82-net-view.js` | `Ext/NetView.swift` |  |
 | `js/ext/82-people.js` | `Ext/People.swift` | 완료 |
 | `js/ext/83-net-room.js` | `Ext/NetRoom.swift` |  |
-| `js/ext/84-cabin.js` | `Ext/Cabin.swift` |  |
+| `js/ext/84-cabin.js` | `Ext/Cabin.swift`, `CabinIfe.swift`, `CabinMake.swift`, `CabinView.swift`, `CabinUI.swift` (진입 `CAB.ext84_initCabin()`; CV.set/make/setPax 등 export 는 `CAB` 정적 함수) | 완료 |
 | `js/ext/84b-ifescreens.js` | `Ext/IfeScreens.swift` | 완료 |
 | `js/ext/85-net-cabin.js` | `Ext/NetCabin.swift` |  |
 | `js/ext/85-net-ctl.js` | `Ext/NetCtl.swift` |  |
