@@ -156,3 +156,6 @@ func toLocale(_ x: Double) -> String {
     f.roundingMode = .halfUp
     return f.string(from: NSNumber(value: x)) ?? String(x)
 }
+
+/// String.prototype.padStart
+func padStart(_ s: String, _ n: Int, _ c: String = " ") -> String { return s.count >= n ? s : String(repeating: c, count: n - s.count) + s }
