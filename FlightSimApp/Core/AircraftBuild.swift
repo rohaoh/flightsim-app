@@ -731,7 +731,8 @@ extension ACBuild {
         CK = buildCockpit(); S.add(P)
     }
 }
-func build() {
+var build: () -> Void = { buildBase() }   // ext 가 감싼다
+func buildBase() {
     let b = ACBuild()
     let TY = b.TY, SP = b.SP
     LTS = LightSet()
