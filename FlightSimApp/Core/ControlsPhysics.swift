@@ -1043,7 +1043,8 @@ func txLim(_ p: V3) -> Double {
     for g in GS { let q = hypot(p.x - g.x, p.z - g.z, 0); if q < d { d = q } }
     return d < 45 ? 2.6 : d < 130 ? 7.7 : 15.4
 }
-func step(_ dt: Double) {
+var step: (Double) -> Void = { dt in stepBase(dt) }   // ext 가 감싼다
+func stepBase(_ dt: Double) {
     if st.dead { return }
     let p = P.position, v = st.v, at = att()
     let gh = Swift.max(0, terrain(p.x, p.z)), down = st.gd > 0.8, H = down ? HG : HB, agl = p.y - gh - H

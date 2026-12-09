@@ -18,6 +18,8 @@ protocol SpeechBackend: AnyObject {
     func getVoices() -> [SpeechVoice]
     func speak(_ u: SpeechUtterance)
     func cancel()
+    func pause()
+    func resume()
     var speaking: Bool { get }
     var pending: Bool { get }
 }
@@ -25,6 +27,8 @@ final class NullSpeech: SpeechBackend {
     func getVoices() -> [SpeechVoice] { return [] }
     func speak(_ u: SpeechUtterance) { u.onend?() }
     func cancel() {}
+    func pause() {}
+    func resume() {}
     var speaking: Bool { return false }
     var pending: Bool { return false }
 }
@@ -46,6 +50,8 @@ final class AVSpeech: NSObject, SpeechBackend, AVSpeechSynthesizerDelegate {
         done[ObjectIdentifier(x)] = u; queued += 1; syn.speak(x)
     }
     func cancel() { syn.stopSpeaking(at: .immediate) }
+    func pause() { _ = syn.pauseSpeaking(at: .immediate) }
+    func resume() { _ = syn.continueSpeaking() }
     var speaking: Bool { return syn.isSpeaking }
     var pending: Bool { return queued > 0 && !syn.isSpeaking }
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish x: AVSpeechUtterance) { if let u = done.removeValue(forKey: ObjectIdentifier(x)) { queued -= 1; u.onend?() } }
@@ -65,6 +71,8 @@ final class SpeechSynth {
     func getVoices() -> [SpeechVoice] { return backend.getVoices() }
     func speak(_ u: SpeechUtterance) { backend.speak(u) }
     func cancel() { backend.cancel() }
+    func pause() { backend.pause() }
+    func resume() { backend.resume() }
     var speaking: Bool { return backend.speaking }
     var pending: Bool { return backend.pending }
 }

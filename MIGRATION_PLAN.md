@@ -90,11 +90,11 @@ FlightSimApp/
 | `js/ext/58-atcfix.js` | `Ext/AtcFix.swift` | 완료 |
 | `js/ext/59-audiosession.js` | `Ext/AudioSession.swift` | 완료 |
 | `js/ext/60-tts.js` | `Ext/Tts.swift` |  |
-| `js/ext/61-guide.js` | `Ext/Guide.swift` |  |
-| `js/ext/61b-aeroplus.js` | `Ext/Aeroplus.swift` |  |
-| `js/ext/62-physguard.js` | `Ext/Physguard.swift` |  |
-| `js/ext/63-pause.js` | `Ext/Pause.swift` |  |
-| `js/ext/64-hudcache.js` | `Ext/Hudcache.swift` |  |
+| `js/ext/61-guide.js` | `Ext/Guide.swift` | 완료 |
+| `js/ext/61b-aeroplus.js` | `Ext/AeroPlus.swift` | 완료 |
+| `js/ext/62-physguard.js` | `Ext/PhysGuard.swift` | 완료 |
+| `js/ext/63-pause.js` | `Ext/Pause.swift` | 완료 |
+| `js/ext/64-hudcache.js` | `Ext/HudCache.swift` | 완료 |
 | `js/ext/65-ttsdebug.js` | `Ext/Ttsdebug.swift` |  |
 | `js/ext/66-silentnotice.js` | `Ext/Silentnotice.swift` |  |
 | `js/ext/67-structure.js` | `Ext/Structure.swift` |  |
