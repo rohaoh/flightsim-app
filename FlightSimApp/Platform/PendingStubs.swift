@@ -33,11 +33,11 @@ final class Debris { var o: Object3D, v: V3, w: V3, t = 0.0, burn = 0.0, sec = 0
 final class CockpitKit { var G: Object3D = Group() }
 var CK: CockpitKit? = nil
 func buildCockpit() -> CockpitKit { return CockpitKit() }
-func ckErr(_ e: Any) {}
 enum Motion { static var available = true; static var angle = 0.0
     static func start(_ cb: @escaping (Double?, Double?) -> Void) {}; static func stop() {} }
 
 var WPM = 0
+func showErr(_ s: String) {}
 let WPN = ["OFF", "SLOW", "FAST"]
 
 final class Booking { var on = 0.0, tg = 0, tgg: Gate? = nil, dep = 0, no = "", gt: Gate? = nil, fc = "std" }
@@ -60,5 +60,4 @@ protocol FlightPathProto { func wcaAppr() -> Double; func ff() -> Double }
 var FlightPath: FlightPathProto? = nil
 func wpCycle() {}
 func menuOpen() {}
-func gfxInit() {}
-func vbInit() {}
+func ovhBase(_ g: Canvas2DContext, _ w: Double, _ h: Double) {}

@@ -26,7 +26,7 @@ final class TKT { var w = 0.12, t = 0.1, wa = 0.85 }
 let TK = TKT()
 
 struct GQT { var dm: Double; var cs: [Double]; var tr: Double; var pr: Double; var sh: Int }
-let GQ: GQT = {
+var GQ: GQT = {
     switch GFX {
     case "low": return GQT(dm: 0.5, cs: [32, 24], tr: 0.3, pr: 1, sh: 1024)
     case "mid": return GQT(dm: 0.75, cs: [48, 32], tr: 0.6, pr: 1.5, sh: 2048)
