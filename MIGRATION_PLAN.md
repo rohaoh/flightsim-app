@@ -1,4 +1,4 @@
-# MIGRATION_PLAN: FlightSim (web, three.js) -> Swift/Metal 네이티브
+# MIGRATION_PLAN: FlightSim (web, three.js) -> Swift/Metal 네이티브로
 
 ## 1. 원본 분석 요약
 - 원본: 순수 JS(전역 공유 클래식 스크립트) + three.js r187 (ES 모듈, r128 호환 층) + DOM/CSS UI + Canvas2D 계기 + WebAudio + SpeechSynthesis + WebRTC(P2P) + localStorage.
