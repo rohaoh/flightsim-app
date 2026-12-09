@@ -1316,3 +1316,243 @@ func gateTick(_ dt: Double) {
         if abs(g.cur - t) > 0.001 { g.cur += (t - g.cur > 0 ? 1.0 : -1.0) * Swift.min(abs(t - g.cur), dt * 0.2); bridgeSet(g.br, g.cur) }
     }
 }
+
+/* ===== 연료 보급: 게이트 연료차 + 연료 구역 자동 정렬/충전기 ===== */
+var FNG: Any? = nil
+var FLIM: Double = { if let s = LS.get("sim_flim"), let v = Double(s), v >= 10 && v <= 100 { return v }; return 100 }()
+var FZarm = 1.0, FZmsg = 0.0, FBC: Any? = nil, FUt = 0.0, FTX = 0.0, FTZ = 0.0
+
+/* ===== 지상조업 차량 정밀 모델 키트 ===== */
+final class WheelRec { let w: Group, r: Double; init(_ w: Group, _ r: Double) { self.w = w; self.r = r } }
+final class VKKit {
+    var M: [String: Material] = [:]
+    func m(_ k: String, _ o: [String: Any]) -> MeshStandardMaterial {
+        if let e = M[k] as? MeshStandardMaterial { return e }
+        let x = MeshStandardMaterial(o); M[k] = x; return x
+    }
+    func paint(_ c: Int) -> MeshPhysicalMaterial {
+        if let e = M["p" + String(c)] as? MeshPhysicalMaterial { return e }
+        let x = MeshPhysicalMaterial(["color": c, "metalness": 0.35, "roughness": 0.32, "clearcoat": 1, "clearcoatRoughness": 0.12]); M["p" + String(c)] = x; return x
+    }
+    var dk: MeshStandardMaterial!, rub: MeshStandardMaterial!, chr: MeshStandardMaterial!, gls: MeshStandardMaterial!, hl: MeshStandardMaterial!, tl: MeshStandardMaterial!
+    var am: MeshBasicMaterial!, hz: MeshStandardMaterial!
+    var bcs: [Mesh] = []
+    init() {
+        dk = m("dk", ["color": 0x1d2227, "metalness": 0.45, "roughness": 0.6]); rub = m("rub", ["color": 0x0e0f11, "roughness": 0.93]); chr = m("chr", ["color": 0xc7ced6, "metalness": 0.95, "roughness": 0.22])
+        gls = m("gls", ["color": 0x12283a, "metalness": 0.7, "roughness": 0.06]); hl = m("hl", ["color": 0xffffff, "emissive": 0xfff2cc, "emissiveIntensity": 0.9]); tl = m("tl", ["color": 0x7a0b0b, "emissive": 0xff2a1a, "emissiveIntensity": 0.7])
+        am = MeshBasicMaterial(["color": 0xffa500])
+        hz = {
+            let c = Canvas2D(256, 32); let g = c.getContext("2d")
+            g.fillStyle = "#facc15"; g.fillRect(0, 0, 256, 32); g.fillStyle = "#111"
+            var x = -32.0
+            while x < 256 { g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 16, 32); g.lineTo(x + 48, 0); g.lineTo(x + 32, 0); g.fill(); x += 32 }
+            let t = CanvasTexture(c); t.encoding = sRGBEncoding
+            return MeshStandardMaterial(["map": t, "roughness": 0.6])
+        }()
+    }
+    @discardableResult func add(_ p: Object3D, _ g: BufferGeometry, _ mt: Material, _ x: Double, _ y: Double, _ z: Double) -> Mesh {
+        let o = mesh(g, mt, x, y, z); o.castShadow = true; o.receiveShadow = true; p.add(o); return o
+    }
+    @discardableResult func box(_ p: Object3D, _ w: Double, _ h: Double, _ d: Double, _ mt: Material, _ x: Double, _ y: Double, _ z: Double) -> Mesh {
+        return add(p, BoxGeometry(w, h, d), mt, x, y, z)
+    }
+    @discardableResult func cyl(_ p: Object3D, _ r: Double, _ l: Double, _ mt: Material, _ x: Double, _ y: Double, _ z: Double, _ ax: String? = nil, _ n: Int? = nil) -> Mesh {
+        let g = CylinderGeometry(r, r, l, n ?? 16)
+        if ax == "x" { g.rotateZ(Double.pi / 2) } else if ax == "z" { g.rotateX(Double.pi / 2) }
+        return add(p, g, mt, x, y, z)
+    }
+    @discardableResult func rod(_ p: Object3D, _ a: [Double], _ b: [Double], _ r: Double, _ mt: Material) -> Mesh {
+        let A = V3(a[0], a[1], a[2]), d = V3(b[0], b[1], b[2]).sub(A), l = d.length()
+        let o = add(p, CylinderGeometry(r, r, l, 8), mt, 0, 0, 0)
+        o.position.copy(A).addScaledVector(d, 0.5)
+        o.quaternion.setFromUnitVectors(V3(0, 1, 0), d.normalize()); return o
+    }
+    // 옆모습 [z,y] 윤곽을 폭 w 로 밀어낸 모서리 둥근 차체
+    @discardableResult func prof(_ p: Object3D, _ pts: [[Double]], _ w: Double, _ mt: Material, _ bv: Double = 0.06) -> Mesh {
+        let s = Shape()
+        for (i, q) in pts.enumerated() { if i != 0 { s.lineTo(q[0], q[1]) } else { s.moveTo(q[0], q[1]) } }
+        let g = ExtrudeGeometry(s, ExtrudeOptions(depth: w - 2 * bv, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelOffset: -bv, bevelSegments: 3))
+        g.translate(0, 0, -(w - 2 * bv) / 2); g.rotateY(-Double.pi / 2); g.computeVertexNormals(); return add(p, g, mt, 0, 0, 0)
+    }
+    func wheel(_ p: Object3D, _ x: Double, _ z: Double, _ r: Double, _ wd: Double) {
+        let w = Group(); let sx: Double = x > 0 ? 1 : (x < 0 ? -1 : 1); w.position.set(x, r, z); p.add(w)
+        let lp: [Vector2] = [[r * 0.6, -wd / 2], [r * 0.9, -wd / 2], [r, -wd * 0.34], [r, wd * 0.34], [r * 0.9, wd / 2], [r * 0.6, wd / 2]].map { Vector2($0[0], $0[1]) }
+        let tg = LatheGeometry(lp, 28); tg.rotateZ(Double.pi / 2); add(w, tg, rub, 0, 0, 0)
+        for o in [-0.18, 0, 0.18] { let t = add(w, TorusGeometry(r * 1.001, 0.008, 4, 28), dk, o * wd, 0, 0); t.rotation.y = Double.pi / 2 }
+        cyl(w, r * 0.6, wd * 0.8, chr, 0, 0, 0, "x", 24); cyl(w, r * 0.42, 0.03, dk, sx * wd * 0.41, 0, 0, "x", 20); cyl(w, r * 0.16, 0.1, chr, sx * wd * 0.45, 0, 0, "x", 10)
+        for i in 0..<6 { let a = Double(i) * Double.pi / 3; cyl(w, r * 0.045, 0.05, chr, sx * wd * 0.45, cos(a) * r * 0.29, sin(a) * r * 0.29, "x", 6) }
+        let f = add(p, TorusGeometry(r * 1.16, 0.045, 6, 20, Double.pi), dk, x, r, z); f.rotation.y = Double.pi / 2; f.scale.z = wd * 9
+        var arr = (p.userData["wh"] as? [WheelRec]) ?? []; arr.append(WheelRec(w, r)); p.userData["wh"] = arr
+    }
+    func beacon(_ p: Object3D, _ x: Double, _ y: Double, _ z: Double) {
+        cyl(p, 0.12, 0.06, dk, x, y, z)
+        let b = add(p, SphereGeometry(0.11, 12, 8, 0, 6.2832, 0, 1.57), am.clone() as! Material, x, y + 0.03, z); bcs.append(b)
+    }
+    func lamps(_ p: Object3D, _ w: Double, _ y: Double, _ zf: Double, _ zr: Double? = nil) {
+        for s in [-1.0, 1.0] {
+            box(p, 0.32, 0.18, 0.05, chr, s * w * 0.34, y, zf); box(p, 0.24, 0.12, 0.06, hl, s * w * 0.34, y, zf - 0.012)
+            if let zr = zr { box(p, 0.22, 0.14, 0.05, tl, s * w * 0.38, y, zr); box(p, 0.1, 0.14, 0.055, am, s * w * 0.25, y, zr) }
+        }
+    }
+    // 운전실: 경사 앞유리 + 옆창 + 문틀/손잡이 + 사이드미러 + 그릴 + 번호판 + 경광등
+    func cab(_ p: Object3D, _ w: Double, _ z0: Double, _ z1: Double, _ y0: Double, _ h: Double, _ c: Int) {
+        let y1 = y0 + h, mid = y0 + h * 0.48, L = z1 - z0
+        prof(p, [[z0, y0], [z1, y0], [z1, y1], [z0 + L * 0.34, y1], [z0 + 0.06, mid], [z0, mid - 0.08]], w, paint(c), 0.09)
+        let ws = box(p, w * 0.86, hypot(L * 0.28, y1 - mid) * 0.82, 0.03, gls, 0, (mid + y1) / 2 + 0.01, z0 + 0.06 + (L * 0.34 - 0.06) / 2 - 0.035); ws.rotation.x = atan2(L * 0.34 - 0.06, y1 - mid)
+        for s in [-1.0, 1.0] {
+            let x = s * (w / 2 + 0.006); let q = Group(); p.add(q)
+            prof(q, [[z0 + 0.22, mid + 0.08], [z1 - 0.16, mid + 0.08], [z1 - 0.16, y1 - 0.14], [z0 + L * 0.4, y1 - 0.14]], 0.02, gls, 0.004).position.x = x
+            for z in [z0 + L * 0.36, z1 - 0.1] { box(q, 0.015, h * 0.9, 0.025, dk, x, y0 + h * 0.48, z) }
+            box(q, 0.015, 0.025, L * 0.58, dk, x, y0 + 0.08, z0 + L * 0.65); box(q, 0.05, 0.05, 0.2, chr, x + s * 0.01, mid - 0.1, z1 - 0.32)
+            rod(p, [s * w / 2, mid + 0.1, z0 + 0.2], [s * (w / 2 + 0.24), mid + 0.22, z0 + 0.1], 0.022, dk); box(p, 0.09, 0.34, 0.19, dk, s * (w / 2 + 0.27), mid + 0.27, z0 + 0.1); box(p, 0.012, 0.28, 0.14, chr, s * (w / 2 + 0.27), mid + 0.27, z0 + 0.2)
+            box(p, 0.26, 0.05, L * 0.4, chr, s * (w / 2 - 0.02), y0 - 0.17, z0 + L * 0.62)
+        }
+        box(p, w * 0.5, 0.2, 0.04, dk, 0, y0 + 0.24, z0 - 0.012); for i in 0..<4 { box(p, w * 0.46, 0.012, 0.02, chr, 0, y0 + 0.17 + Double(i) * 0.047, z0 - 0.036) }
+        box(p, w + 0.08, 0.22, 0.22, dk, 0, y0 - 0.06, z0 + 0.04); box(p, 0.5, 0.13, 0.02, paint(0xf8fafc), 0, y0 - 0.06, z0 - 0.08); lamps(p, w, y0 + 0.2, z0 - 0.02)
+        rod(p, [-0.18, mid + 0.06, z0 + 0.01], [0.3, mid + 0.3, z0 + L * 0.14], 0.012, dk); beacon(p, 0, y1 + 0.03, z1 - L * 0.3)
+    }
+    func chassis(_ p: Object3D, _ w: Double, _ z0: Double, _ z1: Double, _ y: Double) {
+        for s in [-1.0, 1.0] { box(p, 0.16, 0.28, z1 - z0, dk, s * w * 0.27, y, (z0 + z1) / 2) }
+        var z = z0 + 0.3; while z < z1 { box(p, w * 0.6, 0.1, 0.12, dk, 0, y, z); z += 1.1 }
+        for s in [-1.0, 1.0] { box(p, 0.06, 0.14, (z1 - z0) * 0.42, hz, s * (w / 2 - 0.02), y, (z0 + z1) / 2); cyl(p, 0.23, 0.8, chr, s * w * 0.34, y - 0.08, (z0 + z1) / 2 - 0.2, "z") }
+        box(p, w, 0.2, 0.14, hz, 0, y - 0.02, z1); for s in [-1.0, 1.0] { box(p, 0.22, 0.14, 0.05, tl, s * w * 0.38, y + 0.2, z1 + 0.08); box(p, 0.1, 0.14, 0.055, am, s * w * 0.25, y + 0.2, z1 + 0.08) }
+    }
+    func rail(_ p: Object3D, _ pts: [[Double]], _ y: Double, _ h: Double) {
+        for i in 0..<pts.count {
+            let a = pts[i]; cyl(p, 0.025, h, chr, a[0], y + h / 2, a[1], nil, 8)
+            if i != 0 { let b = pts[i - 1]; for v in [h, h * 0.55] { rod(p, [a[0], y + v, a[1]], [b[0], y + v, b[1]], 0.02, chr) } }
+        }
+    }
+    @discardableResult func label(_ p: Object3D, _ t: String, _ col: String, _ w: Double, _ h: Double, _ x: Double, _ y: Double, _ z: Double, _ ry: Double) -> Mesh {
+        let c = Canvas2D(512, 128); let g = c.getContext("2d")
+        g.fillStyle = col; g.font = "bold 78px Arial,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, 256, 66, 500)
+        let tx = CanvasTexture(c); tx.encoding = sRGBEncoding
+        let o = add(p, PlaneGeometry(w, h), MeshStandardMaterial(["map": tx, "transparent": true, "roughness": 0.5]), x, y, z); o.rotation.y = ry; o.castShadow = false; return o
+    }
+    func sides(_ p: Object3D, _ t: String, _ col: String, _ w: Double, _ h: Double, _ x: Double, _ y: Double, _ z: Double) {
+        label(p, t, col, w, h, x, y, z, Double.pi / 2); label(p, t, col, w, h, -x, y, z, -Double.pi / 2)
+    }
+    func blink() {
+        let t = performanceNow() * 0.006
+        for (i, b) in bcs.enumerated() { (b.material as! MeshBasicMaterial).color.setHex(sin(t + Double(i) * 1.7) > 0.2 ? 0xffb300 : 0x5a3500) }
+    }
+    func roll(_ g: Object3D) {
+        if !g.visible { g.userData["lp"] = nil; return }
+        let p = g.position
+        if let lp = g.userData["lp"] as? V3 {
+            let dx = p.x - lp.x, dz = p.z - lp.z, d = (-sin(g.rotation.y) * dx - cos(g.rotation.y) * dz) / (g.scale.x != 0 ? g.scale.x : 1)
+            g.traverse { o in if let wh = o.userData["wh"] as? [WheelRec] { for q in wh { q.w.rotation.x -= d / q.r } } }
+            lp.copy(p)
+        } else { let lp = V3(); g.userData["lp"] = lp; lp.copy(p) }
+    }
+}
+let VK = VKKit()
+
+/* ===== 기체 화물칸 문 · 후방 케이터링 문 · 오수 서비스 포트 (좌현 = 2번 엔진 반대쪽) ===== */
+final class ACDT {
+    var cargo = 0.0, cater = 0.0, waste = 0.0, gpu = 0.0, fuel = 0.0, clean = 0.0
+    static let keys = ["cargo", "cater", "waste", "gpu", "fuel", "clean"]
+    subscript(_ k: String) -> Double {
+        get { switch k { case "cargo": return cargo; case "cater": return cater; case "waste": return waste; case "gpu": return gpu; case "fuel": return fuel; default: return clean } }
+        set { switch k { case "cargo": cargo = newValue; case "cater": cater = newValue; case "waste": waste = newValue; case "gpu": gpu = newValue; case "fuel": fuel = newValue; default: clean = newValue } }
+    }
+}
+let ACD = ACDT()
+let ACPR: [[Double]] = [[-10.6, 0.035], [-6.2, 1.38], [-3.8, 1.48], [0, 1.5], [4.8, 1.46], [7.3, 1.3], [9.1, 0.98], [10.2, 0.58], [10.8, 0.12]]
+func acRad(_ z: Double) -> Double {
+    var i = 1
+    while i < ACPR.count - 1 && z > ACPR[i][0] { i += 1 }
+    let a = ACPR[i - 1], b = ACPR[i]
+    return a[1] + (b[1] - a[1]) * cl((z - a[0]) / (b[0] - a[0]), 0, 1)
+}
+func acPt(_ z: Double, _ a: Double, _ off: Double = 0) -> V3 { return V3(-(acRad(z) + off) * sin(a), (acRad(z) + off) * cos(a), z) }
+struct DoorRect { var z0: Double, z1: Double, a0: Double, a1: Double }
+let AC_CG = DoorRect(z0: 3.35, z1: 4.65, a0: 1.99, a1: 2.55), AC_CT = DoorRect(z0: 6.76, z1: 7.24, a0: 0.95, a1: 1.745), AC_GP = DoorRect(z0: -8.42, z1: -7.98, a0: 2.5, a1: 2.86), AC_CL = DoorRect(z0: 6.76, z1: 7.24, a0: -1.745, a1: -0.95)
+let AC_WS = (z: 8.6, a: 2.84)
+final class DoorPart { let g: Group, open: Group, H: V3; init(_ g: Group, _ open: Group, _ H: V3) { self.g = g; self.open = open; self.H = H } }
+final class PanelPart { let open: Group, lid: Group; init(_ open: Group, _ lid: Group) { self.open = open; self.lid = lid } }
+final class ACDoorSet {
+    var u: [String: Double] = ["cargo": 0, "cater": 0, "waste": 0, "gpu": 0, "fuel": 0, "clean": 0]
+    var cargo: DoorPart!, cater: DoorPart!, clean: DoorPart!
+    var waste: PanelPart!, gpu: PanelPart!
+    var fuel: PanelPart? = nil
+}
+func acDoors() -> ACDoorSet? {
+    if let d = fus.userData["svd"] as? ACDoorSet { return d }
+    let D = ACDoorSet()
+    let LV = ACL[(ACT[ACI >> 1 < ACT.count ? ACI >> 1 : 0]).al[ACI & 1]]
+    @discardableResult func patch(_ par: Object3D, _ d: DoorRect, _ off: Double, _ mt: Material, _ H: V3? = nil) -> Mesh {
+        var v: [Double] = [], ix: [Int] = []; let N = 10
+        for i in 0...N {
+            for j in 0...N {
+                let p = acPt(d.z0 + (d.z1 - d.z0) * Double(i) / Double(N), d.a0 + (d.a1 - d.a0) * Double(j) / Double(N), off)
+                if let H = H { p.sub(H) }
+                v.append(contentsOf: [p.x, p.y, p.z])
+            }
+        }
+        for i in 0..<N { for j in 0..<N { let p = i * (N + 1) + j, q = p + N + 1; ix.append(contentsOf: [p, p + 1, q, q, p + 1, q + 1]) } }
+        let g = BufferGeometry(); g.setAttribute("position", BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); let o = mesh(g, mt); par.add(o); return o
+    }
+    func edge(_ par: Object3D, _ d: DoorRect, _ off: Double, _ r: Double, _ mt: Material, _ H: V3? = nil) {
+        var P4: [[Double]] = []
+        for i in 0...10 { P4.append([d.z0 + (d.z1 - d.z0) * Double(i) / 10, d.a0]) }
+        for i in 1...10 { P4.append([d.z1, d.a0 + (d.a1 - d.a0) * Double(i) / 10]) }
+        for i in 1...10 { P4.append([d.z1 - (d.z1 - d.z0) * Double(i) / 10, d.a1]) }
+        for i in 1..<10 { P4.append([d.z0, d.a1 - (d.a1 - d.a0) * Double(i) / 10]) }
+        let pts: [Vector3] = P4.map { q in let p = acPt(q[0], q[1], off); if let H = H { p.sub(H) }; return p }
+        par.add(mesh(TubeGeometry(CatmullRomCurve3(pts, true, "catmullrom", 0.05), 80, r, 5, true), mt))
+    }
+    func S2(_ o: [String: Any]) -> MeshStandardMaterial { var p: [String: Any] = ["side": DoubleSide]; for (k, v) in o { p[k] = v }; return MeshStandardMaterial(p) }
+    let hole = S2(["color": 0x0b0d0f, "roughness": 0.95]), lit = S2(["color": 0x6b6a5c, "emissive": 0x55503a, "roughness": 0.8])
+    let sill = S2(["color": 0xaab2ba, "metalness": 0.9, "roughness": 0.3]), seal = S2(["color": 0x1b1e22, "roughness": 0.8])
+    let navy = MeshPhysicalMaterial(["color": LV.a, "metalness": 0.3, "roughness": 0.3, "clearcoat": 1, "side": DoubleSide]), white = MeshPhysicalMaterial(["color": 0xf3f5f7, "metalness": 0.18, "roughness": 0.28, "clearcoat": 1, "side": DoubleSide]), inner = S2(["color": 0x9aa56a, "roughness": 0.7])
+    func door(_ d: DoorRect, _ H: V3, _ skin: Material) -> DoorPart {
+        let open = Group(); fus.add(open); patch(open, d, 0.027, hole); patch(open, DoorRect(z0: d.z0 + 0.1, z1: d.z1 - 0.1, a0: d.a0 + 0.06, a1: d.a0 + (d.a1 - d.a0) * 0.4), 0.03, lit); edge(open, d, 0.034, 0.018, sill); open.visible = false
+        let g = Group(); g.position.copy(H); fus.add(g); patch(g, d, 0.046, skin, H); patch(g, DoorRect(z0: d.z0 + 0.02, z1: d.z1 - 0.02, a0: d.a0 + 0.02, a1: d.a1 - 0.02), 0.036, inner, H); edge(g, d, 0.048, 0.007, seal, H)
+        let hm = (d.z0 + d.z1) / 2, h = DoorRect(z0: hm - 0.09, z1: hm + 0.09, a0: d.a0 + (d.a1 - d.a0) * 0.62, a1: d.a0 + (d.a1 - d.a0) * 0.7); patch(g, h, 0.052, sill, H)
+        return DoorPart(g, open, H)
+    }
+    D.cargo = door(AC_CG, acPt((AC_CG.z0 + AC_CG.z1) / 2, AC_CG.a0, 0.02), navy)
+    do {
+        let am = (AC_CT.a0 + AC_CT.a1) / 2; D.cater = door(AC_CT, acPt(AC_CT.z0, am, 0.0), white)
+        let p = acPt((AC_CT.z0 + AC_CT.z1) / 2, 1.2, 0.056).sub(D.cater.H), w = mesh(SphereGeometry(0.055, 12, 8), VK.gls); w.position.copy(p); w.scale.x = 0.2; D.cater.g.add(w)
+    }
+    D.clean = door(AC_CL, acPt(AC_CL.z0, (AC_CL.a0 + AC_CL.a1) / 2, 0.0), white)
+    // 매립형 서비스 패널: 닫으면 외피와 평평, 열면 안쪽 연결구가 보인다
+    func panel(_ d: DoorRect, _ pins: [[Double]]) -> PanelPart {
+        let open = Group(); fus.add(open); patch(open, d, 0.0225, hole); edge(open, d, 0.024, 0.006, sill)
+        let z = (d.z0 + d.z1) / 2, a = (d.a0 + d.a1) / 2, n = acPt(z, a, 1).sub(acPt(z, a, 0)).normalize(), f = Group(); f.position.copy(acPt(z, a, 0.024)); f.quaternion.setFromUnitVectors(V3(0, 0, 1), n); open.add(f)
+        for pin in pins {
+            let x = pin[0], y = pin[1], r = pin[2], c = Int(pin[3])
+            let m = MeshStandardMaterial(["color": c, "metalness": 0.8, "roughness": 0.35]); f.add(mesh(TorusGeometry(r, r * 0.22, 8, 20), m, x, y, 0.001), mesh(CircleGeometry(r * 0.7, 16), seal, x, y, 0.002))
+        }
+        open.visible = false; let H = acPt(z, d.a0, 0.0235), lid = Group(); lid.position.copy(H); fus.add(lid); patch(lid, d, 0.0235, navy, H); edge(lid, d, 0.024, 0.0022, seal, H)
+        return PanelPart(open, lid)
+    }
+    D.waste = panel(DoorRect(z0: AC_WS.z - 0.15, z1: AC_WS.z + 0.15, a0: AC_WS.a - 0.13, a1: AC_WS.a + 0.13), [[0, 0, 0.06, Double(0xaab2ba)], [0.085, 0.05, 0.018, Double(0x2563eb)], [-0.085, 0.05, 0.018, Double(0xdc2626)]])
+    D.gpu = panel(AC_GP, [[-0.07, 0.02, 0.032, Double(0xd4a017)], [0, 0.02, 0.032, Double(0xd4a017)], [0.07, 0.02, 0.032, Double(0xd4a017)], [-0.035, -0.065, 0.016, Double(0xaab2ba)], [0.035, -0.065, 0.016, Double(0xaab2ba)]])
+    do {
+        if let w = wingG.first, let f = w.userData["fp"] as? V3 {
+            let g = Group(); g.position.set(f.x, f.y - 0.004, f.z); w.add(g)
+            let open = Group(); g.add(open)
+            let ca = CircleGeometry(0.15, 24); ca.rotateX(Double.pi / 2); let a = mesh(ca, hole)
+            let tb = TorusGeometry(0.055, 0.014, 8, 20); tb.rotateX(Double.pi / 2); let b = mesh(tb, sill, 0, -0.006, 0); open.add(a, b); open.visible = false
+            let lid = Group(); lid.position.set(0, -0.002, -0.155)
+            let cl2 = CircleGeometry(0.155, 24); cl2.rotateX(Double.pi / 2)
+            let l = mesh(cl2, S2(["color": 0xb8bec3, "metalness": 0.8, "roughness": 0.4]), 0, 0, 0.155); lid.add(l); g.add(lid); D.fuel = PanelPart(open, lid)
+        }
+    }
+    fus.userData["svd"] = D; return D
+}
+func acDoorTick(_ dt: Double) {
+    guard let D = acDoors() else { return }
+    for k in ACDT.keys { let t = ACD[k], u = D.u[k]!; D.u[k] = u + cl(t - u, -dt * 0.55, dt * 0.55) }
+    func e(_ x: Double) -> Double { return x * x * (3 - 2 * x) }
+    let c = e(D.u["cargo"]!), t = D.u["cater"]!, w = e(D.u["waste"]!), gp = e(D.u["gpu"]!), fu = e(D.u["fuel"]!)
+    D.cargo.open.visible = c > 0.01; D.cargo.g.rotation.z = -2.3 * c
+    D.cater.open.visible = t > 0.01; let s = e(Swift.min(1, t * 3)), r = e(cl((t - 0.25) / 0.75, 0, 1)); D.cater.g.position.set(D.cater.H.x - 0.13 * s, D.cater.H.y, D.cater.H.z); D.cater.g.rotation.y = -2.85 * r
+    let tc2 = D.u["clean"]!, s2 = e(Swift.min(1, tc2 * 3)), r2 = e(cl((tc2 - 0.25) / 0.75, 0, 1)); D.clean.open.visible = tc2 > 0.01; D.clean.g.position.set(D.clean.H.x + 0.13 * s2, D.clean.H.y, D.clean.H.z); D.clean.g.rotation.y = 2.85 * r2
+    D.waste.open.visible = w > 0.01; D.waste.lid.rotation.z = -1.9 * w; D.gpu.open.visible = gp > 0.01; D.gpu.lid.rotation.z = -1.9 * gp
+    if let fu2 = D.fuel { fu2.open.visible = fu > 0.01; fu2.lid.rotation.x = 1.8 * fu }
+}
+func acWorld(_ z: Double, _ a: Double, _ off: Double) -> V3 { fus.updateWorldMatrix(true, false); P.updateMatrixWorld(true); return fus.localToWorld(acPt(z, a, off)) }

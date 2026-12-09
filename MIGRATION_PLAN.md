@@ -46,10 +46,10 @@ FlightSimApp/
 ## 5. 진행 상황 표
 | 단계 | 상태 |
 |---|---|
-| 문서/뼈대 | 진행 중 |
-| Engine | 대기 |
-| Platform | 대기 |
-| Core 01-09 | 대기 |
+| 문서/뼈대 | 완료 |
+| Engine | 수학/씬/지오메트리/재질/텍스처/Canvas2D 완료, Metal 렌더러 대기 |
+| Platform | JSCompat/Storage/Display/El 완료, 나머지 대기 |
+| Core 01-09 | 01 완료, 02 완료, 03 완료, 04-09 대기 |
 | ATC/Nav | 대기 |
 | Ext | 대기 |
 | UI | 대기 |

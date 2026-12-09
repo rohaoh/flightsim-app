@@ -2,7 +2,7 @@ func makeMetalRenderer() -> Renderer { return Renderer() }
 enum AppLifecycle { static func reload() {} }
 
 // ---- 05/06/09 변환 전 임시 선언 (해당 파일 변환 시 제거) ----
-final class ACTItem { var s = 1.8, l = 1.0, n = ""; var fl: Double? = nil }
+final class ACTItem { var s = 1.8, l = 1.0, n = ""; var fl: Double? = nil; var al: [Int] = [0, 0] }
 var ACT: [ACTItem] = [ACTItem()]
 var ACI = 0
 var fus: Object3D = Group()
@@ -35,3 +35,6 @@ func sv() {}
 final class ApD { var big = false }
 func apD(_ i: Int) -> ApD { return ApD() }
 func chRemoving() -> Bool { return false }
+struct LiveryStub { var a = 0x1f3a6f }
+var ACL: [LiveryStub] = [LiveryStub()]
+var wingG: [Object3D] = []
