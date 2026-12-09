@@ -23,7 +23,6 @@ final class Debris { var o: Object3D, v: V3, w: V3, t = 0.0, burn = 0.0, sec = 0
 enum Motion { static var available = true; static var angle = 0.0
     static func start(_ cb: @escaping (Double?, Double?) -> Void) {}; static func stop() {} }
 
-func showErr(_ s: String) {}
 
 
 

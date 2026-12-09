@@ -50,7 +50,7 @@ FlightSimApp/
 | Engine | 수학/씬/지오메트리/재질/텍스처/Canvas2D 완료, Metal 렌더러 대기 |
 | Platform | JSCompat/Storage/Display/El 완료, 나머지 대기 |
 | Core 01-09 | 01, 02, 03 완료, 04 완료(사운드 snd 객체는 Platform/Audio 에서 변환 예정, 임시 stub), 05 완료, 06 완료, 07 완료(DOM 은 Platform/DOM.swift 의 mini-DOM 위에서 동작, index.html body 는 Platform/IndexHTML 에서 파싱 예정), 08 완료, 09 완료 (Loop.swift 메인 루프·메뉴, AcPreview.swift 기체 선택, AirportMap.swift, GroundOps*.swift, Tablet.swift, Pad.swift, McduTutorial.swift; 훅 변수 sv/ld/loop/menuOpen/menuStart/loadStart) |
-| ATC/Nav | 대기 |
+| ATC/Nav | 완료 (02~06) |
 | Ext | 대기 |
 | UI | 대기 |
 | 통합/검증 | 대기 |
@@ -62,11 +62,11 @@ FlightSimApp/
 | `index.html` | `UI/Screens/*.swift + App/AppRoot.swift` | DOM 구조 -> SwiftUI 화면 트리(메뉴, HUD, 조종석, 태블릿, MCDU, ATC 패널, 도움말 등) |
 | `js/00-boot.js` | `App/Boot.swift` | textContent 가드/맵 크기 선택 화면/에러 표시 -> 네이티브 첫 실행 화면 + 오류 배너 |
 | `js/three-boot.mjs` | `Engine/ThreeCompat.swift` | r128 호환 층(색 관리 끔, decay=1, 캔버스 텍스처 등록부, BUILD) -> 엔진 기본 동작으로 흡수 |
-| `js/02-atc-core.js` | `ATC/AtcCore.swift` |  |
-| `js/03-atc-taxi.js` | `ATC/AtcTaxi.swift` |  |
-| `js/04-atc-comm.js` | `ATC/AtcComm.swift` |  |
-| `js/05-atc-auto.js` | `ATC/AtcAuto.swift` |  |
-| `js/06-wx-path.js` | `Nav/WxPath.swift` |  |
+| `js/02-atc-core.js` | `ATC/AtcCore.swift` | 완료 |
+| `js/03-atc-taxi.js` | `ATC/AtcTaxi.swift` | 완료 |
+| `js/04-atc-comm.js` | `ATC/AtcComm.swift` (+ `Platform/Regex.swift`) | 완료 |
+| `js/05-atc-auto.js` | `ATC/AtcAuto.swift` | 완료 |
+| `js/06-wx-path.js` | `Nav/WxModel.swift` + `Nav/FlightPath.swift` | 완료 |
 | `js/core/01-world.js` | `Core/World.swift` | 대용량: 섹션별로 분할 가능 |
 | `js/core/02-render-terrain.js` | `Core/RenderTerrain.swift` | 대용량: 섹션별로 분할 가능 |
 | `js/core/03-airport.js` | `Core/Airport.swift` | 대용량: 섹션별로 분할 가능 |
