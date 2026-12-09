@@ -159,3 +159,23 @@ func toLocale(_ x: Double) -> String {
 
 /// String.prototype.padStart
 func padStart(_ s: String, _ n: Int, _ c: String = " ") -> String { return s.count >= n ? s : String(repeating: c, count: n - s.count) + s }
+
+/// encodeURIComponent
+func encodeURIComponent(_ s: String) -> String {
+    var o = ""
+    let ok = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()")
+    for ch in s { if ok.contains(ch) { o.append(ch) } else { for b in String(ch).utf8 { o += String(format: "%%%02X", b) } } }
+    return o
+}
+/// RegExp.test / String.replace (첫 일치) 대응
+func reTest(_ pattern: String, _ s: String) -> Bool {
+    guard let re = try? NSRegularExpression(pattern: pattern) else { return false }
+    return re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil
+}
+func reReplace(_ s: String, _ pattern: String, _ with: String, all: Bool = false) -> String {
+    guard let re = try? NSRegularExpression(pattern: pattern) else { return s }
+    let ns = s as NSString
+    if all { return re.stringByReplacingMatches(in: s, range: NSRange(location: 0, length: ns.length), withTemplate: with) }
+    guard let m = re.firstMatch(in: s, range: NSRange(location: 0, length: ns.length)) else { return s }
+    return ns.replacingCharacters(in: m.range, with: with)
+}

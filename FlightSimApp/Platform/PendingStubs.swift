@@ -1,5 +1,5 @@
 func makeMetalRenderer() -> Renderer { return Renderer() }
-enum AppLifecycle { static func reload() {} }
+enum AppLifecycle { static func reload() {}; static func setSearch(_ q: String) {} }
 
 // ---- 05/06/09 변환 전 임시 선언 (해당 파일 변환 시 제거) ----
 var fus: Object3D = Group()
@@ -16,7 +16,7 @@ func disAll() {}
 
 func drvT(_ s0: V3, _ sp: V3) -> Double { return Swift.max(7, hypot(s0.x - sp.x, s0.z - sp.z, 0) / 9) }
 var fsUi: (() -> Void)? = nil
-final class SndStub { func boom(_ sc: Double) {}; func alarm(_ k: String) {}; func gear() {}; var mute = false, ok = true; func initAudio() {}; func setMute(_ m: Bool) { mute = m }; func touch(_ k: Double) {}; func eng(_ thr: Double, _ k: Double, _ kt: Double, _ dead: Bool) {} }
+final class SndStub { func boom(_ sc: Double) {}; func alarm(_ k: String) {}; func gear() {}; var mute = false, ok = true; func initAudio() {}; func setMute(_ m: Bool) { mute = m }; func touch(_ k: Double) {}; func click() {}; func eng(_ thr: Double, _ k: Double, _ kt: Double, _ dead: Bool) {} }
 let snd = SndStub()
 
 // 05 에서 06 으로 넘어간 전방 참조
@@ -46,8 +46,6 @@ func bkOK(_ q: Gate) -> Bool { return BK != nil && BK!.on == 0 && q.i == BK!.dep
 func bkTarget() -> XZPos? { return nil }
 var svcStart: ((Double, Int) -> Void)? = nil
 var svcReset: (() -> Void)? = nil
-final class BTT { let sd = DOM("bt_sd"), sa = DOM("bt_sa"), sr = DOM("bt_sr"), ss = DOM("bt_ss"), sf = DOM("bt_sf") }
-let BT = BTT()
 final class PWRT { var on = 0.0, t = 0.0, ok = 0.0, bt = -1.0 }
 let PWR = PWRT()
 
@@ -68,3 +66,5 @@ protocol WXProto { func sockYaw(_ q: (g: Group, ph: Double)) -> Double; func vec
 var WX: WXProto? = nil
 protocol FlightPathProto { func wcaAppr() -> Double; func ff() -> Double }
 var FlightPath: FlightPathProto? = nil
+func wpCycle() {}
+func menuOpen() {}

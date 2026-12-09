@@ -2,7 +2,8 @@
 import Foundation
 
 var ckF = 0.0, fc = 0.0, fcY = 0.0, fcPt = 0.0, fcS = 150.0
-final class FcMT { var f = 0.0, r = 0.0, u = 0.0 }
+final class FcMT { var f = 0.0, r = 0.0, u = 0.0
+    func set(_ k: String, _ v: Double) { switch k { case "f": f = v; case "r": r = v; case "u": u = v; default: break } } }
 let fcM = FcMT()
 let fcP = Vector3()
 @inline(__always) func rnd(_ a: Double, _ b: Double) -> Double { return a + random() * (b - a) }
