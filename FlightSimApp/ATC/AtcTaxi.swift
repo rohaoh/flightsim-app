@@ -5,22 +5,22 @@ let AP_ALPHA = 0
 
 final class TNode {
     var id: String, ap: Int, x: Double, y: Double, z: Double, d: Double, lz: Double
-    var type = "junction", taxiwayName: String? = nil, connectedNodes: [String] = [], holdShort = false, runwayEntry: String? = nil, turnDirection: String? = nil, gate: String? = nil
+    var type = "junction", taxiwayName: String? = nil, connectedNodes: [String] = [], holdShort = false, runwayEntry: String? = nil, turnDirection: String? = nil, gate: String? = nil, crossing: String? = nil
     init(_ id: String, _ ap: Int, _ x: Double, _ y: Double, _ z: Double, _ d: Double, _ lz: Double) { self.id = id; self.ap = ap; self.x = x; self.y = y; self.z = z; self.d = d; self.lz = lz }
 }
 final class TEdge {
     var id: String, ap: Int, from: String, to: String, taxiwayName: String?, direction: String, distance: Double, closed: Bool
     var aircraftRestriction: Double? = nil   // maxSpan
-    var runwayEntry: String?, occupied = false, pts: [[Double]]
+    var runwayEntry: String?, occupied = false, pts: [[Double]], crossing: String? = nil, crossPair: String? = nil
     init(_ id: String, _ ap: Int, _ from: String, _ to: String, _ name: String?, _ dir: String, _ dist: Double, _ closed: Bool, _ re: String?, _ pts: [[Double]]) {
         self.id = id; self.ap = ap; self.from = from; self.to = to; taxiwayName = name; direction = dir; distance = dist; self.closed = closed; runwayEntry = re; self.pts = pts
     }
 }
-struct NodeOpt { var type: String? = nil, holdShort: Bool? = nil, taxiwayName: String? = nil, runwayEntry: String? = nil, gate: String? = nil }
-struct EdgeOpt { var pts: [[Double]]? = nil, direction: String? = nil, closed = false, why: String? = nil, runwayEntry: String? = nil }
+struct NodeOpt { var type: String? = nil, holdShort: Bool? = nil, taxiwayName: String? = nil, runwayEntry: String? = nil, gate: String? = nil, crossing: String? = nil }
+struct EdgeOpt { var pts: [[Double]]? = nil, direction: String? = nil, closed = false, why: String? = nil, runwayEntry: String? = nil, crossing: String? = nil }
 struct EntryRec { var hold: String, conn: String, tora: Double, z: Double }
 final class NetT {
-    var ready = false, aps = Set<Int>(), entries: [String: [EntryRec]] = [:], closedWhy: [String: String] = [:], el: [Int: Double] = [:], why: [Int: String] = [:], meta: [Int: String] = [:]
+    var ready = false, aps = Set<Int>(), entries: [String: [EntryRec]] = [:], closedWhy: [String: String] = [:], el: [Int: Double] = [:], why: [Int: String] = [:], whyS: [String: String] = [:], meta: [Int: String] = [:]
 }
 var TAXI_NODES: [TNode] = [], TAXI_EDGES: [TEdge] = [], NODE: [String: TNode] = [:], ADJ: [String: [TEdge]] = [:]
 let NET = NetT()
@@ -51,6 +51,7 @@ func mkB(_ ap: Int, _ toW: @escaping (Double, Double) -> [Double], _ el: Double)
             if let h = o.holdShort { nd.holdShort = h }
             if let r = o.runwayEntry { nd.runwayEntry = r }
             if let g = o.gate { nd.gate = g }
+            if let c = o.crossing { nd.crossing = c }
         }
         return nd
     }
@@ -60,6 +61,7 @@ func mkB(_ ap: Int, _ toW: @escaping (Double, Double) -> [Double], _ el: Double)
         let e = TEdge("E" + String(TAXI_EDGES.count), ap, a.id, b.id, name, o.direction ?? "both", L, o.closed, o.runwayEntry, pts)
         TAXI_EDGES.append(e); ADJ[a.id, default: []].append(e); ADJ[b.id, default: []].append(e)
         if !a.connectedNodes.contains(b.id) { a.connectedNodes.append(b.id) }; if !b.connectedNodes.contains(a.id) { b.connectedNodes.append(a.id) }
+        e.crossing = o.crossing
         if o.closed { NET.closedWhy[e.id] = (o.why != nil && !o.why!.isEmpty) ? o.why! : "closed" }
         return e
     }
@@ -220,12 +222,14 @@ func other(_ e: TEdge, _ id: String) -> String { return e.from == id ? e.to : e.
 final class TurnRec { var s: Double, x: Double, z: Double, node: String, dir: String, ang: Double, onto: String?, out: [Double]? = nil
     init(_ s: Double, _ x: Double, _ z: Double, _ node: String, _ dir: String, _ ang: Double, _ onto: String?) { self.s = s; self.x = x; self.z = z; self.node = node; self.dir = dir; self.ang = ang; self.onto = onto } }
 struct HoldRec { var s: Double, x: Double, z: Double, runway: String?, node: String }
+struct RouteCross { var runway: String, sIn: Double, sOut: Double }
 struct RouteEdge { var id: String, from: String, to: String, name: String? }
 final class Route {
     var ok = false, code = "", message = ""
     var ap = 0, el = 0.0, points: [[Double]] = [], cum: [Double] = [], length = 0.0, edges: [RouteEdge] = [], via: [String] = [], turns: [TurnRec] = [], holds: [HoldRec] = []
     var end = "", endType = "", runway: String? = nil, gate: String? = nil, validated: String? = nil
     var kind = "", entry: EntryRec? = nil, snapDist = 0.0
+    var crossings: [RouteCross] = []   // 06-wx-path: 활주로 횡단 구간
     init() {}
     static func fail(_ code: String, _ message: String) -> Route { let r = Route(); r.ok = false; r.code = code; r.message = message; return r }
 }
@@ -263,7 +267,8 @@ final class TaxiwayRouterT {
         return best
     }
     // Dijkstra (상태 = 노드 + 진입 방향)
-    func route(_ o: RouteOpts) -> Route {
+    lazy var route: (RouteOpts) -> Route = { [unowned self] o in self.routeBase(o) }   // 06-wx-path 가 감싼다
+    func routeBase(_ o: RouteOpts) -> Route {
         if !NET.ready { return Route.fail("NO_NETWORK", "유도로 네트워크 없음") }
         let goal = Set(o.goals); if goal.isEmpty { return Route.fail("NO_TARGET", "목적지 없음") }
         guard let sn = snap(o.x, o.z, o.maxSnap ?? 45, o.ap) else { return Route.fail("OFF_NETWORK", "항공기가 유도로 위에 있지 않음 (45m 이내 유도로 없음)") }
@@ -462,7 +467,8 @@ final class TaxiGuideT {
         if r.ok { if r.validated != nil { return Route.fail("INVALID", "경로 검증 실패: " + r.validated!) }; r.kind = kind; r.entry = holdInfo }
         return r
     }
-    func phrase(_ r: Route?) -> String {
+    lazy var phrase: (Route?) -> String = { [unowned self] r in self.phraseBase(r) }   // 06-wx-path 가 감싼다
+    func phraseBase(_ r: Route?) -> String {
         guard let r = r, r.ok else { return "" }
         let ec = r.entry?.conn, via = r.via.filter { $0 != "RWY" && $0 != ec }
         return !via.isEmpty ? " via " + via.joined(separator: ", ") : ""

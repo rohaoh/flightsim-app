@@ -91,7 +91,7 @@ enum ATCAC {
 }
 
 /* ---------------- 활주로 이름 ---------------- */
-struct RwyPick { var rw: Rwy; var north: Bool; var name: String }
+struct RwyPick { var rw: Rwy; var north: Bool; var name: String; var kind = "main", why = "", hw = 0.0, xw = 0.0 }
 final class RwyT {
     // 기존 코드: 주 활주로 mkRwTex(...,'36',ts>0?'L':'R','18',ts>0?'R':'L'), 보조(RW2) RTf(ts)='36'+(ts>0?'R':'L')
     lazy var name: (Rwy?, Bool) -> String = { [unowned self] rw, north in self.nameBase(rw, north) }

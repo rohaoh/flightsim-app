@@ -227,7 +227,8 @@ final class ParserT {
         let r = jg(m, 1).uppercased(); return rxT("^\\d(\\D|$)", r) ? "0" + r : r
     }
     func freq(_ t: String) -> Double? { if let m = rxExec("\\b(1[1-3]\\d\\.\\d{1,3})\\b", t) { return Double(jg(m, 1)) }; return nil }
-    func parse(_ raw: String) -> ParseRes {
+    lazy var parse: (String) -> ParseRes = { [unowned self] r in self.parseBase(r) }   // 06-wx-path 가 감싼다
+    func parseBase(_ raw: String) -> ParseRes {
         let t = norm(raw); if t.isEmpty { return ParseRes("EMPTY", t) }
         let rq = rxT("\\b(request|requesting|ready|req)\\b", t)
         let P = T.pending
@@ -365,7 +366,8 @@ final class ATCCommT {
         var dg: String? = nil; if ok && T.state == "GROUND" { dg = tgGate()?.n }
         return CommCtx(s: T.state, stn: T.station, air: ok && st.air, gate: gate, rwy: rwy, arr: arr, alt: alt, dg: dg, pending: T.pending, ok: ok)
     }
-    func templates() -> [TplItem] {
+    lazy var templates: () -> [TplItem] = { [unowned self] in self.templatesBase() }   // 06-wx-path 가 감싼다
+    func templatesBase() -> [TplItem] {
         let c = ctx(), A2 = ATCLogic.actions(), S = c.s; var out: [TplItem] = []
         func av(_ t: String) -> WhyV { if let a = A2.first(where: { $0.type == t }) { if let w = a.why, !w.isEmpty { return .text(w) }; return .yes }; return .no }
         func nn(_ s: String?) -> String { return s ?? "null" }

@@ -357,7 +357,8 @@ func depLead() -> (A: V3, y: Double)? {
 final class ArcC { var sd: Double, C: [Double], th: Double, dl: Double, T: [Double], len: Double
     init(_ sd: Double, _ C: [Double], _ th: Double, _ dl: Double, _ T: [Double], _ len: Double) { self.sd = sd; self.C = C; self.th = th; self.dl = dl; self.T = T; self.len = len } }
 struct PtS { var x: Double, z: Double, s: Double }
-func routeSet() {
+var routeSet: () -> Void = { routeSetBase() }   // 06-wx-path 가 감싼다
+func routeSetBase() {
     if P == nil || st == nil { return }
     let d0 = RW[st.dep == nil ? CFG.dep : st.dep!]; let tOpt: Rwy? = st.tgt >= 0 && st.tgt < RW.count ? RW[st.tgt] : nil; RPt = performanceNow()
     if tOpt == nil || d0 === tOpt! || CFG.free { RR.forEach { $0.on = 0 }; RRn = 99; NPL = []; NPF = nil; return }
@@ -484,7 +485,8 @@ func minTO(_ rw: Rwy, _ v0: Double) -> Double {
     }
     return Swift.max(150, x + vLO * 4)
 }
-func ringU() {
+var ringU: () -> Void = { ringUBase() }   // 06-wx-path 가 감싼다
+func ringUBase() {
     rpChk(); let p = P.position, show = !CFG.free && (CFG.ring > 0 || (ap != nil && ap.nav != 0)) && !st.dead, rt = CFG.ring == 2 || (ap != nil && ap.nav != 0)
     do {
         let q = ils(), hl = !rt || RRn >= NPL.count || ap.appr != 0; var nx = true
@@ -880,7 +882,8 @@ func apNavT() {
     ap.nav = 1; ap.appr = 0; if NPL.isEmpty || RPk != "A" { routeSet() }
     toast("LNAV ON — 경로 자동 추적 · 지형 회피 우선", "g")
 }
-func lnav(_ p: V3, _ at: AttState) {
+var lnav: (V3, AttState) -> Void = { p, at in lnavBase(p, at) }   // 06-wx-path 가 감싼다
+func lnavBase(_ p: V3, _ at: AttState) {
     if !st.air || CFG.free || NPL.isEmpty { return }
     let n = NPL.count, j = RRn
     if j < 1 && DEP.rw != nil && DEP.fr != 0 {
