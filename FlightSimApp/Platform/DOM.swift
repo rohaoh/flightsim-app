@@ -476,3 +476,8 @@ extension El {
     /// classList.toggle(name, force)
     func toggle(_ c: String, _ force: Bool) { _ = classes.toggle(c, force) }
 }
+
+extension El {
+    /// Node.isConnected: 문서 트리에 붙어 있는지
+    var isConnected: Bool { var e: El? = self; while let x = e { if x === document.documentElement { return true }; e = x.parent }; return false }
+}

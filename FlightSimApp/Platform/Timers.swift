@@ -19,3 +19,6 @@ func clearTimeout(_ t: TimerID?) { t?.cancelled = true }
     tick(); return t
 }
 func clearInterval(_ t: TimerID?) { t?.cancelled = true }
+
+/// requestAnimationFrame (디스플레이 링크 연결 전 임시: 다음 프레임 근사)
+@discardableResult func requestAnimationFrame(_ f: @escaping () -> Void) -> TimerID { return setTimeout(f, 16) }
