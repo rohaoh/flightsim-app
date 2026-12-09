@@ -1,0 +1,1029 @@
+import Foundation
+
+/* ===== 공항 확장: 유도로 · 계류장 · 게이트 · 탑승교 · 사다리차 · 터그 푸시백 ===== */
+struct StnPt { var x: Double; var z: Double }
+struct StnRd { var x: Double; var z0: Double; var z1: Double }
+struct Stn {
+    var train: [StnPt] = [], fuel: [StnPt] = [], cater: [StnPt] = [], gpu: [StnPt] = [], fire: [StnPt] = [], depot: [StnPt] = []
+    var rd: [StnRd] = [], maint: [StnPt] = []
+    mutating func push(_ t: String, _ p: StnPt) {
+        switch t {
+        case "train": train.append(p)
+        case "fuel": fuel.append(p)
+        case "cater": cater.append(p)
+        case "gpu": gpu.append(p)
+        case "fire": fire.append(p)
+        default: break
+        }
+    }
+}
+var STN = Stn()
+struct Obs { var x: Double; var z: Double; var hx: Double; var hz: Double }
+var OBS: [Obs] = []
+var PK: [[Double]] = []
+func obsAdd(_ x: Double, _ z: Double, _ hx: Double, _ hz: Double) { OBS.append(Obs(x: x, z: z, hx: hx, hz: hz)) }
+var _os = false
+func obsScan() {
+    if _os { return }
+    _os = true
+    let b = Box3()
+    for o in S.children {
+        guard let o = o as? Mesh, let geo = o.geometry as BufferGeometry? else { continue }
+        let t = geo.type
+        if t != "BoxGeometry" && t != "CylinderGeometry" { continue }
+        if o.material.transparent && o.material.opacity < 0.5 { continue }
+        b.setFromObject(o)
+        let h = b.max.y - b.min.y, dx = b.max.x - b.min.x, dz = b.max.z - b.min.z
+        if !(h >= 5 && dx >= 3 && dz >= 3 && dx < 1000 && dz < 1000) { continue }
+        if t == "CylinderGeometry" && (dx < 8 || h < 6) { continue }
+        let cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2
+        var dup = false
+        for q in OBS { if abs(q.x - cx) < 2 && abs(q.z - cz) < 2 && abs(q.hx - dx / 2) < 3 && abs(q.hz - dz / 2) < 3 { dup = true; break } }
+        if !dup { OBS.append(Obs(x: cx, z: cz, hx: dx / 2, hz: dz / 2)) }
+    }
+}
+func obsIn(_ x: Double, _ z: Double, _ m: Double) -> Bool {
+    for o in OBS { if abs(x - o.x) < o.hx + m && abs(z - o.z) < o.hz + m { return true } }
+    return false
+}
+func pkOk(_ x: Double, _ z: Double, _ m: Double, _ r: Double) -> Bool {
+    if obsIn(x, z, m) { return false }
+    for q in PK { if hypot(q[0] - x, q[1] - z) < r { return false } }
+    PK.append([x, z]); return true
+}
+
+/// 탑승교 그룹(JS 의 G.u 를 담는다)
+final class BridgeGroup: Group {
+    var u: BridgeU!
+    override func makeInstance() -> Object3D { return BridgeGroup() }
+}
+final class BridgeHV {
+    var g: BufferGeometry, tg: Mesh, N: Int, K: Int
+    var xf: [Double], yf: [Double], zN: [Double], V0: [Float], yc: [Double]
+    var zFlat: Double
+    var hit: [Double?]? = nil
+    var t = 0.0, tg0 = 0.0, tgt = 0.0
+    var rc: Raycaster? = nil
+    init(g: BufferGeometry, tg: Mesh, N: Int, K: Int, xf: [Double], yf: [Double], zN: [Double], V0: [Float], yc: [Double], zFlat: Double) {
+        self.g = g; self.tg = tg; self.N = N; self.K = K; self.xf = xf; self.yf = yf; self.zN = zN; self.V0 = V0; self.yc = yc; self.zFlat = zFlat
+    }
+}
+final class BridgeU {
+    var secs: [(g: Group, gl: Mesh)]
+    var Y: Group, Pt: Group, col: Group, legs: [Mesh], beam: Mesh, cab: Group, hood: Group
+    var L1: Double, s: Double?
+    var pk: String? = nil, hk: String? = nil
+    var hv: BridgeHV? = nil
+    init(secs: [(g: Group, gl: Mesh)], Y: Group, Pt: Group, col: Group, legs: [Mesh], beam: Mesh, cab: Group, hood: Group, L1: Double, s: Double?) {
+        self.secs = secs; self.Y = Y; self.Pt = Pt; self.col = col; self.legs = legs; self.beam = beam; self.cab = cab; self.hood = hood; self.L1 = L1; self.s = s
+    }
+}
+final class GarageGroup: Group {
+    var u: Mesh!
+    override func makeInstance() -> Object3D { return GarageGroup() }
+}
+/// 게이트 (GS / GA 항목)
+final class Gate {
+    var x = 0.0, z = 0.0, r = 13.0
+    var i = 0
+    var n = ""
+    var ts = 0.0
+    var el = 0.0
+    var yaw = 0.0
+    var br: BridgeGroup
+    var door: Mesh
+    var dr = 0.0, cur = 0.0
+    var ox = 0.0, oz = 0.0, cu = 0.0, zl = 0.0, sz = 0.0, pbL = 0.0
+    var ex: [String: Any] = [:]
+    init(br: BridgeGroup, door: Mesh) { self.br = br; self.door = door }
+}
+var GS: [Gate] = []
+var PVR: [[Double]] = []
+let XF = V3(), XL = V3(), XA = V3(), XB = V3(), ED = Euler(), QD = QT()
+let NG = 12.96, TUGH = NG + 7.3, PR = 30.0
+var pbT = 0.0, tugV = V3(), tugP = V3(), tugOK = 0.0
+func pvAt(_ x: Double, _ z: Double) -> Bool {
+    for r in PVR { if x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3] { return true } }
+    return false
+}
+let TUGO = Group()
+final class BridgeMats { var body: MeshStandardMaterial, dark: MeshStandardMaterial, grey: MeshStandardMaterial, blue: MeshStandardMaterial, glass: MeshStandardMaterial, yel: MeshBasicMaterial, tire: MeshStandardMaterial
+    init() {
+        body = mat(0xdfe4e8, ["roughness": 0.55, "metalness": 0.2]); dark = mat(0x2b3036, ["roughness": 0.9]); grey = mat(0x7b838b, ["roughness": 0.6, "metalness": 0.3]); blue = mat(0x0b4f7d, ["roughness": 0.5])
+        glass = MeshStandardMaterial(["color": 0x10202e, "roughness": 0.15, "metalness": 0.5]); yel = MeshBasicMaterial(["color": 0xfacc15]); tire = mat(0x15181c, ["roughness": 0.95])
+    } }
+var BM: BridgeMats? = nil
+var RT2: Any? = nil
+let BR_R = [-15.0, -46.9], BR_C = [-5.6, -12.5], BR_YR = 5.1, BR_YD = 3.35
+
+/// 상태 표시용 캔버스 라벨 스프라이트(공항 내 반복 코드)
+func fzSprite(_ cv: Canvas2D) -> Sprite {
+    return Sprite(SpriteMaterial(["map": CanvasTexture(cv), "transparent": true, "depthWrite": false]))
+}
+func posGeo(_ a: [Double]) -> BufferGeometry {
+    let g = BufferGeometry(); g.setAttribute("position", BufferAttribute(a, 3))
+    var n = [Double](); for _ in 0..<(a.count / 3) { n.append(contentsOf: [0, 1, 0]) }
+    g.setAttribute("normal", BufferAttribute(n, 3)); return g
+}
+
+func core03_initGround() {
+    func mk(_ w: Double, _ h: Double, _ d: Double, _ m: Material, _ x: Double = 0, _ y: Double = 0, _ z: Double = 0) -> Mesh {
+        let o = mesh(BoxGeometry(w, h, d), m, x, y, z); o.castShadow = true; o.receiveShadow = true; return o
+    }
+    func bmC(_ c: Int) -> MeshBasicMaterial { return MeshBasicMaterial(["color": c]) }
+    let YL = bmC(0xfacc15), SL = mat(0x3a3f45), AP = mat(0x5a626b)
+    let FM = MeshStandardMaterial(["color": 0x3a3f45, "roughness": 0.9, "side": DoubleSide, "polygonOffset": true, "polygonOffsetFactor": -2, "polygonOffsetUnits": -2])
+    let LM = MeshBasicMaterial(["color": 0xfacc15, "side": DoubleSide, "polygonOffset": true, "polygonOffsetFactor": -3, "polygonOffsetUnits": -3])
+    func lb(_ t: String, _ c: String) -> Sprite {
+        let cv = Canvas2D(128, 48); let g = cv.getContext("2d")
+        g.fillStyle = "rgba(8,15,22,.85)"; g.fillRect(0, 0, 128, 48); g.strokeStyle = c; g.lineWidth = 3; g.strokeRect(2, 2, 124, 44)
+        g.fillStyle = c; g.font = "bold 28px sans-serif"; g.textAlign = "center"; g.fillText(t, 64, 34)
+        let sp = fzSprite(cv); sp.scale.set(15, 5.6, 1); return sp
+    }
+    _ = {
+        let c = Canvas2D(256, 1024); let g = c.getContext("2d")
+        g.scale(2, 2); g.fillStyle = "#2d3238"; g.fillRect(0, 0, 128, 512); g.fillStyle = "#e5e7eb"; g.fillRect(4, 0, 3, 512); g.fillRect(121, 0, 3, 512)
+        var y = 40.0; while y < 470 { g.fillRect(62, y, 4, 14); y += 26 }
+        for i in 0..<6 { g.fillRect(12 + Double(i) * 17, 10, 6, 40); g.fillRect(12 + Double(i) * 17, 462, 6, 40) }
+        let t = CanvasTexture(c); t.anisotropy = Int(MAXA)
+        return MeshStandardMaterial(["map": t, "roughness": 0.7, "color": 0x8c8c8c, "polygonOffset": true, "polygonOffsetFactor": -4, "polygonOffsetUnits": -4])
+    }()
+    let TPLm: [String: (String, Int)] = ["ALPHA": ("incheon", 14), "BRAVO": ("H", 16), "CHARLIE": ("bar", 10), "DELTA": ("bar", 8), "ECHO": ("H", 12)]
+    for r in RW {
+        let (t, n) = TPLm[r.id] ?? ("bar", 8)
+        let gap: Double = t == "bar" ? 0 : 190, h = t == "bar" ? n : n >> 1
+        var z: [Double] = []
+        for k in 0..<n { z.append(-270 + (Double(k) - Double(n - 1) / 2) * 95 + (gap != 0 ? (k >= h ? gap / 2 : -gap / 2) : 0)) }
+        r.tp = t; r.gz = z; r.TL = jsRound(z[n - 1] - z[0] + 115); r.seg = [[-270, r.TL]]; r.dc = -270; r.dl = r.TL
+        if t == "incheon" {
+            let g1: [Double] = [-1085, -990, -895, -800, -515, -420, -325, -230], gc: [Double] = [-30, 65, 160, 255, 350, 445]
+            let g2: [Double] = [895, 990, 1085, 1180, 1465, 1560, 1655, 1750]
+            r.g1 = g1; r.gc = gc; r.g2 = g2; z = g1 + gc + g2; r.gz = z; r.TL = jsRound(z[13] - z[0] + 115)
+            r.seg = [[(g1[0] + g1[7]) / 2, g1[7] - g1[0] + 115], [1322, g1[7] - g1[0] + 115]]
+            r.cs = [(gc[0] + gc[5]) / 2, gc[5] - gc[0] + 115]; r.hz = [-1020, 1680]; r.dc = -1020; r.dl = r.seg[0][1]
+        }
+    }
+    for (idx, rw) in RW.enumerated() {
+        let ts = rw.ts, el = rw.el
+        var FV: [Double] = [], YV: [Double] = []
+        func X(_ u: Double) -> Double { return rw.x + ts * u }
+        func Z(_ z: Double) -> Double { return rw.z + z }
+        func rect(_ u0: Double, _ u1: Double, _ z0: Double, _ z1: Double, _ m: Material, _ h: Double, _ y: Double) {
+            let o = mesh(BoxGeometry(u1 - u0, h, z1 - z0), m, X((u0 + u1) / 2), el + y, Z((z0 + z1) / 2)); o.receiveShadow = true; S.add(o)
+        }
+        func pv(_ u0: Double, _ u1: Double, _ z0: Double, _ z1: Double) {
+            let a = X(u0), b = X(u1)
+            PVR.append([Swift.min(a, b), Swift.max(a, b), Z(z0), Z(z1)])
+        }
+        func slab(_ u0: Double, _ u1: Double, _ z0: Double, _ z1: Double, _ m: Material? = nil) {
+            rect(u0, u1, z0, z1, m ?? SL, 0.14, 0.07); pv(u0, u1, z0, z1)
+        }
+        func lt(_ u0: Double, _ u1: Double, _ z0: Double, _ z1: Double) {
+            if z1 - z0 > u1 - u0 {
+                var z = z0
+                while z <= z1 { for u in [u0, u1] { GLP.append(contentsOf: [X(u), el + 1, Z(z), 0.25, 0.45, 1, 9]) }; z += 36 }
+            } else {
+                var u = u0
+                while u <= u1 { for z in [z0, z1] { GLP.append(contentsOf: [X(u), el + 1, Z(z), 0.25, 0.45, 1, 9]) }; u += 36 }
+            }
+        }
+        // 모서리 둥근 필렛: (uc,zc)=직각 모서리, du/dz=포장 바깥쪽 방향
+        func fil(_ uc: Double, _ zc: Double, _ du: Double, _ dz: Double, _ rr: Double = 18) {
+            let r = rr != 0 ? rr : 18
+            let Ou = uc + du * r, Oz = zc + dz * r
+            var pt: [[Double]] = []
+            for i in 0...10 { let t = Double(i) / 10 * Double.pi / 2; pt.append([Ou - du * r * sin(t), Oz - dz * r * cos(t)]) }
+            for i in 0..<10 { for q in [[uc, zc], pt[i], pt[i + 1]] { FV.append(contentsOf: [X(q[0]), el + 0.145, Z(q[1])]) } }
+        }
+        // 노란 유도선 리본
+        func rib(_ pts: [[Double]]) {
+            if pts.count < 2 { return }
+            for i in 0..<(pts.count - 1) {
+                let a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = hypot(dx, dz) != 0 ? hypot(dx, dz) : 1, nx = -dz / l * 0.4, nz = dx / l * 0.4
+                let q: [[Double]] = [[a[0] + nx, a[1] + nz], [a[0] - nx, a[1] - nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz]]
+                for k in [0, 1, 2, 1, 3, 2] { YV.append(contentsOf: [X(q[k][0]), el + 0.17, Z(q[k][1])]) }
+            }
+        }
+        func ar(_ cu: Double, _ cz: Double, _ r: Double, _ a0: Double, _ a1: Double) -> [[Double]] {
+            var o: [[Double]] = []
+            for i in 0...14 { let a = (a0 + (a1 - a0) * Double(i) / 14) * Double.pi / 180; o.append([cu + r * cos(a), cz + r * sin(a)]) }
+            return o
+        }
+        let GZ = rw.gz, TL = rw.TL, CZ = -270.0, Z0 = GZ[0] - 90, Z1 = GZ[GZ.count - 1] + 65
+        // 활주로 2
+        for (k, e) in rw.ex.enumerated() {
+            let eu = e[0], L = e[1]
+            let pg = PlaneGeometry(60, L); pg.rotateX(-Double.pi / 2); let o = mesh(pg, RTf(ts), X(eu), el + 0.08, Z(0)); o.receiveShadow = true; S.add(o); pv(eu - 30, eu + 30, -L / 2, L / 2)
+            var zz = -L / 2
+            while zz <= L / 2 { for u in [eu - 30, eu + 30] { GLP.append(contentsOf: [X(u), el + 1.4, Z(zz), 1, 0.95, 0.7, 15]) }; zz += 60 }
+            if k != 0 {
+                slab(eu - 60, eu - 36, -1772, 1772); lt(eu - 60, eu - 36, -1772, 1772); rib([[eu - 48, -1772], [eu - 48, 1772]])
+                for z in [-1760.0, 1760] { slab(560, eu - 36, z - 12, z + 12); rib([[560, z], [eu - 48, z]]) }
+                for z in [-L * 0.4, -L * 0.15, L * 0.15, L * 0.4] { slab(eu - 36, eu - 30, z - 12, z + 12); rib([[eu - 48, z], [eu - 30, z]]) }
+            }
+        }
+        for a in ARW where a.p === rw {
+            let pg = PlaneGeometry(a.w, a.len); pg.rotateX(-Double.pi / 2); let o = mesh(pg, RTf(1), a.x, el + 0.08, a.z); o.rotation.y = a.h; o.receiveShadow = true; S.add(o)
+            var tt = -a.len / 2
+            while tt <= a.len / 2 {
+                for sd in [-1.0, 1.0] { let f = sd * (a.w / 2 + 2); GLP.append(contentsOf: [a.x + a.sh * tt + a.ch * f, el + 1.4, a.z + a.ch * tt - a.sh * f, 1, 0.95, 0.7, 15]) }
+                tt += 60
+            }
+            let t = a.tx!, th = atan2(t.sh, t.ch), tg = PlaneGeometry(t.w, t.len), yg = PlaneGeometry(0.8, t.len); tg.rotateX(-Double.pi / 2); yg.rotateX(-Double.pi / 2)
+            let to = mesh(tg, FM, t.x, el + 0.07, t.z), yo = mesh(yg, LM, t.x, el + 0.1, t.z); to.rotation.y = th; yo.rotation.y = th; to.receiveShadow = true; S.add(to, yo)
+            var q = 0.0
+            while q <= t.len { for sd in [-1.0, 1.0] { GLP.append(contentsOf: [t.hx + t.sh * q + t.ch * sd * 12, el + 1, t.hz + t.ch * q - t.sh * sd * 12, 0.25, 0.45, 1, 9]) }; q += 36 }
+            q = 0
+            while q < t.len + 12 { PVR.append([t.hx + t.sh * q - 16, t.hx + t.sh * q + 16, t.hz + t.ch * q - 16, t.hz + t.ch * q + 16]); q += 24 }
+        }
+        func hold(_ u: Double, _ z0: Double, _ s: Double) {
+            for o in [0, -1.2 * s] { rib([[u + o, z0 - 11.5], [u + o, z0 + 11.5]]) }
+            for o in [3.6 * s, 4.8 * s] { var a = z0 - 11.5; while a < z0 + 11 { rib([[u + o, a], [u + o, a + 1.2]]); a += 2.4 } }
+            for k in -3...3 { GLP.append(contentsOf: [X(u + 1.2 * s), el + 0.5, Z(z0 + Double(k) * 3.6), 1, 0.12, 0.08, 11]) }
+        }
+        if rw.id == "ALPHA" {
+            let uc = 600.0
+            func U(_ d: Double) -> Double { return uc + ts * d }
+            let Cx = rw.x + ts * uc
+            func W(_ d: Double) -> Double { return Cx + d }
+            func mn(_ a: Double, _ b: Double) -> (Double, Double) { return (Swift.min(U(a), U(b)), Swift.max(U(a), U(b))) }
+            func tx(_ d0: Double, _ d1: Double, _ z0: Double, _ z1: Double) { let (a, b) = mn(d0, d1); slab(a, b, z0, z1); lt(a, b, z0, z1) }
+            func pa(_ d0: Double, _ d1: Double, _ z0: Double, _ z1: Double) { let (a, b) = mn(d0, d1); rect(a, b, z0, z1, AP, 0.12, 0.06); pv(a, b, z0, z1) }
+            func rc(_ d0: Double, _ d1: Double, _ z0: Double, _ z1: Double, _ m: Material, _ h: Double, _ y: Double) { let (a, b) = mn(d0, d1); rect(a, b, z0, z1, m, h, y) }
+            let gm = mat(0xcfd6dd), rf = mat(0x6b7480), gl = MeshStandardMaterial(["color": 0x8fc3dc, "metalness": 0.5, "roughness": 0.12, "transparent": true, "opacity": 0.55, "depthWrite": false])
+            @discardableResult func bx(_ w: Double, _ h: Double, _ dd: Double, _ m: Material, _ d: Double, _ z: Double, _ y: Double? = nil) -> Mesh {
+                let o = mk(w, h, dd, m, W(d), el + (y == nil ? h / 2 : y!), Z(z)); S.add(o); return o
+            }
+            @discardableResult func bxr(_ w: Double, _ h: Double, _ dd: Double, _ m: Material, _ d: Double, _ z: Double, _ th: Double) -> Mesh {
+                let o = bx(w, h, dd, m, d, z); o.rotation.y = th; return o
+            }
+            pa(-490, 490, -560, 560); pa(-430, 430, 560, 1760); pa(-430, 430, -1760, -560)
+            for sd in [-1.0, 1.0] {
+                tx(sd * 490 - 12, sd * 490 + 12, -2050, 2050); rib([[U(sd * 490), -2050], [U(sd * 490), 2050]]); rib([[U(sd * 150), -540], [U(sd * 150), 540]])
+                for sg in [-1.0, 1.0] { tx(sd * 300 - 12, sd * 300 + 12, sg > 0 ? 560 : -1760, sg > 0 ? 1760 : -560) }
+                for z in [-1650.0, -1000, -350, 350, 1000, 1650] {
+                    let dE: Double = sd > 0 ? 570 : 577.5, a: Double = sd > 0 ? 502 : -dE - 2, b: Double = sd > 0 ? dE + 2 : -502
+                    tx(a, b, z - 12, z + 12); rib([[U(sd * 530), z], [U(sd * (dE + 2)), z]])
+                    for e in [1.0, -1.0] {
+                        var o: [[Double]] = []
+                        for i in 0...14 {
+                            let an = (-90 * e + ((sd > 0 ? -180 * e : 0) + 90 * e) * Double(i) / 14) * Double.pi / 180
+                            o.append([U(sd * 530 + 40 * cos(an)), z + 40 * e + 40 * sin(an)])
+                        }
+                        rib(o)
+                        fil(U(sd * 502), z + 12 * e, ts * sd, e); fil(U(sd * dE), z + 12 * e, -ts * sd, e)
+                    }
+                    hold(U(sd * 545), z, ts * sd)
+                }
+            }
+            // 바둑판 유도로망: 남북 4줄(±150,±300,±490) × 동서 6줄. 교차점마다 둥근 모서리 + 노란 유도선
+            do {
+                let EW: [Double] = [-1650, -1000, -575, 575, 1000, 1650]
+                for sd in [-1.0, 1.0] {
+                    for zr in [[-1760.0, -560], [560, 1760]] {
+                        tx(sd * 150 - 12, sd * 150 + 12, zr[0], zr[1]); rib([[U(sd * 150), zr[0]], [U(sd * 150), zr[1]]]); rib([[U(sd * 300), zr[0]], [U(sd * 300), zr[1]]])
+                    }
+                    rib([[U(sd * 150), 540], [U(sd * 150), 560]]); rib([[U(sd * 150), -560], [U(sd * 150), -540]])
+                }
+                for z in EW {
+                    tx(-490, 490, z - 12, z + 12); rib([[U(-490), z], [U(490), z]])
+                    for sd in [-1.0, 1.0] {
+                        for e in [1.0, -1.0] { fil(U(sd * 478), z + 12 * e, -ts * sd, e) }
+                        for xc in [150.0, 300] { for a in [-1.0, 1.0] { for e in [1.0, -1.0] { fil(U(sd * xc + 12 * a), z + 12 * e, ts * a, e) } } }
+                    }
+                }
+            }
+            var gateN = 0
+            func mkGate(_ d: Double, _ zc: Double, _ tf: Double, _ nm: String) {
+                let nx = W(d), gx = nx - tf * NG, gz = Z(zc), br = makeBridge(gx, el, gz, -tf * Double.pi / 2), gr = makeGarage(gx, el, gz, -tf * Double.pi / 2); S.add(br, gr)
+                rib([[U(d - tf * 58), zc], [U(d), zc]]); rc(d - 0.7, d + 0.7, zc - 7, zc + 7, YL, 0.04, 0.17)
+                do {
+                    let sU = ts * tf, Cc = U(d - tf * 58)
+                    for e in [1.0, -1.0] { rib(sU > 0 ? ar(Cc, zc + 40 * e, 40, 180, e > 0 ? 270 : 90) : ar(Cc, zc + 40 * e, 40, 0, e > 0 ? -90 : 90)) }
+                }
+                let l = lb(nm, "#22d3ee"); l.position.set(W(d + tf * 35), el + 23, gz); S.add(l)
+                let bm = Mesh(CylinderGeometry(6, 6, 40, 20, 1, true), MeshBasicMaterial(["color": 0x22d3ee, "transparent": true, "opacity": 0.2, "side": DoubleSide, "depthWrite": false])); bm.position.set(nx, el + 20, gz); S.add(bm)
+                let g = Gate(br: br, door: gr.u); g.x = gx; g.z = gz; g.r = 13; g.i = idx; g.n = nm; g.ts = tf; g.el = el; g.yaw = -tf * Double.pi / 2; g.dr = 0; g.cur = 0
+                g.ox = nx - tf * 388; g.oz = rw.z; g.cu = 388 - NG; g.zl = zc; g.sz = zc < 0 ? -1 : 1; g.pbL = 388 - NG - 290 - PR + PR * Double.pi / 2 + 14
+                GA.append(g); GS.append(g)
+            }
+            let ZS: [Double] = [-285, -190, -95, 0, 95, 190, 285]
+            for (d, tf) in [(-248.0, -1.0), (-52, 1), (52, -1), (248, 1)] { for z in ZS { gateN += 1; mkGate(d, z, tf, String(rw.sn.first!) + String(gateN)) } }
+            bx(40, 16, 660, gm, 0, 0); bx(40.6, 6, 660.6, gl, 0, 0, 9); bx(44, 0.8, 664, rf, 0, 0, 16.4); boxSkin(W(0), el, Z(0), 40, 16, 660, 0)
+            for sg in [-1.0, 1.0] {
+                boxSkin(W(sg * 355), el, Z(0), 150, 20, 500, 0); bx(150, 20, 500, gm, sg * 355, 0); bx(152, 0.8, 504, rf, sg * 355, 0, 20.4)
+                for i in 0..<9 {
+                    let a = (-58 + Double(i) * 14.5) * Double.pi / 180
+                    boxSkin(W(sg * (130 + 265 * cos(a))), el, Z(265 * sin(a)), 70, 20, 82, -sg * a); bxr(70, 20, 82, gm, sg * (130 + 265 * cos(a)), 265 * sin(a), -sg * a)
+                    bxr(72, 0.8, 84, rf, sg * (130 + 265 * cos(a)), 265 * sin(a), -sg * a).position.y = el + 20.4
+                }
+                for s2 in [-1.0, 1.0] { bxr(30, 16, 128, gm, sg * 237, s2 * 360, atan2(-sg * 125, s2 * 30)) }
+                let l = lb(sg < 0 ? "T1" : "T2", "#facc15"); l.scale.set(40, 15, 1); l.position.set(W(sg * 355), el + 34, Z(0)); S.add(l)
+            }
+            do { let l = lb("CONCOURSE", "#facc15"); l.scale.set(60, 15, 1); l.position.set(W(0), el + 28, Z(-345)); S.add(l) }
+            for d in [-262.0, -36, 36, 262] {
+                bx(10, 5, 14, gl, d, 47, 2.5); bx(12, 0.6, 16, rf, d, 47, 5.3); bx(8, 0.4, 10, mat(0x1b2026), d, 47, 0.2)
+                let l = lb("셔틀 ▼", "#38bdf8"); l.scale.set(12, 4.5, 1); l.position.set(W(d), el + 9, Z(47)); S.add(l)
+            }
+            let hm = mat(0xc3c9d0), dm = mat(0x2a3441), fw = mat(0xe8ecef), fr = mat(0xc81e1e)
+            for sg in [-1.0, 1.0] {
+                for k in 0..<10 {
+                    let z = sg * (640 + Double(k) * 100)
+                    if [575.0, 1000, 1650].contains(where: { abs(abs(z) - $0) < 56 }) { continue }
+                    for d in [-365.0, -245, 245, 365] { bx(70, 9, 80, hm, d, z); bx(71, 1.4, 81, dm, d, z, 9.6) }
+                    if k % 2 == 0 { for d in [-185.0, 185] { bx(24, 8, 40, fw, d, z); bx(25, 1.2, 41, fr, d, z, 8.4) } }
+                    if k % 3 == 1 { for d in [-430.0, 430] { bx(40, 13, 90, hm, d, z - 45) } }
+                }
+            }
+            do {
+                var ms: [[Double]] = []
+                for sd in [-1.0, 1.0] {
+                    var z = -427.5
+                    while z <= 427.5 { ms.append([sd * 100, z]); ms.append([sd * 200, z]); z += 95 }
+                    /* 게이트 사이(유도선 위 아님) */
+                    for sg in [-1.0, 1.0] { var z = 700.0; while z <= 1700 { if z != 1000 { ms.append([sd * 365, sg * z]); ms.append([sd * 200, sg * z]) }; z += 100 } }
+                }
+                for m in ms { addMast(W(m[0]), el, Z(m[1]), W(m[0] * 0.8), Z(m[1]), 0) }
+            }
+            S.add(Mesh(posGeo(FV), FM), Mesh(posGeo(YV), LM))
+            continue
+        }
+        // 평행 유도로
+        do {
+            let TZ = rw.tz ?? 1700, TY = rw.tz ?? 1400
+            slab(98, 122, -TZ, TZ); lt(98, 122, -TZ, TZ); rib([[110, -TZ], [110, TZ]])
+            slab(548, 572, -TY, TY); lt(548, 572, -TY, TY); rib([[560, -TY], [560, TY]])
+        }
+        // 활주로1 ↔ 유도로: 곡선 진출 유도선 + 둥근 모서리
+        for z in [-1650.0, -1000, -350, 350, 1000, 1650] {
+            slab(28, 100, z - 12, z + 12); rib([[22, z], [70, z]])
+            for d in [1.0, -1.0] { rib(ar(70, z + 40 * d, 40, -90 * d, 0)) }
+            fil(30, z + 12, 1, 1); fil(30, z - 12, 1, -1); fil(98, z + 12, -1, 1); fil(98, z - 12, -1, -1); hold(54, z, -1)
+        }
+        // 활주로2 ↔ 유도로
+        for z in [-1300.0, -650, 650, 1300] {
+            slab(570, 620, z - 12, z + 12); rib([[620, z], [590, z]])
+            for d in [1.0, -1.0] { rib(ar(590, z + 30 * d, 30, -90 * d, -180 * d)) }
+            fil(572, z + 12, 1, 1); fil(572, z - 12, 1, -1); fil(617.5, z + 12, -1, 1); fil(617.5, z - 12, -1, -1); hold(596, z, 1)
+        }
+        // 계류장 + 순환 유도로
+        rect(140, 427, Z0, Z1, AP, 0.12, 0.06); pv(140, 427, Z0, Z1)
+        slab(110, 560, Z0 - 22, Z0 + 2); slab(110, 560, Z1 + 18, Z1 + 42); slab(278, 302, Z0 - 22, rw.g1 != nil ? rw.g1![7] + 40 : Z1 + 42)
+        for zc in [Z0 - 10, Z1 + 30] {
+            rib([[140, zc], [530, zc]])
+            for d in [1.0, -1.0] { rib(ar(140, zc + 30 * d, 30, -90 * d, -180 * d)); rib(ar(530, zc + 30 * d, 30, -90 * d, 0)) }
+            fil(122, zc + 12, 1, 1); fil(122, zc - 12, 1, -1); fil(548, zc + 12, -1, 1); fil(548, zc - 12, -1, -1)
+        }
+        fil(278, Z0 + 2, -1, 1); fil(302, Z0 + 2, 1, 1); fil(278, Z1 + 18, -1, -1); fil(302, Z1 + 18, 1, -1)
+        rib([[290, Z0 + 20], [290, rw.g1 != nil ? rw.g1![7] + 30 : Z1]])
+        if rw.g2 != nil { slab(278, 302, rw.cs[0] + rw.cs[1] / 2 + 22, Z1 + 42); rib([[290, rw.cs[0] + rw.cs[1] / 2 + 30], [290, Z1 + 30]]) }
+        for e in [1.0, -1.0] { rib(ar(290 + 30 * e, Z0 + 20, 30, e > 0 ? 180 : 0, e > 0 ? 270 : -90)); rib(ar(290 + 30 * e, Z1, 30, e > 0 ? 180 : 0, 90)) }
+        // 터미널
+        for sc in rw.seg { S.add(mk(46, 1.2, sc[1], mat(0x94a3b8), X(443), el + 18.8, Z(sc[0]))) }
+        do {
+            let lm = mat(0xcfd6dd), gl2 = MeshStandardMaterial(["color": 0x8fc3dc, "metalness": 0.5, "roughness": 0.12, "transparent": true, "opacity": 0.55, "depthWrite": false, "side": DoubleSide])
+            if rw.tp == "H" { boxSkin(X(516), el, Z(CZ), 48, 18, TL, 0) }
+            if rw.tp == "H" { S.add(mk(48, 18, TL, lm, X(516), el + 9, Z(CZ)), mk(50, 0.8, TL + 4, mat(0x6b7480), X(516), el + 18.4, Z(CZ)), mk(30, 9, 40, lm, X(479), el + 11, Z(CZ))) }
+            if rw.tp == "incheon" {
+                for (si, s0) in rw.seg.enumerated() {
+                    let DD = rw.hz[si], first = si == 0
+                    S.add(mk(72, 24, 300, lm, X(504), el + 12, Z(DD)))
+                    do {
+                        let sg: Double = first ? 1 : -1
+                        for i in 0..<9 {
+                            let a = (-70 + Double(i) * 17.5) * Double.pi / 180, cu = 504 + 80 * sin(a), zz = DD - sg * 110 - sg * 80 * cos(a), th = atan2(ts * cos(a), sg * sin(a)), o = mk(30, 25, 28, lm, X(cu), el + 12.5, Z(zz))
+                            o.rotation.y = th; S.add(o)
+                            let r2 = mk(32, 0.8, 30, mat(0x6b7480), X(cu), el + 25.4, Z(zz)); r2.rotation.y = th; S.add(r2)
+                        }
+                    }
+                    if first {
+                        let Lm = rw.hz[1] - rw.hz[0], pm = mat(0x9aa5b1), pc = mat(0x7b838b)
+                        S.add(mk(7, 1.6, Lm, pm, X(490), el + 7, Z((rw.hz[0] + rw.hz[1]) / 2)), mk(190, 1.6, 6, pm, X(395), el + 4, Z(rw.cs[0])))
+                        var q = 0.0
+                        while q <= Lm { S.add(mk(2, 7, 2, pc, X(490), el + 3.5, Z(rw.hz[0] + q))); q += 60 }
+                    }
+                    let ar2 = CylinderGeometry(36, 36, 300, 28, 1, false, Double.pi / 2, Double.pi); ar2.rotateX(Double.pi / 2)
+                    let hh = mesh(ar2, gl2, X(504), el + 24, Z(DD)); hh.scale.y = 0.5; S.add(hh)
+                    for sg in [-1.0, 1.0] {
+                        let hz = s0[0] + sg * (s0[1] / 2 + 20)
+                        S.add(mk(141, 17, 40, lm, X(395.5), el + 8.5, Z(hz)), mk(143, 0.8, 42, mat(0x6b7480), X(395.5), el + 17.4, Z(hz)), mk(141.4, 6, 40.4, gl2, X(395.5), el + 9, Z(hz)))
+                    }
+                }
+            }
+        }
+        // 게이트 8개: 앞바퀴(노즈 기어)가 정지선(u=388)에 서도록 기체 중심은 정지선 12.96m 뒤
+        let cu = 388 - NG
+        let G1: [Double] = rw.g1 != nil ? rw.g1! + rw.g2! : GZ
+        for k in 0..<G1.count {
+            let zc = G1[k], gx = X(cu), gz = Z(zc), sz: Double = zc < -270 ? -1 : 1
+            let br = makeBridge(gx, el, gz, -ts * Double.pi / 2), gr = makeGarage(gx, el, gz, -ts * Double.pi / 2); S.add(br, gr)
+            rib([[330, zc], [388, zc]]); for d in [1.0, -1.0] { rib(ar(330, zc + 40 * d, 40, 180, d > 0 ? 270 : 90)) }
+            rect(387.3, 388.7, zc - 7, zc + 7, YL, 0.04, 0.17)
+            let nm = String(rw.sn.first!) + String(k < 8 ? k + 1 : k + 13)
+            let l = lb(nm, "#22d3ee"); l.position.set(X(423), el + 23, gz); S.add(l)
+            let bm = Mesh(CylinderGeometry(6, 6, 40, 20, 1, true), MeshBasicMaterial(["color": 0x22d3ee, "transparent": true, "opacity": 0.2, "side": DoubleSide, "depthWrite": false])); bm.position.set(X(388), el + 20, gz); S.add(bm)
+            let g = Gate(br: br, door: gr.u); g.x = gx; g.z = gz; g.r = 13; g.i = idx; g.n = nm; g.ts = ts; g.el = el; g.yaw = -ts * Double.pi / 2; g.dr = 0; g.cur = 0
+            g.ox = rw.x; g.oz = rw.z; g.cu = cu; g.zl = zc; g.sz = sz; g.pbL = cu - 290 - PR + PR * Double.pi / 2 + 14
+            GA.append(g); GS.append(g)
+        }
+        if let gcL = rw.gc {
+            let lm = mat(0xcfd6dd), gl3 = MeshStandardMaterial(["color": 0x8fc3dc, "metalness": 0.5, "roughness": 0.12, "transparent": true, "opacity": 0.55, "depthWrite": false]), zc0 = rw.cs[0], L0 = rw.cs[1], zs = gcL[0] - 60
+            slab(121, 145, zs, Z1 + 42); slab(421, 445, zs, Z1 + 42); rib([[133, zs + 20], [133, Z1]]); rib([[433, zs + 20], [433, Z1]])
+            S.add(mk(40, 16, L0, lm, X(283), el + 8, Z(zc0)), mk(40.6, 6, L0 + 0.6, gl3, X(283), el + 9, Z(zc0)), mk(44, 0.8, L0 + 4, mat(0x6b7480), X(283), el + 16.4, Z(zc0)))
+            for sd in [0.0, 1.0] {
+                let t2 = sd != 0 ? -ts : ts, su: Double = sd != 0 ? 335 : 231, ox = rw.x + ts * (sd != 0 ? 723 : su - 388)
+                func X2(_ u: Double) -> Double { return ox + t2 * u }
+                for (k, zc) in gcL.enumerated() {
+                    let gx = X2(cu), gz = Z(zc), br = makeBridge(gx, el, gz, -t2 * Double.pi / 2), gr = makeGarage(gx, el, gz, -t2 * Double.pi / 2)
+                    let nm = String(rw.sn.first!) + String(Int(8 + sd * 6) + k + 1), cA = sd != 0 ? su + 58 : su - 58; S.add(br, gr)
+                    rib([[su, zc], [cA, zc]])
+                    for d in [1.0, -1.0] { rib(sd != 0 ? ar(cA, zc + 40 * d, 40, 0, d > 0 ? -90 : 90) : ar(cA, zc + 40 * d, 40, 180, d > 0 ? 270 : 90)) }
+                    rect(su - 0.7, su + 0.7, zc - 7, zc + 7, YL, 0.04, 0.17)
+                    let l = lb(nm, "#22d3ee"); l.position.set(X(283), el + 22, gz); S.add(l)
+                    let bm = Mesh(CylinderGeometry(6, 6, 40, 20, 1, true), MeshBasicMaterial(["color": 0x22d3ee, "transparent": true, "opacity": 0.2, "side": DoubleSide, "depthWrite": false])); bm.position.set(X2(388), el + 20, gz); S.add(bm)
+                    let g = Gate(br: br, door: gr.u); g.x = gx; g.z = gz; g.r = 13; g.i = idx; g.n = nm; g.ts = t2; g.el = el; g.yaw = -t2 * Double.pi / 2; g.dr = 0; g.cur = 0
+                    g.ox = ox; g.oz = rw.z; g.cu = cu; g.zl = zc; g.sz = 1; g.pbL = cu - 290 - PR + PR * Double.pi / 2 + 14
+                    GA.append(g); GS.append(g)
+                }
+            }
+        }
+
+        // 계류장 대형 투광등 마스트(게이트 쪽 위주) + 터미널 내부 조명
+        do {
+            var pts: [[Double]] = []
+            var k = -1
+            while k < GZ.count {
+                let z = (k < 0 ? GZ[0] - 95 : GZ[k]) + 47.5
+                pts.append([405, z]); pts.append([315, z]); if k % 2 == 0 { pts.append([230, z]) }
+                k += 1
+            }
+            for z in [Z0, Z1] { pts.append([405, z]); pts.append([315, z]) }
+            let n = pts.count
+            let pm2 = InstancedMesh(CylinderGeometry(0.5, 0.8, 30, 8), mat(0x7b838b), n), hm = InstancedMesh(BoxGeometry(7, 1.2, 2.2), MeshBasicMaterial(["color": 0xfff1c8]), n)
+            let gm = InstancedMesh(CircleGeometry(50, 32), MeshBasicMaterial(["map": POOLTEX(), "color": 0xffe6a8, "transparent": true, "opacity": 0, "depthWrite": false, "blending": AdditiveBlending, "fog": false, "polygonOffset": true, "polygonOffsetFactor": -6, "polygonOffsetUnits": -6]), n), D = Object3D()
+            gm.material.userData["k"] = 0.62; hm.material.userData["k"] = 1; APLM.append(gm.material)
+            for (i, q) in pts.enumerated() {
+                let x = X(q[0]), z = Z(q[1])
+                D.rotation.set(0, 0, 0); D.position.set(x, el + 15, z); D.updateMatrix(); pm2.setMatrixAt(i, D.matrix)
+                D.rotation.set(0, -ts * Double.pi / 2, 0); D.position.set(x, el + 30.4, z); D.updateMatrix(); hm.setMatrixAt(i, D.matrix)
+                D.rotation.set(-Double.pi / 2, 0, 0); D.position.set(x, el + 0.5, z); D.updateMatrix(); gm.setMatrixAt(i, D.matrix)
+            }
+            for m in [pm2, hm] { m.frustumCulled = false; S.add(m) }
+            for q in pts {
+                let mx = X(q[0]), mz = Z(q[1]), ax = X(q[0] + (360 - q[0]) * 0.4)
+                MAST.append([mx, el + 29, mz, ax, el, mz]); GLP.append(contentsOf: [mx, el + 30, mz, 1, 0.92, 0.72, 24])
+            }
+            let core = MeshBasicMaterial(["color": 0x243038]); core.userData["col"] = 1; APLM.append(core)
+            let glass = MeshStandardMaterial(["color": 0x8fc4e4, "metalness": 0.75, "roughness": 0.06, "transparent": true, "opacity": 0.3, "depthWrite": false]), frm = mat(0x2d3640)
+            for sc in rw.seg {
+                let SC = sc[0], SL = sc[1]
+                boxSkin(X(443), el, Z(SC), 36, 17.6, SL, 0); S.add(mk(33, 16.6, SL - 6, core, X(443), el + 8.9, Z(SC)), mk(36, 17.6, SL, glass, X(443), el + 9.4, Z(SC)), mk(36.6, 0.6, SL, frm, X(443), el + 0.3, Z(SC)))
+                for sd in [-1.0, 1.0] {
+                    let fx = X(443 + sd * 18.2)
+                    for yy in [0.8, 6.5, 12.2, 18.2] { S.add(mk(0.5, 0.5, SL, frm, fx, el + yy, Z(SC))) }
+                    let NM = Int(jsRound(SL / 12.2)), mm = InstancedMesh(BoxGeometry(0.5, 17.6, 0.7), frm, NM)
+                    for i in 0..<NM { D.rotation.set(0, 0, 0); D.position.set(fx, el + 9.4, Z(SC - SL / 2 + Double(i) * 12.2)); D.updateMatrix(); mm.setMatrixAt(i, D.matrix) }
+                    mm.frustumCulled = false; S.add(mm)
+                }
+            }
+        }
+        // 추가 연료 구역 3개 (계류장 서쪽 빈 공간)
+        for fzz in (rw.g1 != nil ? [Z0 + 130, Z0 + 330, Z0 + 530] : [Z0 + 130, (Z0 + Z1) / 2 - 30, Z1 - 90]) {
+            let fu = 205.0, fx = X(fu), fzp = Z(fzz)
+            rect(fu - 16, fu + 16, fzz - 16, fzz + 16, mat(0x6a4a20), 0.06, 0.1)
+            let bcn = Mesh(CylinderGeometry(6, 6, 45, 20, 1, true), MeshBasicMaterial(["color": 0xfb923c, "transparent": true, "opacity": 0.24, "side": DoubleSide, "depthWrite": false])); bcn.position.set(fx, el + 22, fzp); S.add(bcn)
+            let cv = Canvas2D(256, 64); let g2 = cv.getContext("2d")
+            g2.fillStyle = "rgba(8,15,22,.8)"; g2.fillRect(0, 0, 256, 64); g2.strokeStyle = "#fb923c"; g2.lineWidth = 4; g2.strokeRect(2, 2, 252, 60); g2.fillStyle = "#fb923c"; g2.font = "bold 26px sans-serif"; g2.textAlign = "center"; g2.fillText("연료 구역", 128, 42)
+            let lbs = fzSprite(cv); lbs.scale.set(44, 11, 1); lbs.position.set(fx, el + 53, fzp); S.add(lbs)
+            let tk = mesh(CylinderGeometry(1.6, 1.6, 7, 12), mat(0xf1f5f9), fx + 9, el + 2.9, fzp); tk.rotation.x = Double.pi / 2; S.add(tk, mesh(BoxGeometry(3, 2.4, 3), mat(0xef4444), fx + 9, el + 1.7, fzp + 5.5))
+            for y in [6.0, 26, 46] { GLP.append(contentsOf: [fx, el + y, fzp, 0.98, 0.57, 0.24, 36]) }
+            FZ.append(FZItem(x: fx, z: fzp, r: 17, i: idx))
+        }
+        S.add(Mesh(posGeo(FV), FM), Mesh(posGeo(YV), LM))
+    }
+    // 터그 트럭 (앞=-z, 예인봉이 앞쪽)
+    do {
+        let wm = mat(0x111827), yw = mat(0xf59e0b), dk = mat(0x374151), gl = mat(0x0b1220)
+        func wh(_ x: Double, _ z: Double) -> Mesh {
+            let g = CylinderGeometry(0.55, 0.55, 0.5, 24); g.rotateZ(Double.pi / 2)
+            return mesh(g, wm, x, 0.55, z)
+        }
+        TUGO.add(mk(3.2, 0.7, 6.6, dk, 0, 0.8, 0), mk(3, 1, 4.4, yw, 0, 1.6, 0.6), mk(2.6, 1.3, 2.3, mat(0xfbbf24), 0, 2.75, 1.5), mk(2.5, 0.75, 0.08, gl, 0, 2.95, 0.35), mk(0.06, 0.75, 1.7, gl, 1.31, 2.95, 1.5), mk(0.06, 0.75, 1.7, gl, -1.31, 2.95, 1.5),
+                 mk(3.3, 0.4, 0.15, mat(0x111827), 0, 0.95, -3.35), mk(0.9, 0.15, 0.1, bmC(0xffffff), -1, 1.4, -2.7), mk(0.9, 0.15, 0.1, bmC(0xffffff), 1, 1.4, -2.7),
+                 mk(0.4, 0.4, 4.4, dk, 0, 0.7, -5.4), mk(1, 0.4, 1, mat(0xef4444), 0, 0.7, -7.2), mesh(CylinderGeometry(0.25, 0.3, 0.35, 10), bmC(0xff9500), 0, 3.55, 1.9), wh(1.7, -2.2), wh(-1.7, -2.2), wh(1.7, 2.2), wh(-1.7, 2.2))
+        TUGO.visible = false; S.add(TUGO)
+    }
+}
+
+/* ===== 공항 디테일: 터미널 지붕·간판·진입 캐노피·도로, 풍향계 ===== */
+var APLM: [Material] = []
+var APSOCK: [(g: Group, ph: Double)] = []
+func core03_initDetail() {
+    let sockTex: CanvasTexture = {
+        let c = Canvas2D(8, 64); let g = c.getContext("2d")
+        for i in 0..<8 { g.fillStyle = i % 2 != 0 ? "#f5f5f5" : "#ff6a1a"; g.fillRect(0, Double(i) * 8, 8, 8) }
+        let t = CanvasTexture(c); t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping; return t
+    }()
+    let sockM = MeshStandardMaterial(["map": sockTex, "roughness": 0.9, "side": DoubleSide]), mastM = mat(0xeceff1)
+    let frm = mat(0x2d3640), white = mat(0xe8ecef), roofM = mat(0xb9c0c7), roadM = mat(0x303338, ["roughness": 0.95]), curbM = mat(0x9aa1a8)
+    let hallM = MeshStandardMaterial(["color": 0xbfdcec, "metalness": 0.5, "roughness": 0.1, "transparent": true, "opacity": 0.55, "depthWrite": false, "side": DoubleSide])
+    let D = Object3D()
+    for (idx, rw) in RW.enumerated() {
+        _ = idx
+        let ts = rw.ts, el = rw.el
+        func X(_ u: Double) -> Double { return rw.x + ts * u }
+        func Z(_ z: Double) -> Double { return rw.z + z }
+        @discardableResult func box(_ w: Double, _ h: Double, _ d: Double, _ m: Material, _ u: Double, _ y: Double, _ z: Double) -> Mesh {
+            let o = mesh(BoxGeometry(w, h, d), m, X(u), el + y, Z(z)); o.castShadow = true; o.receiveShadow = true; S.add(o); return o
+        }
+        let DL = rw.dl, DC = rw.dc
+        if rw.id == "ALPHA" { continue }
+        // 풍향계 (활주로 바깥쪽, 접근 구역 근처)
+        do {
+            let g = Group(); g.position.set(X(-48), el + 9, Z(900))
+            let sk = CylinderGeometry(0.35, 1, 5, 12, 1, true); sk.rotateZ(-Double.pi / 2); sk.translate(2.5, 0, 0); let sm = mesh(sk, sockM); sm.rotation.z = -0.1; g.add(sm)
+            S.add(g, mesh(CylinderGeometry(0.12, 0.2, 9, 6), mastM, X(-48), el + 4.5, Z(900))); APSOCK.append((g: g, ph: random() * 6))
+        }
+        // 지붕 가장자리 마감 + 지붕 설비
+        box(0.9, 2.2, DL, white, 420.2, 19.9, DC); box(0.9, 2.2, DL, white, 465.8, 19.9, DC)
+        do {
+            let n = 34, im = InstancedMesh(BoxGeometry(1, 1, 1), roofM, n); var k = 0
+            while k < n {
+                let z = DC + (srng() - 0.5) * (DL - 40); if abs(z - DC) < 85 { continue }
+                let sx = 3 + srng() * 5, sy = 1.2 + srng() * 1.8, sz = 3 + srng() * 6
+                D.rotation.set(0, 0, 0); D.position.set(X(443 + (srng() - 0.5) * 26), el + 19.4 + sy / 2, Z(z)); D.scale.set(sx, sy, sz); D.updateMatrix(); im.setMatrixAt(k, D.matrix); k += 1
+            }
+            im.frustumCulled = false; S.add(im)
+        }
+        // 중앙 홀: 유리 아치 지붕 + 늑골
+        do {
+            let ar = CylinderGeometry(20, 20, 150, 24, 1, false, Double.pi / 2, Double.pi); ar.rotateX(Double.pi / 2); let h = mesh(ar, hallM, X(443), el + 19.4, Z(DC)); h.scale.y = 0.4; S.add(h)
+            let tor = TorusGeometry(20, 0.25, 6, 24, Double.pi)
+            for i in 0...12 { let r = mesh(tor, frm, X(443), el + 19.4, Z(DC - 75 + Double(i) * 12.5)); r.scale.y = 0.4; S.add(r) }
+            box(40, 0.6, 150, frm, 443, 19.5, DC)
+        }
+        // 터미널 간판 (밤에는 발광)
+        do {
+            let cv = Canvas2D(1024, 96); let g = cv.getContext("2d"); g.fillStyle = "#0b3b66"; g.fillRect(0, 0, 1024, 96); g.fillStyle = "#e8f4ff"; g.font = "bold 62px Arial,Helvetica,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(rw.sn + "  AIRPORT", 512, 52)
+            let tx = CanvasTexture(cv); tx.anisotropy = Int(MAXA); let sm = MeshStandardMaterial(["map": tx, "emissiveMap": tx, "emissive": 0xffffff, "emissiveIntensity": 0.05, "roughness": 0.6]); APSG.append(sm)
+            let pl = mesh(PlaneGeometry(110, 10.3), sm, X(419.6), el + 24.6, Z(DC)); pl.rotation.y = -ts * Double.pi / 2; S.add(pl); box(0.8, 10.7, 110.4, frm, 420.5, 24.6, DC)
+        }
+        // 육측 출발층 캐노피 + 기둥 + 진입도로 + 연석 + 차량
+        box(18, 0.7, 140, white, 475, 8, DC)
+        for i in 0..<9 { let c = mesh(CylinderGeometry(0.4, 0.4, 8, 8), frm, X(483.5), el + 4, Z(DC - 64 + Double(i) * 16)); c.castShadow = true; S.add(c) }
+        do { let RL: Double = rw.tp == "bar" ? jsRound(DL * 0.36) : 0.01; box(26, 0.12, RL, roadM, 496, 0.06, DC); box(1, 0.3, RL, curbM, 483, 0.15, DC); box(1, 0.3, RL, curbM, 509, 0.15, DC) }
+        do {
+            let n = 26, im = InstancedMesh(BoxGeometry(1.9, 1.4, 4.4), mat(0xffffff), n), col = Color(), pal = [0xf1f5f9, 0x1f2937, 0x9ca3af, 0xb91c1c, 0x1d4ed8, 0xfacc15, 0x374151]
+            for i in 0..<n {
+                D.rotation.set(0, srng() < 0.5 ? 0 : Double.pi, 0); D.position.set(X(i % 2 != 0 ? 499 : 503), el + 0.8, Z(DC - 130 + srng() * 260)); D.scale.set(1, 1, 1); D.updateMatrix(); im.setMatrixAt(i, D.matrix)
+                col.setHex(pal[Int(toInt32(srng() * Double(pal.count)))]); im.setColorAt(i, col)
+            }
+            im.frustumCulled = false; S.add(im)
+        }
+    }
+}
+
+/* ===== 랜드사이드: 활주로 건너편 대형 주차장 + 공항철도 순환선(지하 터널) ===== */
+var TRN: [(Double) -> Void] = []
+func core03_initLandside() {
+    func tex(_ w: Int, _ h: Int, _ f: (Canvas2DContext) -> Void) -> CanvasTexture {
+        let c = Canvas2D(w, h); f(c.getContext("2d")); let t = CanvasTexture(c); t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping; t.anisotropy = Int(MAXA); return t
+    }
+    let stall = tex(64, 128) { g in
+        g.fillStyle = "#50565f"; g.fillRect(0, 0, 64, 128); g.strokeStyle = "#f1f5f9"; g.lineWidth = 2
+        var x = 1.0
+        while x <= 64 { g.beginPath(); g.moveTo(x, 4); g.lineTo(x, 56); g.moveTo(x, 72); g.lineTo(x, 124); g.stroke(); x += 16 }
+    }
+    let gar = tex(128, 128) { g in
+        g.fillStyle = "#aeb7c0"; g.fillRect(0, 0, 128, 128)
+        for i in 0..<4 { g.fillStyle = "#2b3138"; g.fillRect(4, Double(i) * 32 + 8, 120, 18); g.fillStyle = "#d6dce2"; g.fillRect(0, Double(i) * 32 + 26, 128, 6) }
+    }
+    func tag(_ t: String, _ c: String, _ w: Double, _ h: Double) -> Sprite {
+        let cv = Canvas2D(512, 128); let g = cv.getContext("2d")
+        g.fillStyle = "rgba(8,15,22,.88)"; g.fillRect(0, 0, 512, 128); g.strokeStyle = c; g.lineWidth = 8; g.strokeRect(4, 4, 504, 120); g.fillStyle = c; g.font = "bold 62px sans-serif"; g.textAlign = "center"; g.fillText(t, 256, 86)
+        let sp = fzSprite(cv); sp.scale.set(w, h, 1); return sp
+    }
+    let pal = [0xf1f5f9, 0x1f2937, 0x9ca3af, 0xb91c1c, 0x1d4ed8, 0xfacc15, 0x374151, 0x15803d]
+    for rw in RW {
+        if rw.tp == "incheon" && rw.id != "ALPHA" {
+            let q = rw.ts
+            func X0(_ u: Double) -> Double { return rw.x + q * u }
+            let l1 = tag("일반동 TERMINAL", "#e8f4ff", 80, 20), l2 = tag("탑승동 CONCOURSE", "#facc15", 80, 20)
+            l1.position.set(X0(504), rw.el + 50, rw.z + rw.dc); l2.position.set(X0(283), rw.el + 28, rw.z + rw.cs[0]); S.add(l1, l2)
+        }
+        if rw.id == "ALPHA" { continue }
+        let ts = rw.ts, el = rw.el
+        func X(_ u: Double) -> Double { return rw.x + ts * u }
+        func Z(_ z: Double) -> Double { return rw.z + z }
+        let CZ = -270.0, big = rw.tp != "bar", TL = rw.TL, U0 = 700.0, UW = 150.0
+        let PL = jsRound(Swift.min(900, Swift.max(216, TL * (big ? 1.1 : 0.9))) / 18) * 18, D = Object3D()
+        do {
+            let pg = PlaneGeometry(UW, PL); pg.rotateX(-Double.pi / 2); let tm = stall.clone(); tm.needsUpdate = true; tm.repeatV.set(UW / 12, PL / 18)
+            let lot = mesh(pg, MeshStandardMaterial(["map": tm, "roughness": 0.92, "polygonOffset": true, "polygonOffsetFactor": -2, "polygonOffsetUnits": -2]), X(U0 + UW / 2), el + 0.1, Z(CZ)); lot.receiveShadow = true; S.add(lot)
+            let rows = Int(PL / 18), im = InstancedMesh(BoxGeometry(1.9, 1.4, 4.4), mat(0xffffff), rows * 100), col = Color(), gz: [Double] = big ? [CZ - 120, CZ + 120] : []
+            var n = 0
+            for r in 0..<rows {
+                for o in [4.2, 13.8] {
+                    for j in 0..<50 {
+                        if srng() > 0.72 { continue }
+                        let u = U0 + 1.5 + Double(j) * 3, z = CZ - PL / 2 + Double(r) * 18 + o
+                        if big && u < 790 && gz.contains(where: { abs(z - $0) < 85 }) { continue }
+                        D.position.set(X(u), el + 0.8, Z(z)); D.rotation.set(0, 0, 0); D.scale.set(1, 1, 1); D.updateMatrix(); im.setMatrixAt(n, D.matrix)
+                        col.setHex(pal[Int(toInt32(srng() * Double(pal.count)))]); im.setColorAt(n, col); n += 1
+                    }
+                }
+            }
+            im.count = n; im.frustumCulled = false; S.add(im)
+            for (i, g) in gz.enumerated() {
+                let m = mesh(BoxGeometry(80, 30, 150), MeshStandardMaterial(["map": gar, "roughness": 0.85]), X(U0 + 42), el + 15, Z(g)); m.castShadow = true; m.receiveShadow = true; S.add(m)
+                let t = tag("P" + String(i + 1), "#facc15", 50, 12.5); t.position.set(X(U0 + 42), el + 40, Z(g)); S.add(t)
+            }
+            let t = tag("주차장 PARKING", "#38bdf8", 100, 25); t.position.set(X(U0 + UW / 2), el + (big ? 60 : 38), Z(CZ)); S.add(t)
+        }
+        // 공항철도 순환선: 터미널역 → 유도로·활주로 2 아래 터널 → 주차장역 → 다시 순환
+        let RZ: Double = rw.tp == "H" ? CZ + TL / 2 + 45 : rw.tp == "incheon" ? rw.dc + 210 : CZ
+        let R = 10.0, A0 = 520.0, A1 = 1900.0, Ls = A1 - A0, Lc = Double.pi * R, Lt = 2 * Ls + 2 * Lc
+        func pos(_ s0: Double) -> [Double] {
+            let s = jsMod(jsMod(s0, Lt) + Lt, Lt)
+            if s < Ls { return [A0 + s, RZ - R] }
+            if s < Ls + Lc { let a = (s - Ls) / R; return [A1 + R * sin(a), RZ - R * cos(a)] }
+            if s < 2 * Ls + Lc { return [A1 - (s - Ls - Lc), RZ + R] }
+            let a = (s - 2 * Ls - Lc) / R; return [A0 - R * sin(a), RZ + R * cos(a)]
+        }
+        func sm(_ x: Double) -> Double { return x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x) }
+        func dep(_ u: Double) -> Double { return sm((u - 535) / 16) * (1 - sm((u - 690) / 16)) }
+        do {
+            var rv: [Double] = []
+            var s = 0.0
+            while s < Lt {
+                let a = pos(s), b = pos(s + 3)
+                if dep(a[0]) > 0.02 || dep(b[0]) > 0.02 { s += 3; continue }
+                let dx = b[0] - a[0], dz = b[1] - a[1], l = hypot(dx, dz) != 0 ? hypot(dx, dz) : 1, nx = -dz / l * 2.2, nz = dx / l * 2.2
+                let q: [[Double]] = [[a[0] + nx, a[1] + nz], [a[0] - nx, a[1] - nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz]]
+                for k in [0, 1, 2, 1, 3, 2] { rv.append(contentsOf: [X(q[k][0]), el + 0.16, Z(q[k][1])]) }
+                s += 3
+            }
+            let g = BufferGeometry(); g.setAttribute("position", BufferAttribute(rv, 3)); g.computeVertexNormals()
+            S.add(Mesh(g, MeshStandardMaterial(["color": 0x2a2f36, "roughness": 0.9, "side": DoubleSide, "polygonOffset": true, "polygonOffsetFactor": -3, "polygonOffsetUnits": -3])))
+        }
+        let conc = mat(0xd6dce2), dk = mat(0x1b2026)
+        for (u, nm) in [(528.0, "공항철도 터미널역"), (722, "P1 주차장역"), (1010, "P2 장기주차장역"), (1410, "P3 장기주차장역"), (1810, "P4 장기주차장역")] {
+            let pf = mesh(BoxGeometry(30, 0.9, 8), conc, X(u), el + 0.45, Z(RZ)); pf.receiveShadow = true; S.add(pf, mesh(BoxGeometry(30, 0.5, 14), conc, X(u), el + 6, Z(RZ)))
+            for du in [-13.0, 13] { S.add(mesh(BoxGeometry(0.5, 6, 0.5), dk, X(u + du), el + 3, Z(RZ + 5)), mesh(BoxGeometry(0.5, 6, 0.5), dk, X(u + du), el + 3, Z(RZ - 5))) }
+            let t = tag(nm, "#38bdf8", 50, 12.5); t.position.set(X(u), el + 16, Z(RZ)); S.add(t)
+        }
+        for u in [546.0, 699] { for sg in [-1.0, 1.0] { S.add(mesh(BoxGeometry(4, 5, 7), dk, X(u), el + 2.5, Z(RZ + sg * R))) } }
+        let bodyM = mat(0xe8edf2, ["metalness": 0.3, "roughness": 0.4]), stM = mat(0x0b6fb4), glM = mat(0x10202e)
+        for ph in [0.0, Lt / 2] {
+            var cars: [Group] = []
+            for _ in 0..<4 {
+                let g = Group(); g.add(mesh(BoxGeometry(3.3, 3.4, 14.4), bodyM, 0, 2.2, 0), mesh(BoxGeometry(3.36, 0.9, 14.5), stM, 0, 1.5, 0), mesh(BoxGeometry(3.38, 1, 14.5), glM, 0, 2.9, 0)); g.frustumCulled = false; S.add(g); cars.append(g)
+            }
+            TRN.append { t in
+                for (i, g) in cars.enumerated() {
+                    let s = ph + t * 16 - Double(i) * 15.5, a = pos(s), b = pos(s + 4)
+                    g.position.set(X(a[0]), el + 0.2 - 7 * dep(a[0]), Z(a[1])); g.rotation.y = atan2(ts * (b[0] - a[0]), b[1] - a[1])
+                }
+            }
+        }
+    }
+
+    // ===== 대형 장기주차장 단지 (공항철도로 이동) + ALPHA 전용 철도/주차장 =====
+    do {
+        let carG = BoxGeometry(1.9, 1.4, 4.4), carM = mat(0xffffff), poleG = CylinderGeometry(0.4, 0.6, 14, 8), headG = BoxGeometry(4, 0.6, 1.6), poleM = mat(0x7b838b), headM = MeshBasicMaterial(["color": 0xfff1c8]), DD = Object3D(), cc = Color()
+        func mkLots(_ G: Group, _ rw: Rwy, _ specs: [(Double, Double, Double, Double, String)]) {
+            let LG = Group(); G.add(LG); var cx = 0.0, cn = 0.0
+            for (pc, qc, pe, qe, lab) in specs {
+                let pg = PlaneGeometry(pe, qe); pg.rotateX(-Double.pi / 2); let tm = stall.clone(); tm.needsUpdate = true; tm.repeatV.set(pe / 12, qe / 18)
+                let lot = mesh(pg, MeshStandardMaterial(["map": tm, "roughness": 0.92, "polygonOffset": true, "polygonOffsetFactor": -2, "polygonOffsetUnits": -2]), pc, 0.1, qc); lot.receiveShadow = true; LG.add(lot)
+                let rows = Int(floor(qe / 18)), pn = Int(floor(pe / 3)) - 1, im = InstancedMesh(carG, carM, rows * 2 * pn); var n = 0
+                for r in 0..<rows {
+                    for o in [4.2, 13.8] {
+                        for j in 0..<pn {
+                            if srng() > 0.62 { continue }
+                            DD.position.set(pc - pe / 2 + 3 + Double(j) * 3, 0.8, qc - qe / 2 + Double(r) * 18 + o); DD.rotation.set(0, 0, 0); DD.scale.set(1, 1, 1); DD.updateMatrix(); im.setMatrixAt(n, DD.matrix)
+                            cc.setHex(pal[Int(toInt32(srng() * Double(pal.count)))]); im.setColorAt(n, cc); n += 1
+                        }
+                    }
+                }
+                im.count = n; im.frustumCulled = false; LG.add(im)
+                var pts: [[Double]] = []
+                var p = pc - pe / 2 + 40
+                while p <= pc + pe / 2 - 20 { var q = qc - qe / 2 + 45; while q <= qc + qe / 2 - 20 { pts.append([p, q]); q += 110 }; p += 110 }
+                let pm = InstancedMesh(poleG, poleM, pts.count), hm = InstancedMesh(headG, headM, pts.count)
+                for (i, t) in pts.enumerated() {
+                    DD.position.set(t[0], 7, t[1]); DD.updateMatrix(); pm.setMatrixAt(i, DD.matrix); DD.position.set(t[0], 14.2, t[1]); DD.updateMatrix(); hm.setMatrixAt(i, DD.matrix)
+                }
+                pm.frustumCulled = false; hm.frustumCulled = false; LG.add(pm, hm)
+                let t = tag(lab, "#facc15", 90, 22); t.position.set(pc, 36, qc); LG.add(t); cx += pc; cn += 1
+                LG.userData["pts"] = ((LG.userData["pts"] as? [[Double]]) ?? []) + pts
+            }
+            G.updateMatrixWorld(true); let c = G.localToWorld(V3(cx / cn, 0, 0)); LG.userData["c"] = c
+            for t in (LG.userData["pts"] as? [[Double]]) ?? [] {
+                let w = G.localToWorld(V3(t[0], 13, t[1])), g2 = G.localToWorld(V3(t[0], 0, t[1]))
+                MAST.append([w.x, w.y, w.z, g2.x, g2.y, g2.z]); GLP.append(contentsOf: [w.x, w.y + 1, w.z, 1, 0.92, 0.72, 20])
+            }
+            LOTG.append(LG)
+        }
+        // 비-ALPHA: 철도 연장선 양옆에 대형 주차장 3개소 × 2면
+        for rw in RW {
+            if rw.id == "ALPHA" { continue }
+            let ts = rw.ts, RZ: Double = rw.tp == "H" ? -270 + rw.TL / 2 + 45 : rw.tp == "incheon" ? rw.dc + 210 : -270, G = Group()
+            G.position.set(rw.x, rw.el, rw.z + RZ); G.rotation.y = ts > 0 ? 0 : Double.pi; S.add(G)
+            var sp: [(Double, Double, Double, Double, String)] = []
+            for (p, l) in [(1010.0, "P2 장기주차장"), (1410, "P3 장기주차장"), (1810, "P4 장기주차장")] { for sg in [-1.0, 1.0] { sp.append((p, sg * (28 + 225), 340, 450, l + (sg > 0 ? " A" : " B"))) } }
+            mkLots(G, rw, sp)
+        }
+        // ALPHA: 터미널 북쪽 끝에서 지하 → 지상 철도, 장기주차장 3개소 × 2면
+        do {
+            let rw = RW[0], G = Group(); G.position.set(rw.x + rw.ts * 600, rw.el, rw.z); G.rotation.y = -Double.pi / 2; S.add(G)
+            let R = 10.0, A0 = 350.0, A1 = 3060.0, Ls = A1 - A0, Lc = Double.pi * R, Lt = 2 * Ls + 2 * Lc
+            func sm(_ x: Double) -> Double { return x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x) }
+            func dep(_ p: Double) -> Double { return sm((p - 368) / 20) * (1 - sm((p - 2140) / 20)) }
+            func pos(_ q0: Double) -> [Double] {
+                let q = jsMod(jsMod(q0, Lt) + Lt, Lt)
+                if q < Ls { return [A0 + q, -R] }
+                if q < Ls + Lc { let a = (q - Ls) / R; return [A1 + R * sin(a), -R * cos(a)] }
+                if q < 2 * Ls + Lc { return [A1 - (q - Ls - Lc), R] }
+                let a = (q - 2 * Ls - Lc) / R; return [A0 - R * sin(a), R * cos(a)]
+            }
+            do {
+                var rv: [Double] = []
+                var q = 0.0
+                while q < Lt {
+                    let a = pos(q), b = pos(q + 3)
+                    if dep(a[0]) > 0.02 || dep(b[0]) > 0.02 { q += 3; continue }
+                    let dx = b[0] - a[0], dz = b[1] - a[1], l = hypot(dx, dz) != 0 ? hypot(dx, dz) : 1, nx = -dz / l * 2.2, nz = dx / l * 2.2
+                    let Q: [[Double]] = [[a[0] + nx, a[1] + nz], [a[0] - nx, a[1] - nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz]]
+                    for k in [0, 1, 2, 1, 3, 2] { rv.append(contentsOf: [Q[k][0], 0.16, Q[k][1]]) }
+                    q += 3
+                }
+                let g = BufferGeometry(); g.setAttribute("position", BufferAttribute(rv, 3)); g.computeVertexNormals()
+                G.add(Mesh(g, MeshStandardMaterial(["color": 0x2a2f36, "roughness": 0.9, "side": DoubleSide, "polygonOffset": true, "polygonOffsetFactor": -3, "polygonOffsetUnits": -3])))
+            }
+            let conc = mat(0xd6dce2), dk = mat(0x1b2026)
+            for (p, nm) in [(352.0, "공항철도 터미널역"), (2350, "P1 장기주차장역"), (2680, "P2 장기주차장역"), (3010, "P3 장기주차장역")] {
+                G.add(mesh(BoxGeometry(30, 0.9, 8), conc, p, 0.45, 0), mesh(BoxGeometry(30, 0.5, 14), conc, p, 6, 0))
+                for du in [-13.0, 13] { G.add(mesh(BoxGeometry(0.5, 6, 0.5), dk, p + du, 3, 5), mesh(BoxGeometry(0.5, 6, 0.5), dk, p + du, 3, -5)) }
+                let t = tag(nm, "#38bdf8", 50, 12.5); t.position.set(p, 16, 0); G.add(t)
+            }
+            let bodyM = mat(0xe8edf2, ["metalness": 0.3, "roughness": 0.4]), stM = mat(0x0b6fb4), glM = mat(0x10202e)
+            for ph in [0.0, Lt / 2] {
+                var cars: [Group] = []
+                for _ in 0..<4 {
+                    let g = Group(); g.add(mesh(BoxGeometry(3.3, 3.4, 14.4), bodyM, 0, 2.2, 0), mesh(BoxGeometry(3.36, 0.9, 14.5), stM, 0, 1.5, 0), mesh(BoxGeometry(3.38, 1, 14.5), glM, 0, 2.9, 0)); g.frustumCulled = false; G.add(g); cars.append(g)
+                }
+                TRN.append { t in
+                    for (i, g) in cars.enumerated() {
+                        let q = ph + t * 16 - Double(i) * 15.5, a = pos(q), b = pos(q + 4)
+                        g.position.set(a[0], 0.2 - 7 * dep(a[0]), a[1]); g.rotation.y = atan2(b[0] - a[0], b[1] - a[1])
+                    }
+                }
+            }
+            var sp: [(Double, Double, Double, Double, String)] = []
+            for (p, l) in [(2350.0, "P1 장기주차장"), (2680, "P2 장기주차장"), (3010, "P3 장기주차장")] { for sg in [-1.0, 1.0] { sp.append((p, sg * (28 + 225), 320, 450, l + (sg > 0 ? " A" : " B"))) } }
+            mkLots(G, rw, sp)
+        }
+    }
+}
+
+/* ===== 공항 확장: 격납고 단지 · 화물창고 · 소방서 · 연료 저장소 · 울타리 · 계류장 지상 차량 ===== */
+func core03_initExpand() {
+    func hx(_ h: Int) -> [Double] { return [Double((h >> 16) & 255) / 255, Double((h >> 8) & 255) / 255, Double(h & 255) / 255] }
+    let B = BoxGeometry(1, 1, 1), WHL = CylinderGeometry(1, 1, 1, 10), TKG = CylinderGeometry(1, 1, 1, 14)
+    WHL.rotateZ(Double.pi / 2); TKG.rotateX(Double.pi / 2)
+    func bx(_ sx: Double, _ sy: Double, _ sz: Double, _ x: Double, _ y: Double, _ z: Double, _ c: Int) -> MgPart { return MgPart(g: B, s: [sx, sy, sz], p: [x, y, z], c: hx(c)) }
+    func wh(_ x: Double, _ y: Double, _ z: Double, _ r: Double) -> MgPart { return MgPart(g: WHL, s: [0.35, r, r], p: [x, y, z], c: hx(0x15181c)) }
+    func tk(_ r: Double, _ l: Double, _ x: Double, _ y: Double, _ z: Double, _ c: Int) -> MgPart { return MgPart(g: TKG, s: [r, r, l], p: [x, y, z], c: hx(c)) }
+    func tractor() -> [MgPart] { return [bx(1.7, 0.8, 2.6, 0, 0.8, 0, 0xf2b705), bx(1.6, 1.1, 1.3, 0, 1.6, -0.4, 0xf2b705), bx(1.7, 0.1, 1.5, 0, 2.2, -0.4, 0x30363d), wh(0.9, 0.4, -0.9, 0.4), wh(-0.9, 0.4, -0.9, 0.4), wh(0.9, 0.4, 0.9, 0.4), wh(-0.9, 0.4, 0.9, 0.4)] }
+    func train() -> [MgPart] {
+        var a = tractor(); let tn = [0x2f3a46, 0x7c4a2d, 0x1f2937]
+        for i in 0..<3 {
+            let z = 4.2 + Double(i) * 4
+            a.append(contentsOf: [bx(2, 0.2, 3.4, 0, 0.65, z, 0x8d97a2), bx(1.7, 1, 2.9, 0, 1.25, z, tn[i]), wh(0.95, 0.35, z - 1.1, 0.35), wh(-0.95, 0.35, z - 1.1, 0.35), wh(0.95, 0.35, z + 1.1, 0.35), wh(-0.95, 0.35, z + 1.1, 0.35), bx(0.15, 0.15, 1.3, 0, 0.55, z - 2.3, 0x30363d)])
+        }
+        return a
+    }
+    func wheels6() -> [MgPart] { return [wh(1.2, 0.55, -3.2, 0.55), wh(-1.2, 0.55, -3.2, 0.55), wh(1.2, 0.55, 1.6, 0.55), wh(-1.2, 0.55, 1.6, 0.55), wh(1.2, 0.55, 3.4, 0.55), wh(-1.2, 0.55, 3.4, 0.55)] }
+    func fuel() -> [MgPart] { return [bx(2.5, 0.5, 9, 0, 0.9, 0, 0x2a2f35), bx(2.4, 1.8, 2.2, 0, 1.9, -3.4, 0xf1f5f9), tk(1.2, 6, 0, 2.1, 1.2, 0xe8edf1), tk(1.25, 0.8, 0, 2.1, 1.2, 0xdc2626)] + wheels6() }
+    func cater() -> [MgPart] { return [bx(2.5, 0.5, 9, 0, 0.9, 0, 0x2a2f35), bx(2.3, 1.7, 2, 0, 1.8, -3.2, 0xf1f5f9), bx(2.5, 2.6, 5, 0, 3.4, 1.2, 0xdfe5ea), bx(2.52, 0.4, 5.02, 0, 3, 1.2, 0x1d4ed8)] + wheels6() }
+    func gpu() -> [MgPart] { return [bx(1, 1, 1.6, 0, 0.9, 0, 0xf2b705), bx(0.12, 0.12, 1.2, 0, 0.5, -1.4, 0x30363d), wh(0.55, 0.35, 0.4, 0.35), wh(-0.55, 0.35, 0.4, 0.35)] }
+    func fire() -> [MgPart] { return [bx(2.5, 0.5, 9, 0, 0.9, 0, 0x2a2f35), bx(2.4, 1.8, 2.2, 0, 1.9, -3.4, 0xc81e1e), tk(1.2, 6, 0, 2.1, 1.2, 0xc81e1e), bx(0.6, 0.2, 6, 0, 3.5, 1.2, 0xe5e7eb), bx(2.45, 0.3, 6.2, 0, 1.5, 1.2, 0xf1f5f9)] + wheels6() }
+    let VM = MeshStandardMaterial(["vertexColors": true, "roughness": 0.65, "metalness": 0.12]), D = Object3D()
+    let GEO: [String: BufferGeometry] = ["train": mg(train()), "fuel": mg(fuel()), "cater": mg(cater()), "gpu": mg(gpu()), "fire": mg(fire())]
+    let metalM = mat(0xb4bdc6, ["metalness": 0.35, "roughness": 0.5, "side": DoubleSide]), wallM = mat(0x9aa7b5), doorM = mat(0x39434f)
+    let fenceTex: CanvasTexture = {
+        let c = Canvas2D(32, 32); let g = c.getContext("2d")
+        g.strokeStyle = "rgba(175,180,186,1)"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(0, 0); g.lineTo(32, 32); g.moveTo(32, 0); g.lineTo(0, 32); g.moveTo(-16, 16); g.lineTo(16, 48); g.moveTo(16, -16); g.lineTo(48, 16); g.stroke()
+        let t = CanvasTexture(c); t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping; t.anisotropy = Int(MAXA); return t
+    }()
+    let LKEYS = ["train", "fuel", "cater", "gpu", "fire"]
+    for (idx, rw) in RW.enumerated() {
+        let ts = rw.ts, el = rw.el
+        func X(_ u: Double) -> Double { return rw.x + ts * u }
+        func Z(_ z: Double) -> Double { return rw.z + z }
+        @discardableResult func box(_ w: Double, _ h: Double, _ d: Double, _ m: Material, _ u: Double, _ y: Double, _ z: Double) -> Mesh {
+            let o = mesh(BoxGeometry(w, h, d), m, X(u), el + y, Z(z)); o.castShadow = true; o.receiveShadow = true; S.add(o); return o
+        }
+        if rw.id == "ALPHA" { continue }
+        let accent = mat(idx % 2 != 0 ? 0x059669 : 0x2563eb), SH: Double = rw.tp == "incheon" ? -1820 : Swift.max(0, rw.gz[rw.gz.count - 1] + 65 - 130)
+        // 격납고 단지(문은 램프·유도로 쪽을 향함)
+        box(78, 0.14, 300, mat(0x585f68), 161, 0.07, 365 + SH)
+        func hangar(_ L: Double, _ Wd: Double, _ wallH: Double, _ rise: Double, _ u: Double, _ z: Double) {
+            let g = Group(); g.position.set(X(u), el, Z(z))
+            let ar = CylinderGeometry(Wd / 2, Wd / 2, L, 24, 1, false, 0, Double.pi); ar.rotateZ(Double.pi / 2); let rf = mesh(ar, metalM, 0, wallH, 0); rf.scale.y = rise / (Wd / 2); rf.castShadow = true; rf.receiveShadow = true
+            let wl = mesh(BoxGeometry(L, wallH, Wd), wallM, 0, wallH / 2, 0); wl.castShadow = true; wl.receiveShadow = true
+            let dh = wallH + rise * 0.55, dX = -ts * (L / 2 + 0.1)
+            g.add(wl, rf, mesh(BoxGeometry(L + 0.4, 1.2, Wd + 0.4), accent, 0, wallH - 0.8, 0), mesh(BoxGeometry(0.5, dh, Wd * 0.8), doorM, dX, dh / 2, 0))
+            for i in -3...3 { g.add(mesh(BoxGeometry(0.6, dh, 0.25), mat(0x1f2730), dX, dh / 2, Double(i) * Wd * 0.8 / 6)) }
+            obsAdd(X(u), Z(z), L / 2 + 1, Wd / 2 + 1); S.add(g)
+        }
+        for z in [275.0, 365, 455] { hangar(70, 80, 6, 14, 235, z + SH) }
+        if rw.tp == "incheon" {
+            let Q = mat(0x585f68), FW = mat(0xe8ecef), FR = mat(0xc81e1e)
+            box(24, 0.14, 845, Q, 290, 0.07, -1618); box(80, 0.14, 420, Q, 160, 0.07, -1830); box(150, 0.14, 420, Q, 370, 0.07, -1830)
+            for k in 0..<5 { let z = -1640 - Double(k) * 95; hangar(70, 80, 6, 14, 235, z); hangar(70, 80, 6, 14, 341, z) }
+            for k in 0..<4 {
+                let z = -1700 - Double(k) * 100; obsAdd(X(400), Z(z), 13, 21); box(24, 8, 40, FW, 400, 4, z); box(25, 1.2, 41, FR, 400, 8.4, z)
+                for i in 0..<3 { box(0.4, 5.5, 8, mat(0xb91c1c), 387.8, 2.75, z - 12 + Double(i) * 12) }
+            }
+            for k in 0..<3 {
+                let kd = Double(k)
+                obsAdd(X(490), Z(-1730 - kd * 150), 31, 71); box(60, 13, 140, mat(0xc3c9d0), 490, 6.5, -1730 - kd * 150); box(61, 1, 141, accent, 490, 13.2, -1730 - kd * 150)
+                for i in 0..<6 { box(0.4, 5, 5.5, doorM, 459.8, 2.5, -1790 - kd * 150 + Double(i) * 20) }
+            }
+            for u in [530.0, 555] { for z in [-1990.0, -1960, -1930] { let t = mesh(CylinderGeometry(9, 9, 12, 20), mat(0xe9ecef, ["metalness": 0.2, "roughness": 0.5]), X(u), el + 6, Z(z)); t.castShadow = true; t.receiveShadow = true; S.add(t) } }
+        } else {
+            for z in [545.0, 635] { hangar(70, 80, 6, 14, 235, z + SH); box(78, 0.14, 100, mat(0x585f68), 161, 0.07, z + SH) }
+        }
+        // 화물/정비 창고 + 하역구
+        box(60, 13, 140, mat(0xc3c9d0), 368, 6.5, 410 + SH); box(61, 1, 141, accent, 368, 13.2, 410 + SH); obsAdd(X(368), Z(410 + SH), 31, 71)
+        for i in 0..<6 { box(0.4, 5, 5.5, doorM, 337.8, 2.5, 360 + Double(i) * 20 + SH) }
+        // 정비동 추가 (일반 공항)
+        if rw.tp != "incheon" {
+            for zz in [530.0, 600] {
+                box(50, 12, 40, mat(0xc3c9d0), 368, 6, zz + SH); box(51, 1, 41, accent, 368, 12.2, zz + SH); obsAdd(X(368), Z(zz + SH), 26, 21)
+                for i in 0..<3 { box(0.4, 5, 8, doorM, 342.8, 2.5, zz - 12 + Double(i) * 12 + SH) }
+            }
+        }
+        // 소방서 + 소방차
+        obsAdd(X(470), Z(250 + SH), 13, 21); box(24, 8, 40, mat(0xe8ecef), 470, 4, 250 + SH); box(25, 1.2, 41, mat(0xc81e1e), 470, 8.4, 250 + SH)
+        for i in 0..<3 { box(0.4, 5.5, 8, mat(0xb91c1c), 457.8, 2.75, 238 + Double(i) * 12 + SH) }
+        // 연료 저장소
+        box(56, 0.2, 56, mat(0x7a7f85), 507.5, 0.1, 575 + SH)
+        for u in [495.0, 520] {
+            for z in [560.0, 590] {
+                let t = mesh(CylinderGeometry(9, 9, 12, 20), mat(0xe9ecef, ["metalness": 0.2, "roughness": 0.5]), X(u), el + 6, Z(z + SH)); t.castShadow = true; t.receiveShadow = true
+                S.add(t, mesh(ConeGeometry(9.2, 1.6, 20), mat(0xc3c9d0), X(u), el + 12.8, Z(z + SH)))
+            }
+        }
+        // 외곽 울타리 (활주로 진입축은 열어 둠)
+        do {
+            func seg(_ u0: Double, _ z0: Double, _ u1: Double, _ z1: Double) {
+                let x0 = X(u0), x1 = X(u1), a = Z(z0), b = Z(z1), L = hypot(x1 - x0, b - a), ft = fenceTex.clone(); ft.needsUpdate = true; ft.repeatV.set(L / 1.6, 1.5)
+                let m = MeshStandardMaterial(["map": ft, "alphaTest": 0.4, "side": DoubleSide, "roughness": 0.6, "metalness": 0.4]), pl = mesh(PlaneGeometry(L, 2.4), m, (x0 + x1) / 2, el + 1.3, (a + b) / 2)
+                pl.rotation.y = -atan2(b - a, x1 - x0); S.add(pl)
+                let n = Swift.max(2, Int(jsRound(L / 15))), im = InstancedMesh(CylinderGeometry(0.07, 0.07, 2.8, 5), mat(0x8d97a2), n + 1)
+                for i in 0...n { D.rotation.set(0, 0, 0); D.scale.set(1, 1, 1); D.position.set(x0 + (x1 - x0) * Double(i) / Double(n), el + 1.4, a + (b - a) * Double(i) / Double(n)); D.updateMatrix(); im.setMatrixAt(i, D.matrix) }
+                im.frustumCulled = false; S.add(im)
+            }
+            do {
+                let FE = 715 + rw.xr, FZv: Double = rw.tz != nil ? rw.tz! + 110 : 1860
+                seg(-112, -FZv, -112, FZv); seg(FE, -FZv, FE, FZv)
+                for z in [-FZv, FZv] { seg(60, z, FE, z); seg(-112, z, -60, z) }
+            }
+        }
+        // 계류장 지상 차량
+        var L: [String: [[Double]]] = [:]
+        for k in LKEYS { L[k] = [] }
+        func put(_ t: String, _ u: Double, _ z: Double, _ yaw: Double) {
+            if !pkOk(X(u), Z(z), 4, 7) { return }
+            L[t]!.append([X(u), Z(z), yaw]); if u >= 395 { STN.push(t, StnPt(x: X(u), z: Z(z))) }
+        }
+        let GG = rw.gz
+        var k = -1
+        while k < GG.count {
+            let zc = (k < 0 ? GG[0] - 95 : GG[k]) + 47.5, fl: Double = k % 2 != 0 ? Double.pi : 0
+            put("train", 401, zc + (fl != 0 ? 14 : -14), fl)
+            let ty = ["fuel", "cater", "gpu"][((k + 2) % 3 + 3) % 3]; put(ty, 414, zc + (k % 2 != 0 ? -9 : 9), k % 2 != 0 ? 0 : Double.pi); if ty == "gpu" { put("gpu", 414, zc + (k % 2 != 0 ? 9 : -9), 0) }
+            put("train", 240, zc + (fl != 0 ? -14 : 14), fl != 0 ? 0 : Double.pi); put("gpu", 250, zc - 8, Double.pi / 2); put(k % 2 != 0 ? "fuel" : "cater", 258, zc + 3, 0)
+            k += 1
+        }
+        do {
+            let tr = L["train"]!.filter { abs(($0[0] - rw.x) * ts - 401) < 2 }
+            if !tr.isEmpty {
+                let cx = tr.reduce(0.0) { $0 + $1[0] } / Double(tr.count), cz = tr.reduce(0.0) { $0 + $1[1] } / Double(tr.count); STN.depot.append(StnPt(x: cx, z: cz))
+                do {
+                    let zs = tr.map { $0[1] }, z0 = zs.min()! - 60, z1 = zs.max()! + 60, rx = rw.x + ts * 408
+                    STN.rd.append(StnRd(x: rx, z0: z0, z1: z1)); S.add(mesh(BoxGeometry(6, 0.12, z1 - z0), mat(0x2a2d31), rx, el + 0.06, (z0 + z1) / 2), mesh(BoxGeometry(0.3, 0.13, z1 - z0), mat(0xf5d90a), rx, el + 0.07, (z0 + z1) / 2))
+                }
+                S.add(mesh(BoxGeometry(10, 0.16, 22), mat(0x585f68), cx, el + 0.08, cz))
+                let cv = Canvas2D(256, 64); let g2 = cv.getContext("2d")
+                g2.fillStyle = "rgba(8,15,22,.8)"; g2.fillRect(0, 0, 256, 64); g2.strokeStyle = "#f59e0b"; g2.lineWidth = 4; g2.strokeRect(2, 2, 252, 60); g2.fillStyle = "#f59e0b"; g2.font = "bold 24px sans-serif"; g2.textAlign = "center"; g2.fillText("수하물 집하장", 128, 42)
+                let sp = fzSprite(cv); sp.scale.set(44, 11, 1); sp.position.set(cx, el + 16, cz); S.add(sp)
+            }
+        }
+        for i in 0..<3 { put("fire", 449, 238 + Double(i) * 12 + SH, ts * Double.pi / 2) }
+        for i in 0..<4 { put(i % 2 != 0 ? "cater" : "fuel", 331, 370 + Double(i) * 30 + SH, Double.pi / 2 * ts) }
+        for i in 0..<4 { STN.maint.append(StnPt(x: X(316), z: Z(370 + Double(i) * 30 + SH))) }
+        do {
+            let cv = Canvas2D(256, 64); let g2 = cv.getContext("2d")
+            g2.fillStyle = "rgba(8,15,22,.8)"; g2.fillRect(0, 0, 256, 64); g2.strokeStyle = "#38bdf8"; g2.lineWidth = 4; g2.strokeRect(2, 2, 252, 60); g2.fillStyle = "#38bdf8"; g2.font = "bold 26px sans-serif"; g2.textAlign = "center"; g2.fillText("정비 센터", 128, 42)
+            let sp = fzSprite(cv); sp.scale.set(44, 11, 1); sp.position.set(X(331), el + 22, Z(415 + SH)); S.add(sp)
+        }
+        if rw.tp == "incheon" {
+            for s0 in rw.seg {
+                for t in LKEYS {
+                    L[t] = L[t]!.filter { q in
+                        let u = (q[0] - rw.x) * ts
+                        return !(u > 318 && u < 470 && [-1.0, 1.0].contains(where: { g in abs(q[1] - Z(s0[0] + g * (s0[1] / 2 + 20))) < 30 }))
+                    }
+                }
+            }
+        }
+        for t in LKEYS {
+            let a = L[t]!; if a.isEmpty { continue }
+            let im = InstancedMesh(GEO[t]!, VM, a.count)
+            for (i, q) in a.enumerated() { D.rotation.set(0, q[2], 0); D.scale.set(1, 1, 1); D.position.set(q[0], el + 0.13, q[1]); D.updateMatrix(); im.setMatrixAt(i, D.matrix) }
+            im.frustumCulled = false; im.castShadow = true; S.add(im)
+        }
+    }
+
+    // ===== ALPHA 중앙부 채우기: 연료 구역 · 연료 저장소 · 격납고 단지 · 화물창고 · 소방서 · 지상 차량 =====
+    do {
+        let rw = RW[0], ts = rw.ts, el = rw.el, Cx = rw.x + ts * 600
+        func W(_ d: Double) -> Double { return Cx + d }
+        func Z(_ z: Double) -> Double { return rw.z + z }
+        let acc = mat(0x2563eb), pad = mat(0x585f68), roadM2 = mat(0x303338, ["roughness": 0.95])
+        @discardableResult func box(_ w: Double, _ h: Double, _ d: Double, _ m: Material, _ dd: Double, _ y: Double, _ z: Double) -> Mesh {
+            let o = mesh(BoxGeometry(w, h, d), m, W(dd), el + y, Z(z)); o.castShadow = true; o.receiveShadow = true; S.add(o); return o
+        }
+        func hang(_ dd: Double, _ z: Double, _ sd: Double) {
+            let L = 70.0, Wd = 80.0, wH = 6.0, rs = 14.0, g = Group(); g.position.set(W(dd), el, Z(z))
+            let ar = CylinderGeometry(Wd / 2, Wd / 2, L, 24, 1, false, 0, Double.pi); ar.rotateZ(Double.pi / 2); let rf = mesh(ar, metalM, 0, wH, 0); rf.scale.y = rs / (Wd / 2); rf.castShadow = true; rf.receiveShadow = true
+            let wl = mesh(BoxGeometry(L, wH, Wd), wallM, 0, wH / 2, 0); wl.castShadow = true; wl.receiveShadow = true; let dh = wH + rs * 0.55, dX = sd * (L / 2 + 0.1)
+            g.add(wl, rf, mesh(BoxGeometry(L + 0.4, 1.2, Wd + 0.4), acc, 0, wH - 0.8, 0), mesh(BoxGeometry(0.5, dh, Wd * 0.8), doorM, dX, dh / 2, 0))
+            for i in -3...3 { g.add(mesh(BoxGeometry(0.6, dh, 0.25), mat(0x1f2730), dX, dh / 2, Double(i) * Wd * 0.8 / 6)) }
+            obsAdd(W(dd), Z(z), L / 2 + 1, Wd / 2 + 1); S.add(g)
+        }
+        var VL: [String: [[Double]]] = [:]
+        for k in LKEYS { VL[k] = [] }
+        func put(_ t: String, _ dd: Double, _ z: Double, _ yaw: Double) {
+            if !pkOk(W(dd), Z(z), 4, 7) { return }
+            VL[t]!.append([W(dd), Z(z), yaw]); STN.push(t, StnPt(x: W(dd), z: Z(z)))
+        }
+        func lab(_ t: String, _ c: String, _ w: Double, _ h: Double, _ x: Double, _ y: Double, _ z: Double) {
+            let cv = Canvas2D(256, 64); let g = cv.getContext("2d")
+            g.fillStyle = "rgba(8,15,22,.8)"; g.fillRect(0, 0, 256, 64); g.strokeStyle = c; g.lineWidth = 4; g.strokeRect(2, 2, 252, 60); g.fillStyle = c; g.font = "bold 26px sans-serif"; g.textAlign = "center"; g.fillText(t, 128, 42)
+            let sp = fzSprite(cv); sp.scale.set(w, h, 1); sp.position.set(x, y, z); S.add(sp)
+        }
+        for sg in [-1.0, 1.0] {
+            // 서비스 도로(중앙축)
+            box(14, 0.12, 1060, roadM2, 0, 0.06, sg * 1115)
+            // 소방서 + 소방차 3대
+            obsAdd(W(0), Z(sg * 650), 16, 21); box(30, 8, 40, mat(0xe8ecef), 0, 4, sg * 650); box(31, 1.2, 41, mat(0xc81e1e), 0, 8.4, sg * 650); for i in 0..<3 { box(8, 5.5, 0.4, mat(0xb91c1c), -10 + Double(i) * 10, 2.75, sg * (650 - 20.3)) }
+            for i in 0..<3 { put("fire", -10 + Double(i) * 10, sg * 616, 0) }
+            // 연료 저장소: 대형 탱크 6기 + 방유제 패드
+            box(120, 0.14, 100, mat(0x7a7f85), -75, 0.07, sg * 735)
+            for dd in [-105.0, -75, -45] {
+                for z in [710.0, 760] {
+                    let t = mesh(CylinderGeometry(9, 9, 12, 20), mat(0xe9ecef, ["metalness": 0.2, "roughness": 0.5]), W(dd), el + 6, Z(sg * z)); t.castShadow = true; t.receiveShadow = true
+                    S.add(t, mesh(ConeGeometry(9.2, 1.6, 20), mat(0xc3c9d0), W(dd), el + 12.8, Z(sg * z)))
+                }
+            }
+            lab("연료 저장소", "#fb923c", 44, 11, W(-75), el + 24, Z(sg * 735))
+            // 화물/정비 창고
+            obsAdd(W(75), Z(sg * 735), 56, 31); box(110, 13, 60, mat(0xc3c9d0), 75, 6.5, sg * 735); box(111, 1, 61, acc, 75, 13.2, sg * 735)
+            for i in 0..<7 { box(5.5, 5, 0.4, doorM, 30 + Double(i) * 15, 2.5, sg * (735 - 30.3)) }
+            STN.depot.append(StnPt(x: W(75), z: Z(sg * (735 - 55)))); lab("수하물 집하장", "#f59e0b", 44, 11, W(75), el + 16, Z(sg * (735 - 55))); box(120, 0.14, 50, pad, 75, 0.07, sg * (735 - 55)); lab("화물 터미널", "#38bdf8", 44, 11, W(75), el + 22, Z(sg * 735))
+            // 연료 충전 구역 2개소(유도로 바로 옆): 항공기가 들어와 보급
+            for (dd, zz) in [(-108.0, sg * 900), (108.0, sg * 900)] {
+                let fx = W(dd), fz = Z(zz); box(34, 0.1, 34, mat(0x6a4a20), dd, 0.19, zz)
+                let bcn = Mesh(CylinderGeometry(6, 6, 45, 20, 1, true), MeshBasicMaterial(["color": 0xfb923c, "transparent": true, "opacity": 0.24, "side": DoubleSide, "depthWrite": false])); bcn.position.set(fx, el + 22, fz); S.add(bcn)
+                lab("연료 구역", "#fb923c", 44, 11, fx, el + 53, fz)
+                let tk = mesh(CylinderGeometry(1.6, 1.6, 7, 12), mat(0xf1f5f9), fx + (dd < 0 ? -9 : 9), el + 2.9, fz); tk.rotation.x = Double.pi / 2; S.add(tk, mesh(BoxGeometry(3, 2.4, 3), mat(0xef4444), fx + (dd < 0 ? -9 : 9), el + 1.7, fz + 5.5))
+                for y in [6.0, 26, 46] { GLP.append(contentsOf: [fx, el + y, fz, 0.98, 0.57, 0.24, 36]) }
+                FZ.append(FZItem(x: fx, z: fz, r: 17, i: 0))
+            }
+            // 격납고 단지: 중앙축 양옆 5동씩, 문은 유도로(±150) 쪽
+            for k in 0..<5 {
+                let kd = Double(k), z = sg * (1070 + kd * 95)
+                for sd in [-1.0, 1.0] { hang(sd * 75, z, sd); box(34, 0.14, 90, pad, sd * 121, 0.07, z) }
+                put("gpu", -122, z + 10, Double.pi / 2); put("fuel", 122, z - 12, 0); put(k % 2 != 0 ? "cater" : "train", -122, z - 14, 0)
+            }
+            box(90, 0.14, 40, pad, 0, 0.07, sg * 1550); box(50, 13, 40, mat(0xc3c9d0), 0, 6.5, sg * 1560); box(51, 1, 41, acc, 0, 13.2, sg * 1560); lab("정비동", "#38bdf8", 44, 11, W(0), el + 22, Z(sg * 1560)); obsAdd(W(0), Z(sg * 1560), 26, 21)
+            // 정비동 추가: 1560열 좌우 + 1625열 3동 (서비스 도로 끝)
+            for (dd, zz) in [(-90.0, 1560.0), (90, 1560), (-90, 1625), (0, 1625), (90, 1625)] {
+                let z = sg * zz
+                box(50, 13, 40, mat(0xc3c9d0), dd, 6.5, z); box(51, 1, 41, acc, dd, 13.2, z); obsAdd(W(dd), Z(z), 26, 21); box(60, 0.14, 28, pad, dd, 0.07, z - sg * 34); lab("정비동", "#38bdf8", 34, 8, W(dd), el + 20, Z(z))
+                for i in 0..<3 { box(10, 5, 0.4, doorM, dd - 12 + Double(i) * 12, 2.5, z - sg * 20.3) }
+            }
+        }
+        for t in LKEYS {
+            let a = VL[t]!; if a.isEmpty { continue }
+            let im = InstancedMesh(GEO[t]!, VM, a.count)
+            for (i, q) in a.enumerated() { D.rotation.set(0, q[2], 0); D.scale.set(1, 1, 1); D.position.set(q[0], el + 0.13, q[1]); D.updateMatrix(); im.setMatrixAt(i, D.matrix) }
+            im.frustumCulled = false; im.castShadow = true; S.add(im)
+        }
+    }
+}

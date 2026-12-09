@@ -75,6 +75,9 @@ final class Rwy {
     // 보조 활주로(ARW)
     var dx = 0.0, dz = 0.0, h = 0.0, sh = 0.0, ch = 0.0
     var tx: TaxiRwy? = nil
+    // 03-airport 에서 추가되는 값
+    var tp = "", gz: [Double] = [], TL = 0.0, seg: [[Double]] = [], dc = 0.0, dl = 0.0
+    var g1: [Double]? = nil, gc: [Double]? = nil, g2: [Double]? = nil, cs: [Double] = [], hz: [Double] = []
     init() {}
 }
 /// ARW 의 tx (유도로 구간)
