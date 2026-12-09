@@ -1,7 +1,8 @@
 // 08-cockpit.js (3/5): 3D 조종석용 PFD, 오버헤드 패널, FCU, MCP, MCDU
 import Foundation
 
-func drawPFD3(_ g: Canvas2DContext) {
+var drawPFD3: (Canvas2DContext) -> Void = { g in drawPFD3Base(g) }   // ext 가 감싼다
+func drawPFD3Base(_ g: Canvas2DContext) {
     g.setTransform(2, 0, 0, 2, 0, 0)
     let W = 660.0, H = 315.0, D = Double.pi / 180, a = att(), kt = Swift.max(0, st.ias * 1.944), alt = P.position.y * 3.281, vs = st.v.y * 196.85, pit = a.pi / D, hd = a.hd
     let agl = (P.position.y - Swift.max(0, terrain(P.position.x, P.position.z))) * 3.281, ppd = 5.4, CX = W / 2, CY = 128.0

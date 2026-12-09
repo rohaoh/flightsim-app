@@ -7,8 +7,6 @@ var gearG: Group = Group()
 var P: Object3D! = Group()
 
 
-final class SndStub { func boom(_ sc: Double) {}; func alarm(_ k: String) {}; func gear() {}; var mute = false, ok = true; func initAudio() {}; func setMute(_ m: Bool) { mute = m }; func touch(_ k: Double) {}; func click() {}; func eng(_ thr: Double, _ k: Double, _ kt: Double, _ dead: Bool) {} }
-let snd = SndStub()
 
 // 05 에서 06 으로 넘어간 전방 참조
 var acOn = 0.0
@@ -30,3 +28,5 @@ enum Motion { static var available = true; static var angle = 0.0
 // ---- ext 모듈 간 전방 참조 (해당 모듈 변환 시 제거) ----
 protocol MCDUXProto: AnyObject { func open() }
 var MCDUX: MCDUXProto? = nil
+protocol CABVProto: AnyObject { var on: Bool { get } }
+var CABV: CABVProto? = nil

@@ -68,7 +68,8 @@ func pfdBoxes(_ kt0: Double, _ alt0: Double, _ C0: Double) {
     drumCol(432.5, C0, A / 20, 17) { k in padStart(String(((k * 20) % 100 + 100) % 100), 2, "0") }
     shade(388, 52); px.restore(); px.strokeStyle = "#ffd400"; px.lineWidth = 1.5; pent(388, 440, 398); px.stroke(); px.restore()
 }
-func drawPFD(_ a: AttState, _ kt: Double, _ alt: Double, _ vs: Double, _ agl: Double, _ spd: Double) {
+var drawPFD: (AttState, Double, Double, Double, Double, Double) -> Void = { a, kt, alt, vs, agl, spd in drawPFDBase(a, kt, alt, vs, agl, spd) }   // ext 가 감싼다
+func drawPFDBase(_ a: AttState, _ kt: Double, _ alt: Double, _ vs: Double, _ agl: Double, _ spd: Double) {
     let lb = "#7fa8bf", tx = "#e8f6ff", mg = "#ff6bd6", C0 = 87.0, CX = 220.0, K = 183.3, gh = Swift.max(0, terrain(P.position.x, P.position.z))
     px.fillStyle = "#05090d"; px.fillRect(0, 0, 440, 210)
     // ADI
@@ -172,7 +173,8 @@ func pfdNeed() -> Bool {
     return !(DOM("cockpit").classList.contains("folded") || b.contains("cmk") || b.contains("hudmode") || b.contains("inmenu"))
 }
 var MWACK = ""
-func hud() {
+var hud: () -> Void = { hudBase() }   // ext 가 감싼다
+func hudBase() {
     do { let tt = performanceNow() * 0.001; for q in TRN { q(tt) } }
     do { let kk = Swift.max(0.45, Swift.min(1, (NI) * 1.6)); for m in APSG { (m as! MeshStandardMaterial).emissiveIntensity = 0.05 + 1.0 * kk } }
     do { let tt = performanceNow() * 0.001; for q in APSOCK { q.g.rotation.y = (WX?.sockYaw(q) ?? -Double.pi / 2) + sin(tt * 0.7 + q.ph) * 0.28 + sin(tt * 2.1 + q.ph) * 0.06 } }

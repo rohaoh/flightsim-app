@@ -109,16 +109,16 @@ class El {
     var textContent: String {
         get { if isText { return textValue }; var s = ""; for k in kids { s += k.textContent }; return s }
         set {
-            if isText { textValue = newValue; domTouch(); return }
+            if isText { textValue = newValue; domTouch(); notifyMutation(); return }
             if kids.count == 1 && kids[0].isText && kids[0].textValue == newValue { return }
             for k in kids { k.parent = nil }
-            kids = newValue.isEmpty ? [] : [El.text(newValue)]; kids.forEach { $0.parent = self }; domTouch()
+            kids = newValue.isEmpty ? [] : [El.text(newValue)]; kids.forEach { $0.parent = self }; domTouch(); notifyMutation()
         }
     }
     var innerText: String { get { return textContent } set { textContent = newValue } }
     var innerHTML: String {
         get { return kids.map { $0.outerHTML }.joined() }
-        set { for k in kids { k.parent = nil }; kids = HTMLParser.parse(newValue); kids.forEach { $0.parent = self }; domTouch() }
+        set { for k in kids { k.parent = nil }; kids = HTMLParser.parse(newValue); kids.forEach { $0.parent = self }; domTouch(); notifyMutation() }
     }
     var outerHTML: String {
         if isText { return HTMLParser.escape(textValue) }
@@ -229,7 +229,13 @@ class El {
         }
     }
     func click() { let e = Ev("click"); dispatchEvent(e) }
-    func focus() { document.activeElement = self }
+    /// MutationObserver(childList/characterData/subtree) 대응: 이 요소 또는 하위의 텍스트/자식이 바뀌면 호출
+    var mutationObs: [() -> Void] = []
+    func notifyMutation() { var n: El? = self; while let x = n { for f in x.mutationObs { f() }; n = x.parent } }
+    func observeMutations(_ f: @escaping () -> Void) { mutationObs.append(f) }
+    /// 원본 ext/58-atcfix 가 inp.focus 를 덮어쓰는 것의 대응: true 를 돌려주면 focus() 호출을 무시
+    var focusGuard: (() -> Bool)? = nil
+    func focus() { if let g = focusGuard, g() { return }; document.activeElement = self }
     func blur() { if document.activeElement === self { document.activeElement = nil } }
     func setPointerCapture(_ id: Int) {}
     func releasePointerCapture(_ id: Int) {}

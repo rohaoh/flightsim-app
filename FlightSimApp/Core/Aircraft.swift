@@ -666,7 +666,10 @@ func reset(_ air: Bool) {
 }
 
 /* ===================== 고장/비상 ===================== */
-func detach(_ o: Object3D?, _ imp: V3, _ sec: Double? = nil) {
+/// ext/53-wreckfix 가 감싸므로 호출은 detachHook 를 거친다 (원본의 window.detach 대응)
+var detachHook: (Object3D?, V3, Double?) -> Void = { o, imp, sec in detachBase(o, imp, sec) }
+func detach(_ o: Object3D?, _ imp: V3, _ sec: Double? = nil) { detachHook(o, imp, sec) }
+func detachBase(_ o: Object3D?, _ imp: V3, _ sec: Double?) {
     guard let o = o, o.visible else { return }
     P.updateMatrixWorld(true); let wp = V3(), wq = QT(), ws = V3()
     o.getWorldPosition(wp); o.getWorldQuaternion(wq); o.getWorldScale(ws); o.visible = false
