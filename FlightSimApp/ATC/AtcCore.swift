@@ -25,7 +25,7 @@ let LS_ON = "sim_atc_on", LS_OPEN = "sim_atc_open"
 
 /* ---------------- ATCData ---------------- */
 struct ATCStation { let id: String, short: String, name: String, local: Bool, duties: [String] }
-final class ATCLogE { var t: Double, from: String, stn: String, fq: Double, text: String
+final class ATCLogE { var t: Double, from: String, stn: String, fq: Double, text: String, old = false
     init(_ t: Double, _ from: String, _ stn: String, _ fq: Double, _ text: String) { self.t = t; self.from = from; self.stn = stn; self.fq = fq; self.text = text } }
 final class ATCClear { var type: String, text: String, runway: String? = nil, gate: String? = nil, alt: Double? = nil, t: Double? = nil, route: Route? = nil
     init(_ type: String, _ text: String) { self.type = type; self.text = text } }
@@ -260,7 +260,7 @@ let PILOT_TXT: [String: ([String: Any]) -> String] = ["PUSHBACK": { _ in "Reques
 
 final class ATCManagerT {
     var _st: FlightState? = nil, _air: Bool? = nil, _timer: TimerID? = nil, _pend: TimerID? = nil
-    var _opt: Any? = nil
+    var _opt: Double? = nil  // A._opt.alt
     // 이후 모듈(03~06)이 감싸는 메서드들
     lazy var respond: (String, String, ATCCheck) -> Void = { [unowned self] a, b, c in self.respondBase(a, b, c) }
     lazy var readback: (String?) -> ATCCheck = { [unowned self] t in self.readbackBase(t) }

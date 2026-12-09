@@ -229,8 +229,8 @@ class El {
         }
     }
     func click() { let e = Ev("click"); dispatchEvent(e) }
-    func focus() {}
-    func blur() {}
+    func focus() { document.activeElement = self }
+    func blur() { if document.activeElement === self { document.activeElement = nil } }
     func setPointerCapture(_ id: Int) {}
     func releasePointerCapture(_ id: Int) {}
     func scrollIntoView() {}
@@ -292,6 +292,7 @@ final class Document: El {
     var head: El = El(tag: "head")
     var documentElement: El = El(tag: "html")
     var fullscreenElement: El? = nil
+    var activeElement: El? = nil
     var visibilityHidden = false
     init() { super.init(tag: "#document"); documentElement.append(head, body) }
     func getElementById(_ id: String) -> El? { return _elRegistry[id] }
