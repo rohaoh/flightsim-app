@@ -30,3 +30,5 @@ protocol MCDUXProto: AnyObject { func open() }
 var MCDUX: MCDUXProto? = nil
 protocol CABVProto: AnyObject { var on: Bool { get } }
 var CABV: CABVProto? = nil
+final class PAUSET { var on = false; func toggle() { on = !on } }
+let PAUSE = PAUSET()
