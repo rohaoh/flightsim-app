@@ -204,7 +204,7 @@ func mcduHotBase(_ c: CockpitKit, _ add: HotAdd2) {
             let o = add(gm, X(px), Y(py), 0.004, w, h, l, { _ in fn() }); o.geometry.dispose(); o.geometry = PlaneGeometry(w * W, h * H); o.position.set(X(px), Y(py), 0.004)
         }
         for (i, t) in ["DIR", "PROG", "PERF", "INIT", "DATA", "F-PLN", "RAD", "FUEL", "SEC", "ATC", "MENU", "AIRPT"].enumerated() { ad(14 + Double(i % 4) * 58 + 26, 192 + Double(i / 4) * 24 + 9.5, 52, 19, "MCDU " + t, { mcKey(t, true) }) }
-        for (i, t) in MCKS.enumerated() { ad(13 + Double(i % 6) * 40 + 17.5, 270 + Double(i / 6) * 23 + 9, 35, 18, "MCDU 키 " + t, { mcKey(t) }) }
+        for (i, t) in MCKS.enumerated() { ad(13 + Double(i % 6) * 40 + 17.5, 270 + Double(i / 6) * 23 + 9, 35, 18, "MCDU 키 " + t, { mcKey(t, false) }) }
         for k in 0..<6 { ad(9, 38 + Double(k) * 24, 20, 22, "MCDU 좌측 LSK " + String(k + 1), { mcLsk(0, k) }); ad(247, 38 + Double(k) * 24, 20, 22, "MCDU 우측 LSK " + String(k + 1), { mcLsk(1, k) }) }
     }
 }

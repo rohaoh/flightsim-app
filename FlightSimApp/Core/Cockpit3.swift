@@ -234,12 +234,15 @@ func drawMCP(_ g: Canvas2DContext) {
 final class MCT { var pg = "F-PLN", sp = "", msg = "", mt = 0.0 }
 let MC = MCT()
 let MCKS: [String] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "+/-"] + "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map { String($0) } + ["/", "SP", "DEL", "CLR"]
+struct MCPage { var t: String; var r: [MCRow]; var scroll = false }
 final class MCRow {
     var l: String, lc: String, lf: (() -> Void)?, r: String?, rc: String?, rf: (() -> Void)?
+    var ls = "", rs = ""
     init(_ l: String, _ lc: String, _ lf: (() -> Void)? = nil, _ r: String? = nil, _ rc: String? = nil, _ rf: (() -> Void)? = nil) { self.l = l; self.lc = lc; self.lf = lf; self.r = r; self.rc = rc; self.rf = rf }
 }
 func mcMsg(_ m: String) { MC.msg = m; MC.mt = performanceNow() + 2500; drawMCDU() }
-func mcKey(_ t: String, _ fn: Bool = false) {
+var mcKey: (String, Bool) -> Void = { t, fn in mcKeyBase(t, fn) }
+func mcKeyBase(_ t: String, _ fn: Bool) {
     if PWR.ok == 0 { return }
     if fn { MC.pg = t; MC.msg = ""; drawMCDU(); return }
     if t == "CLR" { if !MC.sp.isEmpty { MC.sp = String(MC.sp.dropLast()) } else { MC.msg = "" } }
@@ -249,7 +252,8 @@ func mcKey(_ t: String, _ fn: Bool = false) {
     else if MC.sp.count < 14 { MC.sp += t }
     drawMCDU()
 }
-func mcLsk(_ side: Int, _ k: Int) {
+var mcLsk: (Int, Int) -> Void = { side, k in mcLskBase(side, k) }
+func mcLskBase(_ side: Int, _ k: Int) {
     if PWR.ok == 0 { return }
     let rows = mcRows().r; if k >= rows.count { return }
     let r = rows[k]; let f = side != 0 ? r.rf : r.lf
@@ -259,7 +263,8 @@ func mcDest(_ i: Int) {
     if i == (st.dep ?? 0) { mcMsg("SAME AS DEPARTURE"); return }
     st.tgt = i; MC.sp = ""; mcMsg("DEST " + RW[i].sn + " SET")
 }
-func mcRows() -> (t: String, r: [MCRow]) {
+var mcRows: () -> MCPage = { mcRowsBase() }
+func mcRowsBase() -> MCPage {
     let b = brgTo(), kt = st.ias * 1.944, alt = P.position.y * 3.281, gs = Swift.max(1, st.v.length()), eta = Swift.min(5999, b.d / gs)
     func f(_ n: Double) -> String { return jsNumberString(jsRound(n)) }
     func pd(_ v: Double) -> String { return padStart(jsNumberString(v), 2, "0") }
@@ -271,7 +276,7 @@ func mcRows() -> (t: String, r: [MCRow]) {
     func onf(_ v: Bool) -> String { return v ? "ON" : "OFF" }
     switch MC.pg {
     case "F-PLN":
-        return (t: "ACTIVE / F-PLN", r: [row("FROM " + dp, G), row("TO   " + tg, M, {
+        return MCPage(t: "ACTIVE / F-PLN", r: [row("FROM " + dp, G), row("TO   " + tg, M, {
             let q = MC.sp.trimmingCharacters(in: .whitespaces).uppercased(), i = RW.firstIndex(where: { $0.sn == q })
             if q.isEmpty { mcMsg("TYPE AIRPORT + PRESS LSK"); return }; guard let ii = i else { mcMsg("NOT IN DATABASE"); return }; mcDest(ii)
         }), row("DIST " + toFixed(b.d / 1000, 1) + "KM", C, nil, "ETA " + pd((eta / 60).rounded(.down)) + ":" + pd(jsMod(eta, 60).rounded(.down)), C), row("SPD " + f(kt) + "KT", G, nil, "ALT " + f(alt) + "FT", G), row("<DIR TO", W, pg("DIR")), row("<MENU", G, mn)])
@@ -279,28 +284,29 @@ func mcRows() -> (t: String, r: [MCRow]) {
         var rows: [MCRow] = []
         for (i, a) in RW.prefix(5).enumerated() { rows.append(row("<" + a.sn + (i == st.tgt ? " *" : ""), i == st.tgt ? M : G, { mcDest(i) }, f(hypot(P.position.x - a.x, P.position.z - a.z, 0) / 1000) + "KM", C)) }
         rows.append(row("<MENU", G, mn))
-        return (t: MC.pg == "DIR" ? "DIRECT TO" : "AIRPORTS", r: Array(rows.prefix(6)))
+        return MCPage(t: MC.pg == "DIR" ? "DIRECT TO" : "AIRPORTS", r: Array(rows.prefix(6)))
     case "PROG":
-        return (t: "PROGRESS", r: [row("TO " + tg, M), row("DIST " + toFixed(b.d / 1000, 1) + "KM", C), row("IAS " + f(kt) + "KT", G, nil, "ALT " + f(alt) + "FT", G), row("V/S " + f(st.v.y * 196.85) + "FPM", G), row("FUEL " + f(st.fuel) + "KG", A), row("<MENU", G, mn)])
+        return MCPage(t: "PROGRESS", r: [row("TO " + tg, M), row("DIST " + toFixed(b.d / 1000, 1) + "KM", C), row("IAS " + f(kt) + "KT", G, nil, "ALT " + f(alt) + "FT", G), row("V/S " + f(st.v.y * 196.85) + "FPM", G), row("FUEL " + f(st.fuel) + "KG", A), row("<MENU", G, mn)])
     case "PERF":
-        return (t: "PERF", r: [row("VR " + f(VR * 1.944) + "KT", G), row("<FLAP " + jsNumberString(st.flap), W, { flap() }), row("<GEAR " + (st.gt != 0 ? "DOWN" : "UP"), W, { gear() }, "SPD BRK>", A, { spl() }), row("TRIM " + (st.trim >= 0 ? "+" : "") + f(st.trim * 100), C, nil, "RESET>", A, { st.trim = 0 }), row("", W), row("<MENU", G, mn)])
+        return MCPage(t: "PERF", r: [row("VR " + f(VR * 1.944) + "KT", G), row("<FLAP " + jsNumberString(st.flap), W, { flap() }), row("<GEAR " + (st.gt != 0 ? "DOWN" : "UP"), W, { gear() }, "SPD BRK>", A, { spl() }), row("TRIM " + (st.trim >= 0 ? "+" : "") + f(st.trim * 100), C, nil, "RESET>", A, { st.trim = 0 }), row("", W), row("<MENU", G, mn)])
     case "INIT":
-        return (t: "INIT", r: [row("<A/P " + onf(ap.on != 0), G, { apT() }), row("<A/THR", G, { fcuAthr() }), row("<NAV", G, { apNavT() }), row("<APPR ILS", G, { appr() }), row("", W), row("<MENU", G, mn)])
+        return MCPage(t: "INIT", r: [row("<A/P " + onf(ap.on != 0), G, { apT() }), row("<A/THR", G, { fcuAthr() }), row("<NAV", G, { apNavT() }), row("<APPR ILS", G, { appr() }), row("", W), row("<MENU", G, mn)])
     case "DATA":
-        return (t: "DATA", r: [row("N1 ENG" + (engO.count > 2 ? " L " : "1 ") + f(st.n1[0] * 100) + "%", G), row("N1 ENG" + (engO.count > 2 ? " R " : "2 ") + f(st.n1[1] * 100) + "%", G), row("FUEL " + f(st.fuel) + "KG", A), row("PAX " + jsNumberString(Double(Int(st.pax))), C), row("THR " + f(st.thr * 100) + "%", G), row("<MENU", G, mn)])
+        return MCPage(t: "DATA", r: [row("N1 ENG" + (engO.count > 2 ? " L " : "1 ") + f(st.n1[0] * 100) + "%", G), row("N1 ENG" + (engO.count > 2 ? " R " : "2 ") + f(st.n1[1] * 100) + "%", G), row("FUEL " + f(st.fuel) + "KG", A), row("PAX " + jsNumberString(Double(Int(st.pax))), C), row("THR " + f(st.thr * 100) + "%", G), row("<MENU", G, mn)])
     case "RAD":
-        return (t: "RADIO NAV", r: [row("ILS " + tg, M), row("FREQ 110.30", C), row("<APPR ARM", G, { appr() }), row("", W), row("", W), row("<MENU", G, mn)])
+        return MCPage(t: "RADIO NAV", r: [row("ILS " + tg, M), row("FREQ 110.30", C), row("<APPR ARM", G, { appr() }), row("", W), row("", W), row("<MENU", G, mn)])
     case "FUEL":
-        return (t: "FUEL", r: [row("FOB " + f(st.fuel) + "KG", G), row(f(st.fuel / FMAX * 100) + "% FULL", C), row("<SYSTEM " + onf(st.fsys), A, { fuelT() }), row("", W), row("", W), row("<MENU", G, mn)])
+        return MCPage(t: "FUEL", r: [row("FOB " + f(st.fuel) + "KG", G), row(f(st.fuel / FMAX * 100) + "% FULL", C), row("<SYSTEM " + onf(st.fsys), A, { fuelT() }), row("", W), row("", W), row("<MENU", G, mn)])
     case "SEC":
-        return (t: "ENGINES", r: [row("<ENG 1 " + (st.cut[0] != 0 ? "OFF" : "RUN"), st.cut[0] != 0 ? A : G, { engT(0) }), row("<ENG 2 " + (st.cut[1] != 0 ? "OFF" : "RUN"), st.cut[1] != 0 ? A : G, { engT(1) }), row("", W), row("", W), row("", W), row("<MENU", G, mn)])
+        return MCPage(t: "ENGINES", r: [row("<ENG 1 " + (st.cut[0] != 0 ? "OFF" : "RUN"), st.cut[0] != 0 ? A : G, { engT(0) }), row("<ENG 2 " + (st.cut[1] != 0 ? "OFF" : "RUN"), st.cut[1] != 0 ? A : G, { engT(1) }), row("", W), row("", W), row("", W), row("<MENU", G, mn)])
     case "ATC":
-        return (t: "ATC / SYS", r: [row("<MUTE ALARM", A, { muteT() }), row("<DAY/NIGHT", W, { sky() }), row("<PUSHBACK", C, { pbReq() }), row("<EMER EXIT x2", A, { ejectBtn() }), row("<SLOW MOTION", W, { slowT() }), row("<MENU", G, mn)])
+        return MCPage(t: "ATC / SYS", r: [row("<MUTE ALARM", A, { muteT() }), row("<DAY/NIGHT", W, { sky() }), row("<PUSHBACK", C, { pbReq() }), row("<EMER EXIT x2", A, { ejectBtn() }), row("<SLOW MOTION", W, { slowT() }), row("<MENU", G, mn)])
     default:
-        return (t: "MCDU MENU", r: [row("<F-PLN", G, pg("F-PLN"), "AIRPT>", G, pg("AIRPT")), row("<PROG", G, pg("PROG"), "RAD>", G, pg("RAD")), row("<PERF", G, pg("PERF"), "SEC>", G, pg("SEC")), row("<INIT", G, pg("INIT"), "ATC>", G, pg("ATC")), row("<DATA", G, pg("DATA"), "DIR>", G, pg("DIR")), row("<FUEL", G, pg("FUEL"))])
+        return MCPage(t: "MCDU MENU", r: [row("<F-PLN", G, pg("F-PLN"), "AIRPT>", G, pg("AIRPT")), row("<PROG", G, pg("PROG"), "RAD>", G, pg("RAD")), row("<PERF", G, pg("PERF"), "SEC>", G, pg("SEC")), row("<INIT", G, pg("INIT"), "ATC>", G, pg("ATC")), row("<DATA", G, pg("DATA"), "DIR>", G, pg("DIR")), row("<FUEL", G, pg("FUEL"))])
     }
 }
-func drawMCDU() {
+var drawMCDU: () -> Void = { drawMCDUBase() }
+func drawMCDUBase() {
     guard let m = MCDR, st != nil else { return }
     let g = m.g, pg = mcRows(), now = performanceNow(); if !MC.msg.isEmpty && now > MC.mt { MC.msg = "" }
     g.fillStyle = "#14181b"; g.fillRect(0, 0, 256, 192); g.fillStyle = "#020503"; g.fillRect(18, 14, 220, 166); g.strokeStyle = "#000"; g.lineWidth = 4; g.strokeRect(18, 14, 220, 166)
