@@ -27,5 +27,9 @@ enum Motion { static var available = true; static var angle = 0.0
 // ---- ext 모듈 간 전방 참조 (해당 모듈 변환 시 제거) ----
 protocol MCDUXProto: AnyObject { func open() }
 var MCDUX: MCDUXProto? = nil
-protocol CABVProto: AnyObject { var on: Bool { get } }
-var CABV: CABVProto? = nil
+
+// ---- 84-cabin 이 쓰는 후속 모듈 전방 참조 (87-groundwalk / 83~88 net 변환 시 제거) ----
+protocol GWProto: AnyObject { var on: Bool { get }; func set(_ v: Double) }
+var GW: GWProto? = nil
+/// window.NET && NET.mode==='guest' && NET.G && NET.G.on  (net 모듈 변환 시 설정)
+var NETGuestOn: () -> Bool = { false }

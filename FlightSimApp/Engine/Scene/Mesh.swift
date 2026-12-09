@@ -123,6 +123,21 @@ final class SkinnedMesh: Mesh {
         super.copyBase(from: s, recursive: recursive)
         if let o = s as? SkinnedMesh { bindMode = o.bindMode; bindMatrix.copy(o.bindMatrix); bindMatrixInverse.copy(o.bindMatrixInverse); skeleton = o.skeleton }
     }
+    /// three: SkinnedMesh.applyBoneTransform(index, vector) -- 현재 뼈 자세로 변형된 정점 위치(메시 로컬)
+    @discardableResult func applyBoneTransform(_ index: Int, _ target: Vector3) -> Vector3 {
+        let si = geometry.attributes["skinIndex"]!, sw = geometry.attributes["skinWeight"]!
+        let base = Vector3().copy(target).applyMatrix4(bindMatrix); target.set(0, 0, 0)
+        let m4 = Matrix4(), v3 = Vector3()
+        for i in 0..<4 {
+            let weight = sw.getComponent(index, i)
+            if weight != 0 {
+                let bi = Int(si.getComponent(index, i))
+                m4.multiplyMatrices(skeleton.bones[bi].matrixWorld, skeleton.boneInverses[bi])
+                target.addScaledVector(v3.copy(base).applyMatrix4(m4), weight)
+            }
+        }
+        return target.applyMatrix4(bindMatrixInverse)
+    }
     func bind(_ sk: Skeleton, _ bm: Matrix4? = nil) {
         skeleton = sk
         var m = bm

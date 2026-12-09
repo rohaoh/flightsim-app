@@ -84,6 +84,8 @@ class Material {
     /// three.js onBeforeCompile 대응: 렌더러가 프로그램을 만들기 직전 호출
     var onBeforeCompile: ((ShaderPatch) -> Void)?
     var customProgramCacheKey: (() -> String)?
+    var clippingPlanes: [Plane]? = nil   // three: material.clippingPlanes (배열은 참조로 공유됨)
+    var clipIntersection = false
     var gpuHandle: AnyObject?
     var onDispose: (() -> Void)?
     init() {}
@@ -126,6 +128,7 @@ class Material {
         polygonOffsetUnits = s.polygonOffsetUnits; visible = s.visible; fog = s.fog; toneMapped = s.toneMapped
         vertexColors = s.vertexColors; flatShading = s.flatShading; wireframe = s.wireframe
         userData = s.userData; onBeforeCompile = s.onBeforeCompile; customProgramCacheKey = s.customProgramCacheKey
+        clippingPlanes = s.clippingPlanes; clipIntersection = s.clipIntersection
     }
     func dispose() { onDispose?() }
 }

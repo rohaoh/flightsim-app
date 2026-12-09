@@ -11,12 +11,14 @@ import Foundation
 
 final class PeopleSrc { let g: GLTF, tex: [Texture]; var body = "", k = 1.0
     init(_ g: GLTF, _ tex: [Texture]) { self.g = g; self.tex = tex } }
-final class PeopleT { var ready = false, n = 0, fail = 0; var male: PeopleSrc? = nil, female: PeopleSrc? = nil; var seen: Int? = nil }
+final class PeopleT { var ready = false, n = 0, fail = 0; var male: PeopleSrc? = nil, female: PeopleSrc? = nil; var seen: Int? = nil
+    var _sync: (PersonGroup) -> Void = { w in pplSync(w) }   // PE._sync=sync (디버그/시험용, 84-cabin 승무원도 사용)
+}
 let PEOPLE = PeopleT()
 
-private final class PplMap { let j: Group; var A = Quaternion(); init(_ j: Group) { self.j = j } }
-private final class PplOrd { let b: Bone, rest: Quaternion, m: PplMap?; init(_ b: Bone, _ r: Quaternion, _ m: PplMap?) { self.b = b; rest = r; self.m = m } }
-private final class PplState {
+final class PplMap { let j: Group; var A = Quaternion(); init(_ j: Group) { self.j = j } }
+final class PplOrd { let b: Bone, rest: Quaternion, m: PplMap?; init(_ b: Bone, _ r: Quaternion, _ m: PplMap?) { self.b = b; rest = r; self.m = m } }
+final class PplState {
     let K: Group, sk: SkinnedMesh, order: [PplOrd], topP: Quaternion, top: Bone, u: PersonU
     var W: [ObjectIdentifier: Quaternion] = [:], dq: [String: Quaternion] = [:]
     init(_ K: Group, _ sk: SkinnedMesh, _ order: [PplOrd], _ topP: Quaternion, _ top: Bone, _ u: PersonU) { self.K = K; self.sk = sk; self.order = order; self.topP = topP; self.top = top; self.u = u }
@@ -167,7 +169,7 @@ private func pplConvert(_ w: PersonGroup) throws {
 }
 
 /* ---------- 매 프레임: 관절 회전 → 뼈 ---------- */
-@discardableResult private func pplSync(_ w: PersonGroup) -> Bool {
+@discardableResult func pplSync(_ w: PersonGroup) -> Bool {
     guard let st = w.userData["ppl"] as? PplState else { return false }
     let u = st.u
     func D(_ k: String) -> Quaternion { if let q = st.dq[k] { return q }; let q = Quaternion(); st.dq[k] = q; return q }

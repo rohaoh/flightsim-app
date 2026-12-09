@@ -125,7 +125,10 @@ func detour(_ px: Double, _ pz: Double, _ tx: Double, _ tz: Double, _ y0: Double
     }
     return nil
 }
-func pplClip(_ w: Object3D) {
+/// ext/84-cabin 이 감싸므로 호출은 pplClipHook 를 거친다 (원본의 window.pplClip 대응)
+var pplClipHook: (Object3D) -> Void = { pplClipBase($0) }
+func pplClip(_ w: Object3D) { pplClipHook(w) }
+func pplClipBase(_ w: Object3D) {
     let y0 = w.position.y
     for o in OBS {
         let dx = w.position.x - o.x, dz = w.position.z - o.z, ex = o.hx + 0.8, ez = o.hz + 0.8

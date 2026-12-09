@@ -1340,7 +1340,10 @@ func fcU(_ dt: Double) {
     let gy = Swift.max(0, terrain(fcP.x, fcP.z)) + 2; if fcP.y < gy { fcP.y = gy }
     C.position.copy(fcP); C.quaternion.copy(HQ.setFromEuler(HE.set(fcPt, fcY, 0, .YXZ))); C.up.set(0, 1, 0)
 }
-func camU(_ dt: Double) {
+/// ext/84-cabin, 87-groundwalk, 99c-views 가 감싸므로 호출은 camUHook 를 거친다 (원본의 window.camU 대응)
+var camUHook: (Double) -> Void = { camUBase($0) }
+func camU(_ dt: Double) { camUHook(dt) }
+func camUBase(_ dt: Double) {
     if fc != 0 { fcU(dt); return }
     if let pl = pil, cm == 3 {
         if let ck = CK { ck.G.visible = false }; camProj(62, 1); C.position.copy(pl.o.position).add(T1.set(0, 3.2, 11).multiplyScalar(ZM.e)); T2.copy(pl.o.position); T2.y += pl.ch != 0 ? 3.2 : 1.3; C.lookAt(T2); return

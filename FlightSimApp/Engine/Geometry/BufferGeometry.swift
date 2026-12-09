@@ -20,6 +20,7 @@ class BufferAttribute {
     func getY(_ i: Int) -> Double { return Double(array[i * itemSize + 1]) }
     func getZ(_ i: Int) -> Double { return Double(array[i * itemSize + 2]) }
     func getW(_ i: Int) -> Double { return Double(array[i * itemSize + 3]) }
+    func getComponent(_ i: Int, _ c: Int) -> Double { return Double(array[i * itemSize + c]) }
     @discardableResult func setX(_ i: Int, _ v: Double) -> BufferAttribute { array[i * itemSize] = Float(v); return self }
     @discardableResult func setY(_ i: Int, _ v: Double) -> BufferAttribute { array[i * itemSize + 1] = Float(v); return self }
     @discardableResult func setZ(_ i: Int, _ v: Double) -> BufferAttribute { array[i * itemSize + 2] = Float(v); return self }
