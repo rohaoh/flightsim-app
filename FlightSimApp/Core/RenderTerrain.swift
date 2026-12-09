@@ -195,7 +195,6 @@ let FARM = Color(0xa3ad4c)
 let FLD: [Color] = [0xc2b866, 0x93a647, 0x6f8f38, 0xcbb976, 0x8a6a45, 0xa8ba52].map { Color($0) }
 let MOWC = Color(0x6aa14c)
 let TU = UniformValue(0.0)
-let GLPX = 0.0
 
 struct MgPart { var g: BufferGeometry; var s: [Double]; var p: [Double]; var c: [Double]; var dk: Bool = false }
 func mg(_ parts: [MgPart]) -> BufferGeometry {
@@ -552,4 +551,292 @@ func treeVis() {
         let dx = c[0] - cp.x, dz = c[1] - cp.z
         m.visible = dx * dx + dz * dz < 169e6 && _fr.intersectsSphere(_sp)
     }
+}
+
+// ===== 활주로 도색 텍스처: 실제 규격 비율(미터 단위)로 그린다 =====
+func mkRwTex(_ w: Double, _ len: Double, _ nA: String, _ sA: String, _ nB: String, _ sB: String) -> CanvasTexture {
+    let mob = matchMedia("(pointer:coarse)"), W = 256.0, H: Double = mob ? 2048 : 4096, sx = W / w, sy = H / len
+    let c = Canvas2D(Int(W), Int(H)); let g = c.getContext("2d")
+    g.fillStyle = "#30333a"; g.fillRect(0, 0, W, H)
+    for _ in 0..<260 {
+        let pw = rnd(10, w), ph = rnd(15, 90), px = rnd(-5, w), py = rnd(0, len)
+        g.fillStyle = random() < 0.5 ? "rgba(255,255,255,\(rnd(0.012, 0.03)))" : "rgba(0,0,0,\(rnd(0.03, 0.07)))"
+        g.fillRect(px * sx, py * sy, pw * sx, ph * sy)
+    }
+    for _ in 0..<(mob ? 9000 : 24000) {
+        g.fillStyle = random() < 0.5 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.1)"
+        g.fillRect(random() * W, random() * H, 1 + random() * 1.5, 1)
+    }
+    g.fillStyle = "rgba(0,0,0,.14)"
+    var u0 = 40.0
+    while u0 < len { g.fillRect(0, u0 * sy, W, 1); u0 += rnd(90, 160) }
+    func X(_ x: Double) -> Double { return W / 2 + x * sx }
+    func Y(_ u: Double) -> Double { return H - u * sy }
+    func bar(_ x0: Double, _ x1: Double, _ u0: Double, _ u1: Double) { g.fillRect(X(x0), Y(u1), (x1 - x0) * sx, (u1 - u0) * sy) }
+    let PAINT = "rgba(232,234,236,.93)"
+    g.fillStyle = PAINT; bar(-w / 2 + 1.2, -w / 2 + 2.1, 0, len); bar(w / 2 - 2.1, w / 2 - 1.2, 0, len)
+    // 한쪽 끝(아래쪽=접근 방향)을 그리고, 180° 돌려 반대쪽 끝도 그린다
+    func end(_ num: String, _ suf: String) {
+        for _ in 0..<80 {
+            let u = rnd(120, 760), wd = rnd(0.4, 2.2), x = rnd(-5.5, 5.5), l = rnd(6, 45), a = rnd(0.03, 0.09) * (1 - abs(u - 450) / 420)
+            g.fillStyle = "rgba(8,8,10,\(Swift.max(0, a)))"; bar(x - wd / 2, x + wd / 2, u, u + l)
+        }
+        g.fillStyle = "rgba(10,10,12,.06)"; bar(-4.2, 4.2, 280, 560)
+        g.fillStyle = PAINT
+        var k = 0.0
+        while true {
+            let x0 = 2.7 + k * 3.6; if x0 + 1.8 > w / 2 - 2.6 { break }
+            bar(x0, x0 + 1.8, 6, 36); bar(-x0 - 1.8, -x0, 6, 36)
+            k += 1
+        }
+        g.save(); g.translate(X(0), Y(46)); g.scale(sx * 0.62, sy); g.font = "bold 15px Arial,Helvetica,sans-serif"; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillText(num, 0, 0); g.restore()
+        if !suf.isEmpty { g.save(); g.translate(X(0), Y(62)); g.scale(sx * 0.62, sy); g.font = "bold 15px Arial,Helvetica,sans-serif"; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillText(suf, 0, 0); g.restore() }
+        for t in [[150.0, 3], [300, 2], [450, 2], [600, 1], [750, 1]] {
+            for k in 0..<Int(t[1]) { let x0 = 6 + Double(k) * 3.4; bar(x0, x0 + 1.8, t[0], t[0] + 22); bar(-x0 - 1.8, -x0, t[0], t[0] + 22) }
+        }
+        bar(9, 15, 400, 445); bar(-15, -9, 400, 445)
+    }
+    end(nA, sA); g.save(); g.translate(W / 2, H / 2); g.rotate(Double.pi); g.translate(-W / 2, -H / 2); end(nB, sB); g.restore()
+    g.fillStyle = PAINT
+    var u = 90.0
+    while u < len - 90 { bar(-0.45, 0.45, u, u + 30); u += 50 }
+    let tx = CanvasTexture(c); tx.anisotropy = Int(MAXA); return tx
+}
+func RTf(_ ts: Double) -> MeshStandardMaterial {
+    return MeshStandardMaterial(["map": mkRwTex(60, 3000, "36", ts > 0 ? "R" : "L", "18", ts > 0 ? "L" : "R"), "roughness": 0.68, "metalness": 0, "envMapIntensity": 0.6, "polygonOffset": true, "polygonOffsetFactor": -4, "polygonOffsetUnits": -4])
+}
+/* 투광등이 바닥에 만드는 빛 웅덩이: 가장자리가 없는 부드러운 방사형 감쇠 */
+var _poolT: CanvasTexture? = nil
+func POOLTEX() -> CanvasTexture {
+    if let t = _poolT { return t }
+    let c = Canvas2D(128, 128); let g = c.getContext("2d"), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+    for i in 0...16 {
+        let t = Double(i) / 16
+        gr.addColorStop(t, "rgba(255,255,255," + toFixed(pow(1 - t, 2.6) * (1 - pow(t, 6)), 4) + ")")
+    }
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); _poolT = CanvasTexture(c); return _poolT!
+}
+struct FZItem { var x: Double; var z: Double; var r: Double; var i: Int }
+var GA: [Any] = [], FZ: [FZItem] = [], APR: [[Mesh]] = [], GLP: [Double] = []
+var LOTG: [Object3D] = [], APSG: [Material] = [], MAST: [[Double]] = []
+var NI = 0.0   // 임시: 06-controls-physics 변환 시 이동
+
+func core02_initTerrainAssets() {
+    LEAF = makeLEAF()
+    TG = (pine: treeGeo(true), oak: treeGeo(false))
+    TM = MeshStandardMaterial(["color": 0xffffff, "map": LEAF as Any, "alphaTest": 0.35, "vertexColors": true, "roughness": 0.92, "metalness": 0])
+    TM.onBeforeCompile = { sh in
+        sh.uniforms["uT"] = TU
+        sh.vertexShader = sh.vertexShader.replacingOccurrences(of: "#include <begin_vertex>", with: "#include <begin_vertex>\n{float hh=max(position.y,0.);float sw=hh*hh*.08;float4 ip=float4(0.);\n#ifdef USE_INSTANCING\nip=instanceMatrix[3];\n#endif\ntransformed.x+=sin(u.uT*1.4+ip.x*.07+ip.z*.05)*sw;transformed.z+=cos(u.uT*1.15+ip.z*.06+ip.x*.03)*sw*.8;}")
+    }
+    TXF = {
+        let a = vnz(8), b = vnz(32), c = vnz(64)
+        let tx = mkGT { (x: Double, y: Double) -> Double in
+            var v: Double = 128 + (random() - 0.5) * 60
+            v += (c(x, y) - 0.5) * 90
+            v += (b(x, y) - 0.5) * 80
+            v += (a(x, y) - 0.5) * 50
+            return v
+        }
+        tx.repeatV.set(872, 1031); return tx
+    }()
+    MACT = {
+        let a = vnz(4), b = vnz(8), c = vnz(16), d = vnz(32)
+        return mkGT { (x: Double, y: Double) -> Double in
+            var s: Double = a(x, y) + b(x, y) * 0.6
+            s += c(x, y) * 0.35 + d(x, y) * 0.2
+            return 128 + (s / 2.15 - 0.5) * 420
+        }
+    }()
+    tMat = mat(0xffffff, ["vertexColors": true, "flatShading": false, "map": TXF as Any]); TERRAIN_SHADER(tMat)
+    tIdx = {
+        let n = Int(CS); var ix = [UInt32](); ix.reserveCapacity(n * n * 6)
+        for j in 0..<n { for i in 0..<n { let a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; ix.append(contentsOf: [UInt32(a), UInt32(c), UInt32(b), UInt32(b), UInt32(c), UInt32(d)]) } }
+        return IndexBuffer(ix)
+    }()
+    TPL = Int(jsRound((TMB0 ? 420 : 1300) * GQ.tr)); TOK = Int(jsRound((TMB0 ? 300 : 950) * GQ.tr))
+    for j in 0..<CNZ { for i in 0..<CNX { let a = TQItem(); a.k = 0; a.i = i; a.j = j; let b = TQItem(); b.k = 1; b.i = i; b.j = j; TQ.append(a); TQ.append(b) } }
+    TQt = Double(TQ.count)
+    tFocus(RW[0].x, RW[0].z)
+}
+
+// ===== 공항 =====
+func core02_initAirport() {
+    let LW = MeshBasicMaterial(["color": 0xfef9c3]), LG = MeshBasicMaterial(["color": 0x34d399]), LR = MeshBasicMaterial(["color": 0xf87171]), LC = MeshBasicMaterial(["color": 0x38bdf8])
+    func bm(_ c: Int) -> MeshBasicMaterial { return MeshBasicMaterial(["color": c]) }
+    let ringG = RingGeometry(44, 48, 40)
+    for (idx, rw) in RW.enumerated() {
+        let gp = Group(); gp.position.set(rw.x, rw.el + 0.06, rw.z)
+        let tx = mkRwTex(rw.w, rw.len, "36", rw.ts > 0 ? "L" : "R", "18", rw.ts > 0 ? "R" : "L")
+        do {
+            let shm = MeshStandardMaterial(["color": 0x45484e, "roughness": 0.9, "metalness": 0, "polygonOffset": true, "polygonOffsetFactor": -3, "polygonOffsetUnits": -3]), sg = PlaneGeometry(7.5, rw.len); sg.rotateX(-Double.pi / 2)
+            for sx2 in [-1.0, 1.0] { let o = mesh(sg, shm, sx2 * (rw.w / 2 + 3.75), 0, 0); o.receiveShadow = true; gp.add(o) }
+            let bg = PlaneGeometry(rw.w + 15, 60); bg.rotateX(-Double.pi / 2)
+            for sz2 in [-1.0, 1.0] { let o = mesh(bg, shm, 0, 0, sz2 * (rw.len / 2 + 30)); o.receiveShadow = true; gp.add(o) }
+        }
+        let pg = PlaneGeometry(rw.w, rw.len); pg.rotateX(-Double.pi / 2)
+        do {
+            let rwm = mesh(pg, MeshStandardMaterial(["map": tx, "roughness": 0.68, "metalness": 0, "envMapIntensity": 0.6, "polygonOffset": true, "polygonOffsetFactor": -4, "polygonOffsetUnits": -4])); rwm.receiveShadow = true; gp.add(rwm)
+        }
+        let lg = BoxGeometry(1.2, 1.2, 1.2)
+        var z = -rw.len / 2
+        while z <= rw.len / 2 {
+            let m = abs(z) >= rw.len / 2 - 20 ? (z > 0 ? LG : LR) : LW
+            gp.add(mesh(lg, m, -rw.w / 2 - 2, 0.7, z), mesh(lg, m, rw.w / 2 + 2, 0.7, z))
+            z += 60
+        }
+        z = -rw.len / 2
+        while z <= rw.len / 2 {
+            let e = abs(z) >= rw.len / 2 - 20, c: [Double] = e ? (z > 0 ? [0.2, 0.85, 0.55] : [0.95, 0.3, 0.3]) : [1, 0.95, 0.7]
+            for sx in [-1.0, 1.0] { GLP.append(contentsOf: [rw.x + sx * (rw.w / 2 + 2), rw.el + 1.4, rw.z + z, c[0], c[1], c[2], e ? 20 : 15]) }
+            z += 60
+        }
+        for i in 1...8 { GLP.append(contentsOf: [rw.x, rw.el + 2, rw.z + rw.len / 2 + Double(i) * 55, 1, i <= 2 ? 0.3 : 0.95, i <= 2 ? 0.3 : 0.7, 24]) }
+        for i in 1...8 { gp.add(mesh(BoxGeometry(i == 3 ? 24 : 10, 1.4, 1.4), i <= 2 ? LR : LW, 0, 1.2, rw.len / 2 + Double(i) * 55)) }
+        // 진입 유도 링 (ILS와 같은 3.0° 활공경로)
+        let rm = MeshBasicMaterial(["color": idx != 0 ? 0x38bdf8 : 0x34d399, "transparent": true, "opacity": 0.42, "side": DoubleSide, "depthWrite": false])
+        while APR.count <= idx { APR.append([]) }
+        APR[idx] = []
+        var d = 7200.0
+        while d >= 800 {
+            let r = mesh(ringG, rm.clone() as! Material, 0, d * 0.0524 + 4.4 + 30 * Swift.min(1, Swift.max(0, (d - 1500) / 6500)), rw.len / 2 - 300 + d)
+            r.userData["d"] = d; gp.add(r); APR[idx].append(r)
+            d -= 800
+        }
+        // 관제탑
+        let sd: Double = idx != 0 ? -1 : 1, tw = Group(); tw.position.set(sd * (rw.w / 2 + 50), 0, -60)
+        do {
+            let conc = mat(0xdfe3e7), dkm = mat(0x2b3440), glm = MeshStandardMaterial(["color": 0x8fc3dc, "metalness": 0.6, "roughness": 0.08, "transparent": true, "opacity": 0.5, "depthWrite": false])
+            tw.add(mesh(BoxGeometry(22, 9, 18), mat(0xcfd6dd), 0, 4.5, 0), mesh(BoxGeometry(22.3, 2.2, 18.3), MeshStandardMaterial(["color": 0x24394a, "metalness": 0.5, "roughness": 0.2]), 0, 5.2, 0), mesh(BoxGeometry(23, 0.7, 19), mat(0x8d97a2), 0, 9.3, 0),
+                   mesh(CylinderGeometry(3.4, 4.6, 27, 12), conc, 0, 22.5, 0), mesh(CylinderGeometry(7.6, 5.4, 1.6, 16), conc, 0, 36.6, 0),
+                   mesh(CylinderGeometry(5.9, 5.9, 6, 12), mat(0x1b2733), 0, 39.5, 0), mesh(CylinderGeometry(10, 7.2, 6.5, 16), glm, 0, 39.5, 0),
+                   mesh(CylinderGeometry(10.4, 10.4, 0.8, 16), dkm, 0, 43.1, 0), mesh(ConeGeometry(10.8, 2.4, 16), mat(0xb8c0c8), 0, 44.7, 0), mesh(CylinderGeometry(0.18, 0.18, 7, 6), mat(0x8d97a2), 0, 49, 0))
+            for i in 0..<10 { let an = Double(i) / 10 * Double.pi * 2, m = mesh(BoxGeometry(0.4, 6.6, 0.4), dkm, cos(an) * 8.6, 39.5, sin(an) * 8.6); tw.add(m) }
+        }
+        let rd = Group(); rd.position.y = 47; rd.add(mesh(BoxGeometry(8, 2.2, 1.2), mat(0xf8fafc)), mesh(SphereGeometry(1.1, 8, 8), LR, 0, 2.5, 0)); tw.add(rd); radars.append(rd); gp.add(tw)
+        GLP.append(contentsOf: [rw.x + sd * (rw.w / 2 + 50), rw.el + 49.5, rw.z - 60, 1, 0.25, 0.2, 26, rw.x + sd * (rw.w / 2 + 50), rw.el + 39, rw.z - 60, 0.5, 0.8, 1, 40])
+        // 격납고
+        for h in 0..<(rw.ct != 0 ? 4 : 2) {
+            let hg = Group(); hg.position.set(sd * (rw.w / 2 + 56), 0, 50 + Double(h) * 75)
+            let ar = CylinderGeometry(22, 22, 34, 20, 1, false, 0, Double.pi); ar.rotateZ(Double.pi / 2)
+            let rf = mesh(ar, mat(0xaeb8c2, ["metalness": 0.35, "roughness": 0.5, "side": DoubleSide]), 0, 5, 0); rf.scale.y = 0.52; rf.castShadow = true
+            hg.add(mesh(BoxGeometry(34, 5, 44), mat(0x9aa7b5), 0, 2.5, 0), rf, mesh(BoxGeometry(34.4, 0.9, 44.4), mat(idx != 0 ? 0x059669 : 0x2563eb), 0, 4.6, 0), mesh(BoxGeometry(0.5, 9.5, 30), mat(0x2f3a46), -sd * 17.2, 4.75, 0)); gp.add(hg)
+        }
+        do {
+            let gx = sd * 63, gz = -220.0, fx = sd * 48, fz = 112.0, pm2 = mat(0x3b4048), yl = bm(0xfacc15)
+            _ = pm2; _ = yl
+            func bc(_ c: Int, _ h: Double) -> Mesh {
+                return mesh(CylinderGeometry(6, 6, h, 20, 1, true), MeshBasicMaterial(["color": c, "transparent": true, "opacity": 0.24, "side": DoubleSide, "depthWrite": false]))
+            }
+            func lab(_ t: String, _ c: String) -> Sprite {
+                let cv = Canvas2D(256, 64); let g = cv.getContext("2d")
+                g.fillStyle = "rgba(8,15,22,.8)"; g.fillRect(0, 0, 256, 64); g.strokeStyle = c; g.lineWidth = 4; g.strokeRect(2, 2, 252, 60)
+                g.fillStyle = c; g.font = "bold 26px sans-serif"; g.textAlign = "center"; g.fillText(t, 128, 42)
+                let sp = Sprite(SpriteMaterial(["map": CanvasTexture(cv), "transparent": true, "depthWrite": false])); sp.scale.set(44, 11, 1); return sp
+            }
+            gp.add(mesh(BoxGeometry(34, 0.08, 34), mat(0x6a4a20), fx, 0.02, fz))
+            let rg2 = RingGeometry(9, 10.2, 32); rg2.rotateX(-Double.pi / 2)
+            let b1 = bc(0x22d3ee, 70); b1.position.set(gx, 35, gz); let l1 = lab("승강장 " + rw.sn, "#22d3ee"); l1.position.set(gx, 78, gz)
+            let b2 = bc(0xfb923c, 45); b2.position.set(fx, 22, fz); let l2 = lab("연료 구역", "#fb923c"); l2.position.set(fx, 53, fz)
+            let tk = mesh(CylinderGeometry(1.6, 1.6, 7, 12), mat(0xf1f5f9), fx + sd * 9, 2.8, fz); tk.rotation.x = Double.pi / 2
+            gp.add(b2, l2, tk, mesh(BoxGeometry(3, 2.4, 3), mat(0xef4444), fx + sd * 9, 1.6, fz + 5.5))
+            _ = (b1, l1)
+            for y in [6.0, 26, 46] { GLP.append(contentsOf: [rw.x + fx, rw.el + y, rw.z + fz, 0.98, 0.57, 0.24, 36]) }
+            FZ.append(FZItem(x: rw.x + fx, z: rw.z + fz, r: 17, i: idx))
+        }
+        gp.add(mesh(CylinderGeometry(0.8, 0.8, 18, 6), LC, -sd * (rw.w / 2 + 25), 9, rw.len / 2 - 20))
+        // 나무
+        _ = mat(0x5c4033); _ = mat(0x226b2a)
+        for _ in 0..<(rw.ct != 0 ? 10 : 80) {
+            let tx2 = (random() > 0.5 ? 1.0 : -1.0) * (rw.w / 2 + 80 + random() * 160), tz = (random() - 0.5) * (rw.len + 160), wy = terrain(rw.x + tx2, rw.z + tz)
+            if wy < 2.2 || tx2 * sd < 0 { continue }
+            let tr = Group(); tr.position.set(tx2, wy - rw.el - 0.06, tz); tr.scale.setScalar(1)
+            do {
+                let pn = random() < 0.5
+                let m = mesh(pn ? TG.pine : TG.oak, TM)
+                let h: Double = 11 + random() * 7
+                let hy: Double = pn ? 1.0 : 0.72
+                m.scale.set(h * 0.27, h * hy, h * 0.27); m.rotation.y = random() * 6; tr.add(m)
+            }
+            gp.add(tr)
+        }
+        S.add(gp)
+    }
+}
+
+/* ===== 통창 커튼월 + 투광등 스포트라이트 풀 ===== */
+var GLK: MeshStandardMaterial!
+func makeGLK() -> MeshStandardMaterial {
+    let W = 64.0, H = 128.0
+    let c1 = Canvas2D(Int(W), Int(H)), g = c1.getContext("2d"), c2 = Canvas2D(Int(W), Int(H)), e = c2.getContext("2d")
+    let gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#5f93b3"); gr.addColorStop(0.5, "#8cc0d9"); gr.addColorStop(1, "#4d7f9c"); g.fillStyle = gr; g.fillRect(0, 0, W, H)
+    e.fillStyle = "#000"; e.fillRect(0, 0, W, H)
+    for f in 0..<2 {
+        let y0 = Double(f) * 64
+        let lg = e.createLinearGradient(0, y0 + 4, 0, y0 + 60); lg.addColorStop(0, "#fff0c8"); lg.addColorStop(0.25, "#7a5a2a"); lg.addColorStop(1, "#241808"); e.fillStyle = lg; e.fillRect(3, y0 + 4, W - 3, 56)
+        e.fillStyle = "#ffe9b8"; e.fillRect(6, y0 + 7, W - 9, 3)
+        g.fillStyle = "#202a33"; g.fillRect(0, y0, W, 4); g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(0, y0 + 4, W, 2)
+        for k in 0..<3 { e.fillStyle = "rgba(0,0,0,.55)"; e.fillRect(14 + Double(k) * 18, y0 + 22, 5, 34) }
+    }
+    g.fillStyle = "#202a33"; g.fillRect(0, 0, 3, H); e.fillStyle = "#000"; e.fillRect(0, 0, 3, H)
+    let t1 = CanvasTexture(c1), t2 = CanvasTexture(c2)
+    for t in [t1, t2] { t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping; t.anisotropy = Int(MAXA) }
+    t1.encoding = sRGBEncoding; t2.encoding = sRGBEncoding
+    let m = MeshStandardMaterial(["map": t1, "emissiveMap": t2, "emissive": 0xffffff, "emissiveIntensity": 0.05, "metalness": 0.85, "roughness": 0.07, "envMapIntensity": 1.5])
+    APSG.append(m); return m
+}
+func skinP(_ cx: Double, _ cy: Double, _ cz: Double, _ w: Double, _ h: Double, _ ry: Double) {
+    let g = PlaneGeometry(w, h), uv = g.attributes["uv"]!
+    for i in 0..<uv.count { uv.setXY(i, uv.getX(i) * w / 6, uv.getY(i) * h / 8.8) }
+    let o = Mesh(g, GLK); o.position.set(cx, cy, cz); o.rotation.y = ry; S.add(o)
+}
+func boxSkin(_ cx: Double, _ y0: Double, _ cz: Double, _ w: Double, _ h: Double, _ d: Double, _ th: Double) {
+    let c = cos(th), s = sin(th)
+    let F: [[Double]] = [[0, d / 2 + 0.07, w, 0], [0, -d / 2 - 0.07, w, Double.pi], [w / 2 + 0.07, 0, d, Double.pi / 2], [-w / 2 - 0.07, 0, d, -Double.pi / 2]]
+    for f in F { let ox = f[0], oz = f[1], L = f[2], ph = f[3]; skinP(cx + ox * c + oz * s, y0 + h / 2, cz - ox * s + oz * c, L, h, th + ph) }
+}
+var SPOTS: [SpotLight] = []
+let SPI = 1900.0
+var _spF = 0, _spI: [Int?] = [], _spB: [Int?]? = nil, _spD: [Double]? = nil
+var _lvF = 0
+func core02_initSpots() {
+    for _ in 0..<10 { let l = SpotLight(0xffe6bd, 0, 170, Double.pi / 2.7, 0.6, 2); S.add(l, l.target); SPOTS.append(l) }
+}
+var spotUpd: () -> Void = {
+    if (_lvF % 30) == 0 {
+        let c0 = C.position
+        for g in LOTG { let c = g.userData["c"] as? Vector3; g.visible = c == nil || hypot(c!.x - c0.x, c!.z - c0.z) < 4500 }
+    }
+    _lvF += 1
+    let k = Swift.max(0.3, Swift.min(1, NI * 1.6)), c = C.position
+    if k > 0.02 && (_spF % 20 == 0) {
+        _spF += 1
+        let M = MAST, n = M.count, K = Swift.min(SPOTS.count, n)
+        if _spB == nil || _spB!.count != K { _spB = [Int?](repeating: nil, count: K); _spD = [Double](repeating: 0, count: K) }
+        var cn = 0
+        for i in 0..<n {
+            let m = M[i], dx = m[0] - c.x, dy = m[1] - c.y, dz = m[2] - c.z, dd = dx * dx + dy * dy + dz * dz
+            if cn < K || dd < _spD![cn - 1] {
+                var j: Int
+                if cn < K { j = cn; cn += 1 } else { j = K - 1 }
+                while j > 0 && _spD![j - 1] > dd { _spD![j] = _spD![j - 1]; _spB![j] = _spB![j - 1]; j -= 1 }
+                _spD![j] = dd; _spB![j] = i
+            }
+        }
+        _spI = _spB!
+    } else if k > 0.02 { _spF += 1 }
+    for (i, l) in SPOTS.enumerated() {
+        let mi: Int? = i < _spI.count ? _spI[i] : nil
+        guard let mm = mi, k >= 0.02 else { l.intensity = 0; continue }
+        let m = MAST[mm]
+        l.position.set(m[0], m[1], m[2]); l.target.position.set(m[3], m[4], m[5]); l.intensity = SPI * k
+    }
+}
+var MASTX_pg: BufferGeometry? = nil, MASTX_hg: BufferGeometry? = nil, MASTX_hm: MeshBasicMaterial? = nil
+func addMast(_ x: Double, _ y: Double, _ z: Double, _ tx: Double, _ tz: Double, _ hd: Double? = nil) {
+    /* 모양·재질이 같은 투광등 기둥/머리는 하나를 공유(화면 동일) → 정적 배칭이 한 번에 묶는다 */
+    if MASTX_pg == nil { MASTX_pg = CylinderGeometry(0.5, 0.8, 30, 8); MASTX_hg = BoxGeometry(8, 2.6, 1.4); MASTX_hm = MeshBasicMaterial(["color": 0xfff1c8]) }
+    S.add(mesh(MASTX_pg!, mat(0x7b838b), x, y + 15, z))
+    let h = mesh(MASTX_hg!, MASTX_hm!, x, y + 30.4, z); h.rotation.y = hd ?? 0; S.add(h)
+    MAST.append([x, y + 29, z, tx, y, tz]); GLP.append(contentsOf: [x, y + 30, z, 1, 0.92, 0.72, 24])
 }
