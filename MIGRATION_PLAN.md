@@ -1,0 +1,182 @@
+# MIGRATION_PLAN: FlightSim (web, three.js) -> Swift/Metal 네이티브
+
+## 1. 원본 분석 요약
+- 원본: 순수 JS(전역 공유 클래식 스크립트) + three.js r187 (ES 모듈, r128 호환 층) + DOM/CSS UI + Canvas2D 계기 + WebAudio + SpeechSynthesis + WebRTC(P2P) + localStorage.
+- 규모(vendor 제외): index.html 154줄, css 14개, js/*.js 6개(약 150KB), js/core 9개(약 580KB), js/ext 약 90개(약 700KB). 대부분 한 줄이 매우 긴 압축형 코드.
+- 모든 스크립트가 하나의 전역 스코프를 공유한다 (`S`, `P`, `R`, `C`, `CK`, `st`, `RW` ... ). ext 모듈은 `index.html` 의 순서대로 로드되며 core 함수를 감싼다.
+- three.js 사용 범위(사용 빈도 상위): Mesh, Group, Box/Cylinder/Plane/Sphere/Torus/Circle/Ring/Cone/Lathe/Capsule/Icosahedron/Extrude/Shape/Tube Geometry, BufferGeometry/BufferAttribute/InstancedMesh, MeshStandard/Physical/Basic/Sprite/Shader/LineBasic/PointsMaterial, CanvasTexture/DataTexture/WebGLRenderTarget, PointLight/SpotLight/DirectionalLight/HemisphereLight, Raycaster, Frustum, Box3, ACES 톤맵, PCFSoft 그림자, Fog, PMREM(환경 반사), CatmullRomCurve3, GLTFLoader, KTX2Loader, EffectComposer(Bloom, SMAA/FXAA, Output).
+- 외부 입출력: localStorage(UserDefaults), AudioContext(AVAudioEngine), speechSynthesis(AVSpeechSynthesizer), RTCPeerConnection+getUserMedia(Network.framework + AVAudioEngine 음성), QR 생성/스캔(CoreImage/AVFoundation), Web Worker 풍동(Swift Concurrency/Thread), 터치/마우스/키보드/게임패드 입력.
+
+## 2. 아키텍처 (Swift)
+```
+FlightSimApp/
+  App/        앱 진입점, 부트, 루트 화면, 플랫폼별 입력 분기
+  Engine/     Swift 미니 three: Math, Scene, Geometry, Material, Texture, Light, Camera,
+              Renderer(Metal), Shaders(문자열), Post(Bloom/톤맵/SMAA), Loaders(glTF, KTX2), Canvas2D
+  Core/       js/core 9개 (월드, 지형 렌더, 공항, 지상/사람/도로, 기체, 조종/물리, 계기/UI, 조종석, 메인 루프/지상작업/태블릿)
+  ATC/        js/02~05 (관제 코어, 택싱, 교신, 자동 관제)
+  Nav/        js/06 (날씨/경로)
+  Ext/        js/ext/* (확장 모듈, index.html 순서 유지)
+  UI/         index.html + css 를 SwiftUI 화면/스타일로
+  Platform/   Storage, Audio, Speech, Net(P2P), QR, Input, Clock
+```
+- 전역 상태: 원본과 같은 이름의 모듈 수준 `var`/싱글턴을 유지한다. 객체 리터럴은 타입이 있는 class/struct 로 옮기되 필드 이름을 보존한다.
+- 동적 속성(`S.foo=...`)은 해당 필드를 클래스에 선언한다. 정말 동적인 것은 `[String: Any]`/`JSValue`-유사 래퍼(`Dyn`)를 쓴다.
+- ext 의 함수 감싸기: `var render: () -> Void` 같은 클로저 변수를 두고 `let prev = render; render = { ...; prev() }` 로 같은 순서로 감싼다.
+- 렌더: MTKView + 자체 렌더러. 그림자(PCFSoft, 맵 크기 GQ.sh), ACES 톤매핑, Bloom, SMAA/FXAA, 평면 반사(바다), 인스턴싱, 안개, 다수 포인트/스포트 조명을 Metal 셰이더(Swift 문자열)로 구현. 셰이더 조합은 3종 이내로 고정해 컴파일 끊김을 피한다 (원본 PERF_LIGHT 방침과 동일).
+- 캔버스: `Canvas2D`(CoreGraphics) 가 `getContext('2d')` API 를 그대로 제공하고, `CanvasTexture` 가 비트맵을 Metal 텍스처로 올린다. 원본의 78-texktx(캔버스를 KTX2 로 구운 최적화)는 네이티브 캔버스 직접 그리기로 대체 가능하므로 기능은 같다 (필요 시 KTX2 로더로 assets/tex 사용).
+
+## 3. 진행 순서 (로드맵)
+1. 문서/뼈대: CLAUDE.md, MIGRATION_PLAN.md, 폴더 구조 (완료 시 표시)
+2. Engine: 수학 -> 씬그래프 -> 지오메트리 -> 재질/텍스처 -> Canvas2D -> Metal 렌더러/셰이더 -> 그림자/조명 -> 후처리 -> glTF/KTX2 로더
+3. Platform: Storage, Clock, Audio, Speech, Input, QR, Net
+4. Core 01 -> 09 (월드, 지형, 공항, 지상, 기체, 물리, 계기/UI, 조종석, 메인 루프)
+5. ATC 02~05, Nav 06
+6. Ext 10 -> 99e (index.html 로드 순서대로)
+7. UI: index.html + CSS 전체 화면
+8. 통합: 부트 순서, 입력 연결, 저장/불러오기
+9. 검증: 함수/상수/문자열 목록 대조, 문법/타입 검사, 누락 보고
+10. 변환 완료 후 원본과 전수 대조
+
+## 4. 검증 방침
+- 각 Swift 파일: `swiftc -parse` (가능하면 `-typecheck`, Linux 에서는 Apple 프레임워크 import 가 없는 파일만).
+- 원본 대조: 원본의 최상위 함수/상수 식별자, 한국어 문자열, DOM id 를 추출해 Swift 쪽에 존재하는지 스크립트로 확인.
+- 이 컨테이너에는 GPU/Apple SDK 가 없으므로 실제 렌더/실행 확인은 사용자 기기 몫이다. 문법/구조/대조 검증으로 대신한다.
+
+## 5. 진행 상황 표
+| 단계 | 상태 |
+|---|---|
+| 문서/뼈대 | 진행 중 |
+| Engine | 대기 |
+| Platform | 대기 |
+| Core 01-09 | 대기 |
+| ATC/Nav | 대기 |
+| Ext | 대기 |
+| UI | 대기 |
+| 통합/검증 | 대기 |
+
+# 변환 매핑 표 (원본 -> Swift)
+
+| 원본 | Swift 대상 | 비고 |
+|---|---|---|
+| `index.html` | `UI/Screens/*.swift + App/AppRoot.swift` | DOM 구조 -> SwiftUI 화면 트리(메뉴, HUD, 조종석, 태블릿, MCDU, ATC 패널, 도움말 등) |
+| `js/00-boot.js` | `App/Boot.swift` | textContent 가드/맵 크기 선택 화면/에러 표시 -> 네이티브 첫 실행 화면 + 오류 배너 |
+| `js/three-boot.mjs` | `Engine/ThreeCompat.swift` | r128 호환 층(색 관리 끔, decay=1, 캔버스 텍스처 등록부, BUILD) -> 엔진 기본 동작으로 흡수 |
+| `js/02-atc-core.js` | `ATC/AtcCore.swift` |  |
+| `js/03-atc-taxi.js` | `ATC/AtcTaxi.swift` |  |
+| `js/04-atc-comm.js` | `ATC/AtcComm.swift` |  |
+| `js/05-atc-auto.js` | `ATC/AtcAuto.swift` |  |
+| `js/06-wx-path.js` | `Nav/WxPath.swift` |  |
+| `js/core/01-world.js` | `Core/World.swift` | 대용량: 섹션별로 분할 가능 |
+| `js/core/02-render-terrain.js` | `Core/RenderTerrain.swift` | 대용량: 섹션별로 분할 가능 |
+| `js/core/03-airport.js` | `Core/Airport.swift` | 대용량: 섹션별로 분할 가능 |
+| `js/core/04-ground-people-roads.js` | `Core/GroundPeopleRoads.swift` | 대용량: 섹션별로 분할 가능 |
+| `js/core/05-aircraft.js` | `Core/Aircraft.swift` | 대용량: 섹션별로 분할 가능 |
+| `js/core/06-controls-physics.js` | `Core/ControlsPhysics.swift` | 대용량: 섹션별로 분할 가능 |
+| `js/core/07-instruments-ui.js` | `Core/InstrumentsUi.swift` | 대용량: 섹션별로 분할 가능 |
+| `js/core/08-cockpit.js` | `Core/Cockpit.swift` | 대용량: 섹션별로 분할 가능 |
+| `js/core/09-loop-groundops-tablet.js` | `Core/LoopGroundopsTablet.swift` | 대용량: 섹션별로 분할 가능 |
+| `js/ext/10-drawbatch.js` | `Ext/Drawbatch.swift` |  |
+| `js/ext/20-pad-os.js` | `Ext/PadOs.swift` |  |
+| `js/ext/30-mcdu.js` | `Ext/Mcdu.swift` |  |
+| `js/ext/40-weather.js` | `Ext/Weather.swift` |  |
+| `js/ext/50-model.js` | `Ext/Model.swift` |  |
+| `js/ext/51-airframe.js` | `Ext/Airframe.swift` |  |
+| `js/ext/52-acmerge.js` | `Ext/Acmerge.swift` |  |
+| `js/ext/53-wreckfix.js` | `Ext/Wreckfix.swift` |  |
+| `js/ext/55-nosignal.js` | `Ext/Nosignal.swift` |  |
+| `js/ext/56-gforce.js` | `Ext/Gforce.swift` |  |
+| `js/ext/57-audiofx.js` | `Ext/Audiofx.swift` |  |
+| `js/ext/58-atcfix.js` | `Ext/Atcfix.swift` |  |
+| `js/ext/59-audiosession.js` | `Ext/Audiosession.swift` |  |
+| `js/ext/60-tts.js` | `Ext/Tts.swift` |  |
+| `js/ext/61-guide.js` | `Ext/Guide.swift` |  |
+| `js/ext/61b-aeroplus.js` | `Ext/Aeroplus.swift` |  |
+| `js/ext/62-physguard.js` | `Ext/Physguard.swift` |  |
+| `js/ext/63-pause.js` | `Ext/Pause.swift` |  |
+| `js/ext/64-hudcache.js` | `Ext/Hudcache.swift` |  |
+| `js/ext/65-ttsdebug.js` | `Ext/Ttsdebug.swift` |  |
+| `js/ext/66-silentnotice.js` | `Ext/Silentnotice.swift` |  |
+| `js/ext/67-structure.js` | `Ext/Structure.swift` |  |
+| `js/ext/68-toolbar.js` | `Ext/Toolbar.swift` |  |
+| `js/ext/69-stalldrop.js` | `Ext/Stalldrop.swift` |  |
+| `js/ext/70-economy.js` | `Ext/Economy.swift` |  |
+| `js/ext/70-highspeed.js` | `Ext/Highspeed.swift` |  |
+| `js/ext/70b-envelope.js` | `Ext/Envelope.swift` |  |
+| `js/ext/71-flightextra.js` | `Ext/Flightextra.swift` |  |
+| `js/ext/72-uipolish.js` | `Ext/Uipolish.swift` |  |
+| `js/ext/73-layout.js` | `Ext/Layout.swift` |  |
+| `js/ext/74-landassist.js` | `Ext/Landassist.swift` |  |
+| `js/ext/74b-autobrake.js` | `Ext/Autobrake.swift` |  |
+| `js/ext/74c-callouts.js` | `Ext/Callouts.swift` |  |
+| `js/ext/74d-groundeffect.js` | `Ext/Groundeffect.swift` |  |
+| `js/ext/74e-toconfig.js` | `Ext/Toconfig.swift` |  |
+| `js/ext/75-atcdrag.js` | `Ext/Atcdrag.swift` |  |
+| `js/ext/76-paxdiversion.js` | `Ext/Paxdiversion.swift` |  |
+| `js/ext/78-texktx.js` | `Ext/Texktx.swift` |  |
+| `js/ext/79-citylife.js` | `Ext/Citylife.swift` |  |
+| `js/ext/80-net-link.js` | `Ext/NetLink.swift` |  |
+| `js/ext/80-trees.js` | `Ext/Trees.swift` |  |
+| `js/ext/81-net-mirror.js` | `Ext/NetMirror.swift` |  |
+| `js/ext/82-net-atc.js` | `Ext/NetAtc.swift` |  |
+| `js/ext/82-net-sync.js` | `Ext/NetSync.swift` |  |
+| `js/ext/82-net-view.js` | `Ext/NetView.swift` |  |
+| `js/ext/82-people.js` | `Ext/People.swift` |  |
+| `js/ext/83-net-room.js` | `Ext/NetRoom.swift` |  |
+| `js/ext/84-cabin.js` | `Ext/Cabin.swift` |  |
+| `js/ext/84b-ifescreens.js` | `Ext/Ifescreens.swift` |  |
+| `js/ext/85-net-cabin.js` | `Ext/NetCabin.swift` |  |
+| `js/ext/85-net-ctl.js` | `Ext/NetCtl.swift` |  |
+| `js/ext/86-cockpit-plus.js` | `Ext/CockpitPlus.swift` |  |
+| `js/ext/87-groundwalk.js` | `Ext/Groundwalk.swift` |  |
+| `js/ext/87-net-migrate.js` | `Ext/NetMigrate.swift` |  |
+| `js/ext/88-acedit.js` | `Ext/Acedit.swift` |  |
+| `js/ext/88-navfix.js` | `Ext/Navfix.swift` |  |
+| `js/ext/88-net-more.js` | `Ext/NetMore.swift` |  |
+| `js/ext/88-windtunnel.js` | `Ext/Windtunnel.swift` |  |
+| `js/ext/89-flightsave.js` | `Ext/Flightsave.swift` |  |
+| `js/ext/89-helpfind.js` | `Ext/Helpfind.swift` |  |
+| `js/ext/89-viewwarm.js` | `Ext/Viewwarm.swift` |  |
+| `js/ext/90-apconfig.js` | `Ext/Apconfig.swift` |  |
+| `js/ext/90-terrain.js` | `Ext/Terrain.swift` |  |
+| `js/ext/91-flightphys.js` | `Ext/Flightphys.swift` |  |
+| `js/ext/92-ocean.js` | `Ext/Ocean.swift` |  |
+| `js/ext/93-sky.js` | `Ext/Sky.swift` |  |
+| `js/ext/94-ground.js` | `Ext/Ground.swift` |  |
+| `js/ext/95-post.js` | `Ext/Post.swift` |  |
+| `js/ext/96-worldext.js` | `Ext/Worldext.swift` |  |
+| `js/ext/96b-windsock.js` | `Ext/Windsock.swift` |  |
+| `js/ext/97-cockpitview.js` | `Ext/Cockpitview.swift` |  |
+| `js/ext/97-vaportrail.js` | `Ext/Vaportrail.swift` |  |
+| `js/ext/97b-wingvortex.js` | `Ext/Wingvortex.swift` |  |
+| `js/ext/97c-lensflare.js` | `Ext/Lensflare.swift` |  |
+| `js/ext/97d-wetrunway.js` | `Ext/Wetrunway.swift` |  |
+| `js/ext/98-runway.js` | `Ext/Runway.swift` |  |
+| `js/ext/99-a320.js` | `Ext/A320.swift` |  |
+| `js/ext/99b-a320ck.js` | `Ext/A320ck.swift` |  |
+| `js/ext/99c-views.js` | `Ext/Views.swift` |  |
+| `js/ext/99d-smooth.js` | `Ext/Smooth.swift` |  |
+| `js/ext/99e-lightpool.js` | `Ext/Lightpool.swift` |  |
+| `css/00-base.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/01-ui-v2.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/02-hud.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/03-cockpit.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/04-throttle.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/05-easy.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/06-ckbar.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/07-alerts.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/08-tablet.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/09-mcdu-tut.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/10-atc-core.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/11-atc-taxi.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/12-atc-comm.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/13-wx-path.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/20-pad-os.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/30-mcdu.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `js/vendor/qrgen.js` | `Platform/QR.swift` | CoreImage(CIQRCodeGenerator) / AVFoundation(AVCaptureMetadataOutput) 네이티브 대체 |
+| `js/vendor/qrscan.js` | `Platform/QR.swift` | CoreImage(CIQRCodeGenerator) / AVFoundation(AVCaptureMetadataOutput) 네이티브 대체 |
+| `js/vendor/three/three.module.js + three.core.js` | `Engine/**` | Swift 미니 three 엔진(Metal)으로 필요한 API만 1:1 구현 |
+| `js/vendor/three/addons/loaders/GLTFLoader.js` | `Engine/Loaders/GLTFLoader.swift` | glb 로더 (메시, 스킨, 애니메이션, KHR 확장 일부) |
+| `js/vendor/three/addons/loaders/KTX2Loader.js + basis + ktx-parse + zstddec + meshopt` | `Engine/Loaders/KTX2Loader.swift, MeshoptDecoder.swift` | 네이티브 디코더 |
+| `js/vendor/three/addons/postprocessing (EffectComposer/Bloom/SMAA/FXAA/Output)` | `Engine/Post/*.swift` | Metal 컴퓨트/프래그먼트 패스 |
+| `js/vendor/three/addons/math, utils(SkeletonUtils, BufferGeometryUtils)` | `Engine/Math, Engine/Utils` | 쓰이는 것만 |
