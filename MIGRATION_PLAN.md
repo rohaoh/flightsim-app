@@ -80,15 +80,15 @@ FlightSimApp/
 | `js/ext/20-pad-os.js` | `Ext/PadOS.swift` | 완료 |
 | `js/ext/30-mcdu.js` | `Ext/Mcdu.swift` | 완료 |
 | `js/ext/40-weather.js` | `Ext/Weather.swift` | 완료 |
-| `js/ext/50-model.js` | `Ext/Model.swift` |  |
-| `js/ext/51-airframe.js` | `Ext/Airframe.swift` |  |
-| `js/ext/52-acmerge.js` | `Ext/Acmerge.swift` |  |
-| `js/ext/53-wreckfix.js` | `Ext/Wreckfix.swift` |  |
-| `js/ext/55-nosignal.js` | `Ext/Nosignal.swift` |  |
-| `js/ext/56-gforce.js` | `Ext/Gforce.swift` |  |
-| `js/ext/57-audiofx.js` | `Ext/Audiofx.swift` |  |
-| `js/ext/58-atcfix.js` | `Ext/Atcfix.swift` |  |
-| `js/ext/59-audiosession.js` | `Ext/Audiosession.swift` |  |
+| `js/ext/50-model.js` | `Ext/Model.swift` | 완료 |
+| `js/ext/51-airframe.js` | `Ext/Airframe.swift` | 완료 |
+| `js/ext/52-acmerge.js` | `Ext/AcMerge.swift` | 완료 |
+| `js/ext/53-wreckfix.js` | `Ext/WreckFix.swift` | 완료 |
+| `js/ext/55-nosignal.js` | `Ext/NoSignal.swift` | 완료 |
+| `js/ext/56-gforce.js` | `Ext/GForce.swift` | 완료 |
+| `js/ext/57-audiofx.js` | `Ext/AudioFx.swift` | 완료 |
+| `js/ext/58-atcfix.js` | `Ext/AtcFix.swift` | 완료 |
+| `js/ext/59-audiosession.js` | `Ext/AudioSession.swift` | 완료 |
 | `js/ext/60-tts.js` | `Ext/Tts.swift` |  |
 | `js/ext/61-guide.js` | `Ext/Guide.swift` |  |
 | `js/ext/61b-aeroplus.js` | `Ext/Aeroplus.swift` |  |
