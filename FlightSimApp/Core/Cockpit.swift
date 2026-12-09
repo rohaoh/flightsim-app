@@ -5,6 +5,7 @@ import Foundation
 /// 캔버스 텍스처 한 장 ({c, g, t})
 final class CkTex {
     let c: Canvas2D, g: Canvas2DContext, t: CanvasTexture
+    var sig = ""
     init(_ c: Canvas2D, _ t: CanvasTexture) { self.c = c; self.g = c.getContext("2d"); self.t = t }
 }
 /// ckTextures() 가 돌려주는 묶음 (원본의 K 객체)

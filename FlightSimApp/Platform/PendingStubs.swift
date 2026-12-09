@@ -60,4 +60,3 @@ protocol FlightPathProto { func wcaAppr() -> Double; func ff() -> Double }
 var FlightPath: FlightPathProto? = nil
 func wpCycle() {}
 func menuOpen() {}
-func ovhBase(_ g: Canvas2DContext, _ w: Double, _ h: Double) {}
