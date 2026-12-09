@@ -25,6 +25,8 @@ final class ShadowMapSettings {
 /// 렌더러 공통 인터페이스. 게임 코드(R)는 이 클래스를 통해 접근한다.
 class Renderer {
     var domElementWidth = 1, domElementHeight = 1
+    /// 캔버스 요소 (포인터/휠 이벤트가 여기로 들어온다)
+    let domElement = El(tag: "canvas")
     var info = RendererInfo()
     var shadowMap = ShadowMapSettings()
     var toneMapping = NoToneMapping

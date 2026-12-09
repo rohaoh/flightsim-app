@@ -340,3 +340,12 @@ func ui() {
     do { let nb = DOM("nav").getBoundingClientRect(); if nb.height > 0 { DOM("mi").style["top"] = jsNumberString(jsRound(nb.bottom + 4)) + "px" } }
     DOM("nt").textContent = RW[st.tgt].sn + " " + (b.d >= 1000 ? toFixed(b.d / 1000, 1) + "km" : jsNumberString(jsRound(b.d)) + "m") + " · " + padStart(jsNumberString(jsMod(jsRound(b.b), 360)), 3, "0") + "°"
 }
+
+/// 07 의 최상위 실행 코드를 원래 순서대로 (PFD -> UI -> 입력 -> 배치 편집 -> HUD). Boot.swift 에서 호출.
+func core07_init() {
+    core07_initPfd()
+    core07_initUi()
+    core07_initInput()
+    core07_initLayout()
+    core07_initHud()
+}

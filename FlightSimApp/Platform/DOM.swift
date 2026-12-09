@@ -17,7 +17,7 @@ final class Ev {
     var type: String
     var target: El? = nil, currentTarget: El? = nil
     var clientX = 0.0, clientY = 0.0, pageX = 0.0, pageY = 0.0, offsetX = 0.0, offsetY = 0.0
-    var pointerId = 1, pointerType = "mouse", button = 0, buttons = 0
+    var pointerId = 1, pointerType = "mouse", button = 0, buttons = 0, isPrimary = true
     var deltaX = 0.0, deltaY = 0.0
     var key = "", code = "", shiftKey = false, ctrlKey = false, altKey = false, metaKey = false, repeat_ = false
     var touches: [TouchPt] = [], changedTouches: [TouchPt] = []
@@ -84,7 +84,7 @@ class El {
     weak var parent: El? = nil
     var attrs: [String: String] = [:]
     var handlers: [String: (Ev) -> Void] = [:]
-    var listeners: [(id: Int, type: String, fn: (Ev) -> Void, once: Bool)] = []
+    var listeners: [(id: Int, type: String, fn: (Ev) -> Void, once: Bool, cap: Bool)] = []
     var rect = DRect()
     var scrollTop = 0.0, scrollLeft = 0.0, scrollHeight = 0.0, scrollWidth = 0.0
     var value = ""
@@ -201,21 +201,32 @@ class El {
     func getElementsByClassName(_ c: String) -> [El] { return querySelectorAll("." + c) }
 
     // ---- 이벤트 ----
-    @discardableResult func addEventListener(_ type: String, once: Bool = false, _ fn: @escaping (Ev) -> Void) -> Int {
-        El.nextL += 1; let id = El.nextL; listeners.append((id: id, type: type, fn: fn, once: once)); return id
+    @discardableResult func addEventListener(_ type: String, capture: Bool = false, once: Bool = false, _ fn: @escaping (Ev) -> Void) -> Int {
+        El.nextL += 1; let id = El.nextL; listeners.append((id: id, type: type, fn: fn, once: once, cap: capture)); return id
     }
     func removeEventListener(_ id: Int) { listeners.removeAll { $0.id == id } }
     func dispatchEvent(_ e: Ev) {
         if e.target == nil { e.target = self }
-        var n: El? = self
-        while let x = n, !e.stopped {
+        // 경로: self -> parent ... -> document -> window
+        var path: [El] = []; var n: El? = self
+        while let x = n { path.append(x); n = x.parent }
+        if !(self === document) && !(self === window) { path.append(document) }
+        if !(self === window) { path.append(window) }
+        // 캡처 단계 (바깥 -> 안)
+        for x in path.reversed() where !(x === self) {
+            if e.stopped { return }
             e.currentTarget = x
-            if let h = x.handlers[e.type] { h(e) }
-            for l in x.listeners where l.type == e.type { if e.stopped { break }; l.fn(e); if l.once { x.removeEventListener(l.id) } }
-            n = x.parent
+            for l in x.listeners where l.type == e.type && l.cap { if e.stopped { break }; l.fn(e); if l.once { x.removeEventListener(l.id) } }
         }
-        if !e.stopped && !(self === document) && !(self === window) { e.currentTarget = document; for l in document.listeners where l.type == e.type { l.fn(e) }; if let h = document.handlers[e.type] { h(e) } }
-        if !e.stopped && !(self === window) { e.currentTarget = window; for l in window.listeners where l.type == e.type { l.fn(e) }; if let h = window.handlers[e.type] { h(e) } }
+        if e.stopped { return }
+        // 목표 + 버블 단계
+        for (i, x) in path.enumerated() {
+            if e.stopped { break }
+            e.currentTarget = x
+            if i == 0 { for l in x.listeners where l.type == e.type && l.cap { if e.stopped { break }; l.fn(e); if l.once { x.removeEventListener(l.id) } } }
+            if let h = x.handlers[e.type] { h(e) }
+            for l in x.listeners where l.type == e.type && !l.cap { if e.stopped { break }; l.fn(e); if l.once { x.removeEventListener(l.id) } }
+        }
     }
     func click() { let e = Ev("click"); dispatchEvent(e) }
     func focus() {}
@@ -293,7 +304,7 @@ final class Document: El {
 let document = Document()
 let window: El = El(tag: "#window")
 /// window.addEventListener
-@discardableResult func addEventListener(_ type: String, once: Bool = false, _ fn: @escaping (Ev) -> Void) -> Int { return window.addEventListener(type, once: once, fn) }
+@discardableResult func addEventListener(_ type: String, capture: Bool = false, once: Bool = false, _ fn: @escaping (Ev) -> Void) -> Int { return window.addEventListener(type, capture: capture, once: once, fn) }
 func el(_ t: String, _ c: String? = nil, _ p: El? = nil) -> El {
     let e = document.createElement(t); if let c = c, !c.isEmpty { e.className = c }; if let p = p { p.appendChild(e) }; return e
 }
