@@ -4,7 +4,9 @@ import Foundation
 /* ===================== 기체 ===================== */
 var WBEND = UniformValue(0.0)
 var UL: () -> Void = {}
-var surf: [Any] = [], strobe: [Any] = []
+final class SurfRec { let h: Group, kind: String, side: Double; var ax: V3?, p: V3?
+    init(_ h: Group, _ kind: String, _ side: Double, _ ax: V3? = nil, _ p: V3? = nil) { self.h = h; self.kind = kind; self.side = side; self.ax = ax; self.p = p } }
+var surf: [SurfRec] = []
 var mdl: Object3D!
 var tailG: Object3D!
 var stump: [String: Object3D] = [:]
@@ -25,6 +27,7 @@ final class EngSpec {
     var x = 0.0, y = 0.0, z = 0.0, sc = 1.0
     var kind = "fan", mount = "wing"
     var blades: Int? = nil
+    var pr: Double? = nil
     var pl: Double? = nil
     var thr: Double? = nil
     var k: Double? = nil
@@ -34,7 +37,7 @@ final class EngSpec {
     init(x: Double, y: Double, z: Double, sc: Double, kind: String = "fan", mount: String = "wing", blades: Int? = nil, pl: Double? = nil, thr: Double? = nil) {
         self.x = x; self.y = y; self.z = z; self.sc = sc; self.kind = kind; self.mount = mount; self.blades = blades; self.pl = pl; self.thr = thr
     }
-    func copy() -> EngSpec { let e = EngSpec(x: x, y: y, z: z, sc: sc, kind: kind, mount: mount, blades: blades, pl: pl, thr: thr); e.k = k; e.dead = dead; e.bw = bw; e.bank = bank; return e }
+    func copy() -> EngSpec { let e = EngSpec(x: x, y: y, z: z, sc: sc, kind: kind, mount: mount, blades: blades, pl: pl, thr: thr); e.pr = pr; e.k = k; e.dead = dead; e.bw = bw; e.bank = bank; return e }
 }
 
 /// 기체 스펙 (SPD 기본값에 기종별 값을 덮어쓴 것)
@@ -500,3 +503,23 @@ func ltUpd(_ t: Double) {
         }
     }
 }
+
+/// 엔진 오브젝트 (원본의 engO 항목)
+final class EngObj {
+    let g: Group, fan: Object3D, fm: Material, blur: Mesh, flame: Object3D
+    var by: Double?, bx: Double
+    let es: EngSpec
+    var bank: Int, dead: Double, prop: Bool
+    init(g: Group, fan: Object3D, fm: Material, blur: Mesh, flame: Object3D, by: Double?, bx: Double, es: EngSpec, bank: Int, dead: Double = 0, prop: Bool = false) {
+        self.g = g; self.fan = fan; self.fm = fm; self.blur = blur; self.flame = flame; self.by = by; self.bx = bx; self.es = es; self.bank = bank; self.dead = dead; self.prop = prop
+    }
+}
+var engO: [EngObj] = []
+var wingG: [Object3D] = []
+
+/// gearG.userData 에 들어 있던 구조 (rg, wh, rate, spin, rot, doors)
+final class GearLeg { let g: Group, main: Bool, sx: Double, lg: Group, x0: Double
+    init(g: Group, main: Bool, sx: Double, lg: Group, x0: Double) { self.g = g; self.main = main; self.sx = sx; self.lg = lg; self.x0 = x0 } }
+final class GearDoor { let g: Group, sd: Double, mx: Double; init(g: Group, sd: Double, mx: Double) { self.g = g; self.sd = sd; self.mx = mx } }
+final class GearUD { var rg: [GearLeg] = [], wh: [Object3D] = [], rate = 0.0, spin = 0.0, rot: MeshStandardMaterial? = nil, doors: [GearDoor] = [] }
+var gearU = GearUD()

@@ -89,7 +89,7 @@ let _pl = V3(), _eb2 = Box3()
 func engRects(_ y0: Double) -> [[Double]] {
     var r: [[Double]] = []
     for e in engO {
-        guard let g = e.g else { continue }
+        let g = e.g
         _eb2.setFromObject(g)
         if y0 < _eb2.max.y && y0 + 1.62 > _eb2.min.y { r.append([_eb2.min.x - 0.7, _eb2.max.x + 0.7, _eb2.min.z - 0.7, _eb2.max.z + 0.7]) }
     }
@@ -134,7 +134,7 @@ func pplClip(_ w: Object3D) {
         }
     }
     for e in engO {
-        guard let g = e.g else { continue }
+        let g = e.g
         _eb2.setFromObject(g)
         if w.position.x > _eb2.min.x - 0.5 && w.position.x < _eb2.max.x + 0.5 && w.position.z > _eb2.min.z - 0.5 && w.position.z < _eb2.max.z + 0.5 && y0 < _eb2.max.y && y0 + 1.62 > _eb2.min.y {
             let cx = (_eb2.min.x + _eb2.max.x) / 2, cz = (_eb2.min.z + _eb2.max.z) / 2, hx = (_eb2.max.x - _eb2.min.x) / 2 + 0.5, hz = (_eb2.max.z - _eb2.min.z) / 2 + 0.5, dx = w.position.x - cx, dz = w.position.z - cz
@@ -224,7 +224,7 @@ let _eb = Box3()
 func engHit(_ me: OBB) -> Bool {
     if engO.isEmpty { return false }
     for e in engO {
-        guard let g = e.g else { continue }
+        let g = e.g
         _eb.setFromObject(g)
         let cx = (_eb.min.x + _eb.max.x) / 2, cz = (_eb.min.z + _eb.max.z) / 2, hx = (_eb.max.x - _eb.min.x) / 2 + 1.5, hz = (_eb.max.z - _eb.min.z) / 2 + 1.5
         if obbHit(me, OBB(x: cx, z: cz, ax: [1, 0], az: [0, 1], hx: hx, hz: hz)) { return true }
@@ -354,7 +354,7 @@ let _pt = V3(), _fb = Box3()
 func acRects() -> [[Double]] {
     var r: [[Double]] = []
     P.updateMatrixWorld(true); _fb.setFromObject(fus); r.append([_fb.min.x - 2.3, _fb.max.x + 2.3, _fb.min.z - 2.3, _fb.max.z + 2.3])
-    for e in engO { guard let g = e.g else { continue }; _fb.setFromObject(g); r.append([_fb.min.x - 1.8, _fb.max.x + 1.8, _fb.min.z - 1.8, _fb.max.z + 1.8]) }
+    for e in engO { let g = e.g; _fb.setFromObject(g); r.append([_fb.min.x - 1.8, _fb.max.x + 1.8, _fb.min.z - 1.8, _fb.max.z + 1.8]) }
     return r
 }
 func inR(_ a: [Double], _ q: [Double]) -> Bool { return a[0] > q[0] && a[0] < q[1] && a[1] > q[2] && a[1] < q[3] }

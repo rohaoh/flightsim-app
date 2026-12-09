@@ -3,7 +3,7 @@ enum AppLifecycle { static func reload() {} }
 
 // ---- 05/06/09 변환 전 임시 선언 (해당 파일 변환 시 제거) ----
 var fus: Object3D = Group()
-var gearG: Object3D = Group()
+var gearG: Group = Group()
 var P: Object3D! = Group()
 final class SvcQ { var ph = 0; var u = 0.0; var re = false }
 final class SVXT { var cat = SvcQ(), bag = SvcQ() }
@@ -11,9 +11,6 @@ var SVX: SVXT? = nil
 func toast(_ t: String, _ k: String? = nil) {}
 func sv() {}
 func chRemoving() -> Bool { return false }
-var wingG: [Object3D] = []
-final class EngObj { var g: Object3D? = nil }
-var engO: [EngObj] = []
 
 func stnNear(_ ty: String, _ p: V3) -> StnPt? { return nil }
 func disAll() {}
@@ -38,3 +35,16 @@ final class AutoPilot { }
 final class Ctl { }
 final class Pilot { var o: Object3D = Group() }
 final class Debris { var o: Object3D = Group() }
+func wrapG(_ rf: @escaping (Double) -> Double, _ z0: Double, _ z1: Double, _ a0: Double, _ a1: Double, _ sd: Double, _ m: Material) -> Mesh { return Mesh() }
+func emblemTex(_ n: String, _ col: String, _ acc: String) -> CanvasTexture { return CanvasTexture(Canvas2D(256, 256)) }
+func textTex(_ t: String, _ col: String, _ w: Int, _ h: Int, _ fs: Int) -> CanvasTexture { return CanvasTexture(Canvas2D(w, h)) }
+func wingBend(_ w: Object3D) {}
+final class SootTex { let alb: Texture, am: Texture, bl: Texture; init() { let t = CanvasTexture(Canvas2D(4, 4)); alb = t; am = t; bl = t } }
+func sootTex() -> SootTex { return SootTex() }
+func fanBladeGeo() -> BufferGeometry { return BufferGeometry() }
+func chevRing(_ r: Double, _ z0: Double, _ n: Int, _ len: Double, _ sl: Double, _ tl: Double, _ m: Material) -> Mesh { return Mesh() }
+func wellTex() -> CanvasTexture { return CanvasTexture(Canvas2D(4, 4)) }
+final class CockpitKit { }
+var CK: CockpitKit? = nil
+func buildCockpit() -> CockpitKit { return CockpitKit() }
+func ckErr(_ e: Any) {}
