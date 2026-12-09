@@ -5,7 +5,6 @@ enum AppLifecycle { static func reload() {}; static func setSearch(_ q: String) 
 var fus: Object3D = Group()
 var gearG: Group = Group()
 var P: Object3D! = Group()
-func sv() {}
 
 
 final class SndStub { func boom(_ sc: Double) {}; func alarm(_ k: String) {}; func gear() {}; var mute = false, ok = true; func initAudio() {}; func setMute(_ m: Bool) { mute = m }; func touch(_ k: Double) {}; func click() {}; func eng(_ thr: Double, _ k: Double, _ kt: Double, _ dead: Bool) {} }
@@ -33,6 +32,3 @@ protocol WXProto { func sockYaw(_ q: (g: Group, ph: Double)) -> Double; func vec
 var WX: WXProto? = nil
 protocol FlightPathProto { func wcaAppr() -> Double; func ff() -> Double }
 var FlightPath: FlightPathProto? = nil
-func menuOpen() {}
-var inMenu = 1
-var loading = 0
