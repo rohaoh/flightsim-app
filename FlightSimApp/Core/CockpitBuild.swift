@@ -64,7 +64,7 @@ func ckShellTex() -> CkShellKit {
 }
 
 /// buildCockpit() 가 돌려주는 객체 (원본의 R0)
-final class CkBtnRec { var x: Double, y: Double, l: String, k: String, cap: Mesh, mt: MeshStandardMaterial, oc: Int, g: (() -> Bool)?
+final class CkBtnRec { var x: Double, y: Double, l: String, k: String, cap: Mesh, mt: MeshStandardMaterial, oc: Int, g: (() -> Bool)?, hs: HotRec? = nil
     init(x: Double, y: Double, l: String, k: String, cap: Mesh, mt: MeshStandardMaterial, oc: Int, g: (() -> Bool)?) { self.x = x; self.y = y; self.l = l; self.k = k; self.cap = cap; self.mt = mt; self.oc = oc; self.g = g } }
 final class YkRec { var g: Group, wh: Group; init(_ g: Group, _ wh: Group) { self.g = g; self.wh = wh } }
 final class OsRec { var k: String, lv: Group, tip: Mesh, g: (() -> Bool)?; init(_ k: String, _ lv: Group, _ tip: Mesh, _ g: (() -> Bool)?) { self.k = k; self.lv = lv; self.tip = tip; self.g = g } }
@@ -74,7 +74,7 @@ final class SltRec { var l: PointLight, i: [Double]; init(_ l: PointLight, _ i: 
 final class WprRec { var g: Group, s: Double; init(_ g: Group, _ s: Double) { self.g = g; self.s = s } }
 final class CockpitKit {
     var G: Group = Group()
-    var PDK: [Any] = [], PWO: [Mesh] = [], PWB: CkTex! = nil, FK: [Group] = [], SH: [ShRec] = []
+    var PDK: [PadDeck] = [], PWO: [Mesh] = [], PWB: CkTex! = nil, FK: [Group] = [], SH: [ShRec] = []
     var L: PointLight! = nil
     var pan: Mesh! = nil, OG: Mesh! = nil, YK: [YkRec] = [], TL: [Group] = [], TW: [Group] = [], FL: Group! = nil, SB: Group! = nil, GH: Group! = nil, GL: [Mesh] = []
     var WM: Mesh! = nil, CM: Mesh! = nil, WG: [Mesh] = [], ES: [EsRec] = [], PG: Group! = nil, BT: [CkBtnRec] = [], OS: [OsRec] = [], MC: [Mesh] = []

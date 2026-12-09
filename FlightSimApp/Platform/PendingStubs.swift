@@ -33,9 +33,7 @@ final class Debris { var o: Object3D, v: V3, w: V3, t = 0.0, burn = 0.0, sec = 0
 enum Motion { static var available = true; static var angle = 0.0
     static func start(_ cb: @escaping (Double?, Double?) -> Void) {}; static func stop() {} }
 
-var WPM = 0
 func showErr(_ s: String) {}
-let WPN = ["OFF", "SLOW", "FAST"]
 
 final class Booking { var on = 0.0, tg = 0, tgg: Gate? = nil, dep = 0, no = "", gt: Gate? = nil, fc = "std" }
 var BK: Booking? = nil
@@ -43,24 +41,14 @@ func bkOK(_ q: Gate) -> Bool { return BK != nil && BK!.on == 0 && q.i == BK!.dep
 func bkTarget() -> XZPos? { return nil }
 var svcStart: ((Double, Int) -> Void)? = nil
 var svcReset: (() -> Void)? = nil
-final class PWRT { var on = 0.0, t = 0.0, ok = 0.0, bt = -1.0 }
-let PWR = PWRT()
 
 
 // 07/08 대기: 카메라 줌/시점, 헤이즈
-final class HazeT { var bad = false; var m = Mesh(); var p = V3(); var d = V3(); var mat = ShaderMaterial() }
-var HZ: HazeT? = nil
-func hazeInit() {}
 protocol WXProto { func sockYaw(_ q: (g: Group, ph: Double)) -> Double; func vec(_ out: V3, _ p: V3, _ tn: Double, _ agl: Double, _ wk: Double) -> V3 }
 var WX: WXProto? = nil
 protocol FlightPathProto { func wcaAppr() -> Double; func ff() -> Double }
 var FlightPath: FlightPathProto? = nil
-func wpCycle() {}
 func menuOpen() {}
-final class HotRec {}
-func ckStby(_ g: Canvas2DContext) {}
-func ckOan(_ g: Canvas2DContext) {}
-func ckHotInit(_ c: CockpitKit) {}
-func padBuild(_ G: Group, _ bx: Any, _ dk2: Material, _ mtl: Material, _ M: Any) -> [Any] { return [] }
-var STBY: CkTex? = nil
-var OAN: CkTex? = nil
+func padBuild(_ G: Group, _ bx: Any, _ dk2: Material, _ mtl: Material, _ M: Any) -> [PadDeck] { return [] }
+func padTick(_ dt: Double, _ fr: Int) {}
+func padOut(_ k: Int) {}

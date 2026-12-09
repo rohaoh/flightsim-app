@@ -66,6 +66,8 @@ class Renderer {
     func copyTextureToTexture(_ src: Texture, _ dst: Texture) {}
     func resetState() {}
     func dispose() {}
+    func copyFramebufferToTexture(_ tex: Texture, _ origin: Vector2) {}   // r.copyFramebufferToTexture(tex, origin)
+    func glError() -> Bool { return false }   // gl.getError() != 0 대응 (Metal 에는 없음)
     var canCopyFramebuffer = true   // typeof R.copyFramebufferToTexture=='function' 대응
     var onContextLost: (() -> Void)?
     var onContextRestored: (() -> Void)?
