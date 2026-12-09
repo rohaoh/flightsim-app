@@ -49,7 +49,7 @@ FlightSimApp/
 | 문서/뼈대 | 완료 |
 | Engine | 수학/씬/지오메트리/재질/텍스처/Canvas2D 완료, Metal 렌더러 대기 |
 | Platform | JSCompat/Storage/Display/El 완료, 나머지 대기 |
-| Core 01-09 | 01, 02, 03 완료, 04 완료(사운드 snd 객체는 Platform/Audio 에서 변환 예정, 임시 stub), 05-09 대기 |
+| Core 01-09 | 01, 02, 03 완료, 04 완료(사운드 snd 객체는 Platform/Audio 에서 변환 예정, 임시 stub), 05 완료, 06-09 대기 |
 | ATC/Nav | 대기 |
 | Ext | 대기 |
 | UI | 대기 |

@@ -523,3 +523,338 @@ final class GearLeg { let g: Group, main: Bool, sx: Double, lg: Group, x0: Doubl
 final class GearDoor { let g: Group, sd: Double, mx: Double; init(g: Group, sd: Double, mx: Double) { self.g = g; self.sd = sd; self.mx = mx } }
 final class GearUD { var rg: [GearLeg] = [], wh: [Object3D] = [], rate = 0.0, spin = 0.0, rot: MeshStandardMaterial? = nil, doors: [GearDoor] = [] }
 var gearU = GearUD()
+
+let E = Euler(), Vf = V3(), Vu = V3(), Vr = V3(), Vh = V3(), T1 = V3(), T2 = V3(), T3 = V3(), AC = V3(), Ld = V3(), ZERO = V3()
+let G = 9.81, FL: [Double] = [0, 0.35, 0.6, 0.85]
+var K: [String: Bool] = [:]
+func kd(_ c: String) -> Bool { return K[c] ?? false }
+final class DragState { var on = 0.0, x = 0.0, y = 0.0 }
+var dr = DragState()
+final class OrbitState { var y = 0.0, p = 0.25, d = 50.0 }
+var orb = OrbitState()
+// 모바일 자이로 조종: 기준 자세에서의 기울기를 조종 입력으로 변환
+/* 착륙/부서짐 판정 기준 (숫자 키우면 더 관대) — 하강률은 m/s, 각도는 도 */
+final class LandT { var sinkDown = 9.0, sinkBelly = 8.0, bank = 35.0, nose = -0.3, offSink = 8.0, offSinkBelly = 7.0, offSpd = 140.0, offSpdBelly = 110.0, rollOff = 80.0, rollOffBelly = 110.0, rwMargin = 25.0 }
+let LAND = LandT()
+final class Gyro { var enabled = false, ready = false; var baseA = 0.0, baseB = 0.0, baseG = 0.0, p = 0.0, r = 0.0, y = 0.0, screen = 0.0, baseR = 0.0, baseP = 0.0, t: Double? = nil, lastR: Double? = nil, lastP: Double? = nil }
+let gyro = Gyro()
+func angleDelta(_ a: Double, _ b: Double) -> Double { return jsMod(a - b + 540, 360) - 180 }
+func gyroUpdate(_ beta: Double?, _ gamma: Double?) {
+    if !gyro.enabled || beta == nil || gamma == nil { return }
+    // 중력 방향으로 기울기 계산 (각도 뒤집힘 방지) 후 화면 방향에 맞춤
+    let b = beta! * Double.pi / 180, g = gamma! * Double.pi / 180, x = -cos(b) * sin(g), y = sin(b), z = cos(b) * cos(g)
+    let o = Motion.angle * Double.pi / 180, sx = x * cos(o) - y * sin(o), sy = x * sin(o) + y * cos(o)
+    let roll = atan2(-sx, hypot(sy, z)) * 57.2958, pitch = atan2(sy, z) * 57.2958
+    if !gyro.ready || o != gyro.screen { gyro.baseR = roll; gyro.baseP = pitch; gyro.screen = o; gyro.ready = true; gyro.p = 0; gyro.r = 0; gyro.t = 0; toast("자이로 기준 자세 설정됨", "g") }
+    gyro.lastR = roll; gyro.lastP = pitch
+    // 데드존 2°, 중앙은 섬세하게, 시간 기반 저역 필터
+    func curve(_ d: Double) -> Double { let v = cl((abs(d) - 2) / 26, 0, 1); return jsSign(d) * (0.4 * v + 0.6 * v * v) }
+    let n = performanceNow()
+    let jump = Swift.max(abs(angleDelta(roll, gyro.baseR) / 26 - gyro.r), abs(angleDelta(pitch, gyro.baseP) / 26 - gyro.p))
+    let gt: Double = (gyro.t != nil && gyro.t! != 0) ? gyro.t! : n - 16
+    let k = 1 - exp(-Swift.min(100, n - gt) / (jump > 0.3 ? 45 : 100)); gyro.t = n
+    gyro.r += (curve(angleDelta(roll, gyro.baseR)) - gyro.r) * k; gyro.p += (curve(angleDelta(pitch, gyro.baseP)) - gyro.p) * k; gyro.y = 0
+}
+func gyroToggle() {
+    if gyro.enabled {
+        gyro.enabled = false; gyro.ready = false; Motion.stop(); gyro.p = 0; gyro.r = 0; gyro.y = 0; LS.set("gyOff", "1")
+        DOM("gyroBtn").textContent = "자이로 OFF"; DOM("gyroBtn").classes.remove("on"); toast("자이로 조종 OFF"); return
+    }
+    if !Motion.available { toast("이 기기/브라우저는 자이로를 지원하지 않아", "w"); return }
+    gyro.enabled = true; gyro.ready = false; gyro.lastR = nil; DOM("gyroBtn").textContent = "자이로 ON"; DOM("gyroBtn").classes.insert("on")
+    Motion.start { b, g in gyroUpdate(b, g) }; LS.remove("gyOff"); toast("자이로 ON — 탭=끄기, 길게 누르기=중립 재설정", "g")
+    setTimeout({ if gyro.enabled && gyro.lastR == nil { toast("센서값이 없어. Chrome 사이트 설정 → 동작 센서를 허용해줘", "w") } }, 1500)
+}
+// 터치 기기: 열자마자 바로 권한 요청. 브라우저가 탭 없이 거부하면 첫 터치 때 다시 요청
+func gyroAuto() {
+    if LS.get("gyOff") == "1" { return }
+    if !matchMedia("(pointer:coarse)") || !Motion.available { return }
+    gyroToggle()
+}
+func gyroCalibrate() { gyro.ready = false }
+/// document 'visibilitychange' 대응: 앱 생명주기에서 호출
+func gyroVisibility(_ hidden: Bool) { if !hidden { gyro.ready = false; gyro.p = 0; gyro.r = 0 } }
+struct InpState { var p: Double, r: Double, y: Double }
+func inp() -> InpState {
+    let useGyro = gyro.enabled
+    var r = InpState(p: ((kd("KeyS") || kd("ArrowDown")) ? 1 : 0) - ((kd("KeyW") || kd("ArrowUp")) ? 1 : 0), r: ((kd("KeyD") || kd("ArrowRight")) ? 1 : 0) - ((kd("KeyA") || kd("ArrowLeft")) ? 1 : 0), y: (kd("KeyE") ? 1 : 0) - (kd("KeyQ") ? 1 : 0))
+    if dr.on != 0 && cm != 2 { r.r += dr.x; r.p += dr.y }
+    if useGyro { r.p += gyro.p; r.r += gyro.r; r.y += gyro.y }
+    r.p = cl(r.p, -1, 1); r.r = cl(r.r, -1, 1); r.y = cl(r.y, -1, 1); return r
+}
+
+// 자세 계산: hd=방위(도, 0~360), pi=피치(rad), bk=뱅크(rad, 우측 +)
+let _af = V3(), _au = V3(), _ar = V3()
+struct AttState { var hd: Double, pi: Double, bk: Double }
+func att() -> AttState {
+    let f = _af.set(0, 0, -1).applyQuaternion(P.quaternion), u = _au.set(0, 1, 0).applyQuaternion(P.quaternion), r = _ar.set(1, 0, 0).applyQuaternion(P.quaternion)
+    return AttState(hd: jsMod(atan2(f.x, -f.z) * 57.2958 + 360, 360), pi: asin(cl(f.y, -1, 1)), bk: atan2(-r.y, u.y))
+}
+/* ===================== 상태/리셋 ===================== */
+var tto: TimerID? = nil
+func toast(_ t: String, _ k: String? = nil) {
+    let e = DOM("tt"); e.textContent = t; e.style["display"] = "block"
+    e.style["borderColor"] = k == "w" ? "#ffb020" : (k == "g" ? "#3ddc84" : "")
+    clearTimeout(tto); tto = setTimeout({ e.style["display"] = "none" }, 4200)
+}
+/* GPU/힙 리소스 해제: 제거된 루트들이 쓰던 geometry/material/texture 중 현재 장면(S)이 아직 쓰는 것은 남기고 나머지만 dispose */
+final class ResSet {
+    var g: [ObjectIdentifier: BufferGeometry] = [:], m: [ObjectIdentifier: Material] = [:], t: [ObjectIdentifier: Texture] = [:]
+}
+func matTextures(_ m: Material) -> [Texture] {
+    var r: [Texture?] = []
+    if let x = m as? MeshStandardMaterial { r = [x.map, x.emissiveMap, x.normalMap, x.bumpMap, x.roughnessMap, x.metalnessMap, x.aoMap, x.alphaMap, x.lightMap] }
+    else if let x = m as? MeshBasicMaterial { r = [x.map, x.lightMap, x.aoMap, x.alphaMap] }
+    else if let x = m as? SpriteMaterial { r = [x.map, x.alphaMap] }
+    else if let x = m as? PointsMaterial { r = [x.map, x.alphaMap] }
+    else if let x = m as? ShaderMaterial { for (_, u) in x.uniforms { if let t = u.texture { r.append(t) } } }
+    return r.compactMap { $0 }
+}
+func resCollect(_ r: Object3D, _ o: ResSet) {
+    r.traverse { n in
+        if let h = n as? GeometryHolder, let g = h.geometryRef { o.g[ObjectIdentifier(g)] = g }
+        var ms: [Material] = []
+        if let me = n as? Mesh { ms = me.materials } else if let po = n as? Points { ms = [po.material] } else if let li = n as? Line { ms = [li.material] } else if let sp = n as? Sprite { ms = [sp.material] }
+        for m in ms { o.m[ObjectIdentifier(m)] = m; for t in matTextures(m) { o.t[ObjectIdentifier(t)] = t } }
+    }
+}
+func resFree(_ roots: [Object3D?]) {
+    let a = ResSet(), u = ResSet()
+    for r in roots { if let r = r { resCollect(r, a) } }
+    resCollect(S, u)
+    for (k, x) in a.g where u.g[k] == nil { x.dispose() }
+    for (k, x) in a.m where u.m[k] == nil { x.dispose() }
+    for (k, x) in a.t where u.t[k] == nil { x.dispose() }
+}
+func reset(_ air: Bool) {
+    var _old: [Object3D?] = [P]
+    DB.forEach { _old.append($0.o) }; SWV.forEach { _old.append($0.m) }; if let pil = pil { _old.append(pil.o) }
+    foClear(); if P != nil { S.remove(P) }; DB.forEach { S.remove($0.o) }; DB.removeAll(); SWV.forEach { S.remove($0.m) }; SWV.removeAll()
+    PT.forEach { $0.life = 0; $0.s.visible = false }
+    if let q = pil { S.remove(q.o); pil = nil }
+    build(); resFree(_old)
+    apuReset(air); svcReset?(); ffReset()
+    let s = FlightState()
+    s.td = [0, 0]; s.roll = 0; s.sus = [0, 1, 2].map { _ in SusRec(0, 0) }; s.fuel = FMAX; s.fsys = FS != 0
+    s.pax = air && !CFG.free ? Double(jsRound((PXL + PXH) / 2)) : 0
+    s.bd = 0; s.bn = 0; s.fp = air ? 0 : 1; s.spl = 0; s.sp = 0; s.rev = 0; s.trim = 0; s.ias = air ? 125 : 0
+    s.v = V3(); s.thr = air ? 0.25 : 0; s.flap = air ? 0 : 1; s.gt = air ? 0 : 1; s.gd = air ? 0 : 1; s.brake = air ? 0 : 1
+    s.n1 = air ? [0.4, 0.4] : [0, 0]; s.fire = [0, 0]; s.cut = air ? [0, 0] : [1, 1]; s.edead = [0, 0]; s.bot = [2, 2]; s.ft = [0, 0]; s.wing = [1, 1]
+    s.gT = 0; s.gl = 0; s.gv = 0; s.tail = 1; s.dead = false; s.ej = false; s.air = air; s.assist = 1; s.ejArm = 0
+    s.ps = nil; s.sa = 0; s.stall = 0; s.wp = 0; s.wr = 0; s.wy = 0; s.hasTO = air ? 1 : 0; s.landed = nil; s.maxAlt = 0; s.sink = 0
+    s.tgt = CFG.free ? (CFG.dep + 1) % RW.count : CFG.dst; s.dep = CFG.dep
+    st = s
+    ap = AutoPilot(); ap.appr = 0; ap.vs = 0; ap.on = 0; ap.altT = 1300; ap.hdgT = 0; ap.spdT = 125; ap.i = 0
+    ctl = Ctl(); cm = 0
+    gearG.scale.y = 1; gearG.visible = !air
+    if air {
+        let d0 = RW[CFG.dep], a = RW[st.tgt], sx = d0.x + 150, sz = d0.z + 2000, dx = CFG.free ? 0 : a.x - sx, dz = CFG.free ? -1 : a.z - sz, brg = atan2(dx, -dz)
+        P.position.set(sx, 1300, sz); P.quaternion.setFromEuler(Euler(0, -brg, 0, .YXZ))
+        st.v.set(0, 0, -1).applyQuaternion(P.quaternion).multiplyScalar(135); ap.hdgT = Double(jsRound(brg * 57.2958 / 5)) * 5
+    } else {
+        let rw = RW[CFG.dep]
+        var g: Gate? = nil
+        if CFG.st == "gate" { let l = GS.filter { $0.i == CFG.dep }; let gi = Int(CFG.gate); g = gi >= 0 && gi < l.count ? l[gi] : nil }
+        if let g = g { P.position.set(g.x + g.ts * gpf().dl, rw.el + HG, g.z); P.quaternion.setFromEuler(Euler(0, g.yaw, 0, .YXZ)) }
+        else { P.position.set(rw.x, rw.el + HG, rw.z + rw.len / 2 - 70) }
+    }
+    cq.copy(P.quaternion); DOM("msg").style["display"] = "none"; routeSet()
+    let rwyReady = !air && !(CFG.st == "gate" && GS.contains { $0.i == CFG.dep }); if rwyReady { readyRwy() }
+    toast(air ? "공중 시작 — P로 오토파일럿, 상단 화살표가 목적지 방향" : (!rwyReady ? "게이트 대기: 승객이 타면 터그 트럭이 푸시백 → 유도로로 나가 활주로로" : "활주로 대기: 부팅·엔진 시동·이륙 설정 완료 — B 브레이크 해제 → R 스로틀"))
+}
+
+/* ===================== 고장/비상 ===================== */
+func detach(_ o: Object3D?, _ imp: V3, _ sec: Double? = nil) {
+    guard let o = o, o.visible else { return }
+    P.updateMatrixWorld(true); let wp = V3(), wq = QT(), ws = V3()
+    o.getWorldPosition(wp); o.getWorldQuaternion(wq); o.getWorldScale(ws); o.visible = false
+    let c = o.clone(true)
+    c.traverse { m in
+        if let me = m as? Mesh { me.material = me.material.clone(); if let col = matColor(me.material) { col.multiplyScalar(0.45) } }
+    }
+    c.visible = true; c.position.copy(wp); c.quaternion.copy(wq); c.scale.copy(ws); S.add(c)
+    let d = Debris(o: c, v: st.v.clone().add(imp.clone().applyQuaternion(P.quaternion)), w: rv(7), burn: 1, sec: (sec != nil && sec! != 0) ? sec! : 0.8)
+    d.t = 0; d.hit = 0; d.keep = 1; DB.append(d)
+}
+func matColor(_ m: Material) -> Color? {
+    if let x = m as? MeshStandardMaterial { return x.color }
+    if let x = m as? MeshBasicMaterial { return x.color }
+    if let x = m as? SpriteMaterial { return x.color }
+    if let x = m as? LineBasicMaterial { return x.color }
+    if let x = m as? PointsMaterial { return x.color }
+    return nil
+}
+@discardableResult func wpos(_ o: Object3D, _ out: V3) -> V3 { P.updateMatrixWorld(true); return o.getWorldPosition(out) }
+func fire(_ i: Int) {
+    if st.dead || ew(i) == 0 || st.edead[i] != 0 { return }
+    st.fire[i] = Swift.max(st.fire[i], 0.15); snd.alarm("warning"); toast("엔진" + String(i + 1) + " 화재! 핸들 당기기 → 소화제", "w")
+}
+func engPick(_ i: Int, _ wingOnly: Bool = false) -> Int {
+    var b = -1; var bx = -1.0
+    for (k, e) in engO.enumerated() {
+        if e.dead != 0 || e.es.dead != 0 || !(e.es.bw[i] > 0) || (wingOnly && e.es.mount != "wing") { continue }
+        let x = abs(e.es.x); if x > bx { bx = x; b = k }
+    }
+    return b
+}
+func engDrop(_ k: Int, _ v: V3) { let e = engO[k]; e.dead = 1; e.es.dead = 1; e.flame.visible = false; detach(e.g, v, 0.8) }
+func killEng(_ i: Int) {
+    if st.dead || st.edead[i] != 0 || ew(i) == 0 { return }
+    let k = engPick(i); if k < 0 { return }
+    let p = wpos(engO[k].g, T1.clone()); st.fire[i] = Swift.max(st.fire[i], 0.45); st.wy += i != 0 ? -0.35 : 0.35; st.wr += i != 0 ? -0.25 : 0.25
+    boom(p, 1.15, st.v); engDrop(k, V3(i != 0 ? 12 : -12, 6, 4)); engRecalc()
+    if !(EW[i] > 0) { st.edead[i] = 1; st.cut[i] = 1 } else { st.fire[i] = 0 }
+    snd.alarm("warning")
+    let none = !(EW[0] > 0 || EW[1] > 0)
+    toast(none ? "모든 엔진 정지! 무동력 활공 비상 착륙을 시도하세요" : "엔진 폭발! 남은 엔진으로 비상 비행", "w")
+}
+func killWing(_ i: Int) {
+    if st.dead || st.wing[i] == 0 { return }
+    st.wing[i] = 0; st.fire[i] = 0; let p = wpos(wingG[i], T1.clone()); boom(p, 1.55, st.v); detach(wingG[i], V3(i != 0 ? 16 : -16, 6, 6), 1.1); stump["w" + String(i)]!.visible = true
+    var k = engPick(i, true)
+    while k >= 0 { engDrop(k, V3(i != 0 ? 12 : -12, -5, 4)); k = engPick(i, true) }
+    engRecalc(); if !(EW[i] > 0) { st.edead[i] = 1; st.cut[i] = 1 }
+    st.wr += i != 0 ? -1.1 : 1.1; snd.alarm("warning"); toast((i != 0 ? "우측" : "좌측") + " 날개 파괴! 급격한 롤 — 비상탈출 고려", "w")
+}
+func killTail() {
+    if st.dead || st.tail == 0 { return }
+    st.tail = 0; let p = wpos(tailG, T1.clone()); boom(p, 1.45, st.v); detach(tailG, V3(0, 9, 14), 1); stump["t"]!.visible = true; st.wp -= 0.6; st.wy += rnd(-0.4, 0.4); snd.alarm("warning")
+    toast("꼬리날개 파괴! 피치·요 조종이 거의 안 먹는다", "w")
+}
+func handle(_ i: Int) {
+    if st.dead || st.cut[i] != 0 || ew(i) == 0 { return }
+    st.cut[i] = 1; if st.hnd == nil { st.hnd = [0, 0] }; st.hnd![i] = 1; toast("엔진" + String(i + 1) + " 연료 차단 — 소화제 사용 가능", "g")
+}
+func bottle(_ i: Int) {
+    if st.dead || ew(i) == 0 || (st.edead[i] != 0 && st.fire[i] == 0) { return }
+    if st.cut[i] == 0 { toast("먼저 엔진" + String(i + 1) + " 화재 핸들을 당겨!", "w"); return }
+    if st.bot[i] == 0 { toast("소화제가 비었다", "w"); return }
+    st.bot[i] -= 1
+    let p = wpos(engO[i].g, T1.clone())
+    for _ in 0..<30 { em(p, rv(8), rnd(0.6, 1.2), rnd(3, 6), 2) }
+    if st.fire[i] > 0 {
+        st.fire[i] -= 0.6 + rnd(0, 0.15)
+        if st.fire[i] <= 0.03 { st.fire[i] = 0; st.ft[i] = 0; toast("엔진" + String(i + 1) + " 화재 진압! 이제 한쪽 엔진으로 착륙", "g") }
+        else { toast("불길이 약해졌지만 계속 탄다 — 소화제 한 번 더", "w") }
+    } else { toast("소화제 방출 (화재 없음)") }
+}
+func chunks(_ c: V3, _ f0: Double = 1) {
+    let f = f0 != 0 ? f0 : 1
+    let mw = mat(0xe2e8f0), mb = mat(0x0369a1), mc = mat(0x262626)
+    let cs: [(BufferGeometry, Material, [Double])] = [
+        (CylinderGeometry(0.4, 1.4, 3.6, 10), mw, [0, 0, -7.5]), (CylinderGeometry(1.42, 1.42, 4.2, 10), mw, [0, 0.2, -2.5]),
+        (CylinderGeometry(1.42, 1.38, 4.4, 10), mb, [0, -0.1, 2.5]), (CylinderGeometry(1.35, 0.6, 4, 10), mw, [0, 0.1, 7.2]),
+        (BoxGeometry(2.4, 0.5, 2.8), mc, [-1.4, -0.5, 0]), (BoxGeometry(2.4, 0.5, 2.8), mc, [1.4, -0.5, 0])]
+    for (g, m, o) in cs {
+        let me = mesh(g, m); if g.type == "CylinderGeometry" { me.rotation.x = Double.pi / 2 }
+        let h = Group(); h.add(me); h.scale.setScalar(1.8); let off = V3(o[0], o[1], o[2]).multiplyScalar(1.8)
+        h.position.copy(c).add(off.clone().applyQuaternion(P.quaternion)); h.quaternion.copy(P.quaternion); S.add(h)
+        let rad = off.clone().normalize().add(V3(rnd(-0.4, 0.4), rnd(0, 0.8), rnd(-0.4, 0.4))).normalize().applyQuaternion(P.quaternion).multiplyScalar(rnd(14, 34) * f)
+        let d = Debris(o: h, v: st.v.clone().add(rad), w: rv(9), burn: 1, sec: 0.9); d.keep = 1; DB.append(d)
+    }
+}
+var crashGen = 0
+var crashSev: Double? = nil
+func crash(_ why: String) {
+    if st.dead { return }
+    st.dead = true; ap.on = 0; P.updateMatrixWorld(true); P.getWorldPosition(deathPos); wreck.copy(deathPos)
+    let spd = st.v.length(), sev = cl((spd - 18) / 55, 0, 1); crashGen += 1; let gen = crashGen; crashSev = sev
+    func T(_ ms: Double, _ f: @escaping () -> Void) { setTimeout({ if crashGen != gen { return }; f() }, ms) }
+    boom(deathPos, 1.2 + 1.4 * sev, st.v); gearG.visible = false; stump.values.forEach { $0.visible = false }
+    // 충격 순서: 기어 → 날개 → 엔진 → 꼬리 → 동체 파편 (저속이면 동체가 대부분 남는다)
+    for i in 0..<2 {
+        let fi = Double(i)
+        if st.wing[i] != 0 && sev > 0.15 { T(120 + fi * 280) { detach(wingG[i], V3(i != 0 ? 22 : -22, 8, 4).multiplyScalar(0.4 + 0.6 * sev), 1.1); boom(wpos(wingG[i], V3()), 0.7, st.v) } }
+        if st.edead[i] == 0 { T(300 + fi * 260) { detach(engO[i].g, V3(i != 0 ? 15 : -15, -6, 8).multiplyScalar(0.4 + 0.6 * sev), 0.9) } }
+    }
+    if st.tail != 0 && sev > 0.4 { T(900) { detach(tailG, V3(0, 14, 18).multiplyScalar(0.5 + 0.5 * sev), 1) } }
+    if sev > 0.3 { T(1100) { chunks(deathPos, 0.35 + 0.65 * sev) } }
+    T(250) { wreckGo() }
+    DOM("cp").style["display"] = "none"
+    setTimeout({ if pil == nil { msg("추락", "원인: " + why, "r") } }, 1700); if pil != nil { toast("기체 추락 — 조종사는 이미 탈출했다", "w") } else { toast("기체 파괴: " + why, "w") }
+}
+func msg(_ h: String, _ t: String, _ tone: String? = nil, _ sink: Bool = false) {
+    DOM("mh").textContent = h; DOM("mh").style["color"] = tone == "r" ? "#ff6b60" : tone == "y" ? "#ffb020" : "#3ddc84"; DOM("mt").textContent = t
+    let ok = (st.wing[0] != 0 ? 1 : 0) + (st.wing[1] != 0 ? 1 : 0) + (st.tail != 0 ? 1 : 0) + (st.edead[0] == 0 ? 1 : 0) + (st.edead[1] == 0 ? 1 : 0) + (st.dead ? 0 : 1)
+    DOM("s1").textContent = String(Int(st.sink * 196.85)) + " fpm"; DOM("s2").textContent = jsNumberString(jsRound(st.maxAlt * 3.281)) + " ft"
+    DOM("s3").textContent = st.dead ? "완전 파괴" : ok == 6 ? "100% 정상" : jsNumberString(jsRound(Double(ok) / 6 * 100)) + "% 가동"; DOM("msg").style["display"] = "flex"
+}
+
+/* ===== 잔해 · 소방차 ===== */
+var FFT: [Object3D] = []
+final class WFT { var i = 0.0 }
+let WF = WFT(), ZERO2 = V3()
+final class FFTruck { var g: Object3D, sx: Double, sz: Double, ex: Double, ez: Double, T: Double, ar: Double
+    init(_ g: Object3D, _ sx: Double, _ sz: Double, _ ex: Double, _ ez: Double, _ T: Double) { self.g = g; self.sx = sx; self.sz = sz; self.ex = ex; self.ez = ez; self.T = T; ar = 0 } }
+final class FFSt { var on = 0.0, t = 0.0, mode = "", tg = V3(), ex = 0.0, et = 0.0, tr: [FFTruck] = [] }
+var FFS = FFSt()
+var ffCD = 0.0
+func wreckGo() {
+    fus.traverse { m in
+        if let me = m as? Mesh, me.materials.count == 1, let _ = matColor(me.material) { me.material = me.material.clone(); matColor(me.material)!.multiplyScalar(0.28) }
+    }
+    let bm = mat(0x2a2623)
+    let KN = Int(jsRound(5 + 9 * (crashSev == nil ? 1 : crashSev!)))
+    for k in 0..<KN {
+        let h = Group(), o = mesh(BoxGeometry(rnd(0.4, 2.2), rnd(0.15, 0.5), rnd(0.6, 2.8)), k % 3 != 0 ? bm : mat(0xcfd6dc)); h.add(o)
+        h.position.copy(deathPos).add(V3(rnd(-3, 3), rnd(0, 3), rnd(-3, 3))); S.add(h)
+        let d = Debris(o: h, v: st.v.clone().multiplyScalar(0.5).add(rv(16)).add(V3(0, rnd(4, 16), 0)), w: rv(10), burn: Double(k % 2), sec: 0.5); d.keep = 1; DB.append(d)
+    }
+    for t in [400.0, 900, 1600, 2600] { setTimeout({ boom(deathPos.clone().add(rv(6)), 1.1, ZERO2) }, t) }
+    WF.i = 1; setTimeout({ ffCall(deathPos.clone(), "wreck") }, 1200)
+}
+func ffMk() -> Object3D {
+    let g = Group(), V = VK, rd = V.paint(0xc81e1e)
+    V.chassis(g, 2.4, -3.2, 3.8, 0.78); V.cab(g, 2.3, -3.7, -1.9, 0.95, 1.4, 0xc81e1e)
+    for z in [-2.8, 1.7, 2.95] { for x in [-1.08, 1.08] { V.wheel(g, x, z, 0.48, 0.34) } }
+    V.cyl(g, 1.0, 5, rd, 0, 1.9, 1.4, "z", 20); V.box(g, 0.5, 0.3, 3, V.chr, 0, 3.1, 1.4); V.rod(g, [0, 3.1, -0.6], [0, 3.7, -1.6], 0.12, V.dk); V.beacon(g, 0, 2.6, -2.6)
+    g.visible = false; S.add(g); return g
+}
+func ffCall(_ tg: V3, _ mode: String) {
+    if FFS.on != 0 { return }
+    let f = STN.fire.sorted { hypot($0.x - tg.x, $0.z - tg.z, 0) < hypot($1.x - tg.x, $1.z - tg.z, 0) }
+    let F = FFSt(); F.on = 1; F.t = 0; F.mode = mode; F.tg = tg.clone(); F.ex = 0; F.et = 0
+    F.tr = [0, 1, 2].map { i in
+        let g: Object3D
+        if i < FFT.count { g = FFT[i] } else { g = ffMk(); FFT.append(g) }
+        let s: StnPt? = f.isEmpty ? nil : f[i % Swift.max(1, f.count)], a = Double(i) * 2.1 + 0.5, R0 = mode == "eng" ? 36.0 : 48.0
+        let sx = s != nil ? s!.x : tg.x + 500, sz = s != nil ? s!.z : tg.z + 500
+        return FFTruck(g, sx, sz, tg.x + cos(a) * R0, tg.z + sin(a) * R0, cl(hypot(sx - tg.x, sz - tg.z, 0) / 16, 8, 45))
+    }
+    FFS = F; toast("소방차 출동!", "g")
+}
+func ffReset() { FFS = FFSt(); FFT.forEach { $0.visible = false }; WF.i = 0; ffCD = 0 }
+func ffTick(_ dt: Double) {
+    guard let st = st else { return }
+    if WF.i > 0 && st.dead {
+        WF.i = Swift.max(0, WF.i - dt / 300); let f = WF.i
+        if random() < 0.6 * f { em(deathPos.clone().add(rv(5)), V3(rnd(-1, 1), rnd(3, 7), rnd(-1, 1)), rnd(0.8, 1.4), rnd(6, 12) * (0.5 + f), 1) }
+        if random() < 0.5 * f { em(deathPos.clone().add(rv(5)), V3(0, rnd(4, 8), 0), rnd(3, 6), rnd(10, 20), 0) }
+    }
+    if FFS.on == 0 {
+        if !st.dead && !st.air && (st.fire[0] > 0 || st.fire[1] > 0) && st.v.length() < 12 { ffCD += dt; if ffCD > 3 { ffCD = 0; ffCall(P.position, "eng") } } else { ffCD = 0 }
+        return
+    }
+    let F = FFS, eng = F.mode == "eng"
+    if eng { if st.dead || st.air || st.v.length() > 14 { FFS = FFSt(); FFT.forEach { $0.visible = false }; return }; F.tg.copy(P.position) }
+    F.t += dt; var n = 0.0
+    for o in F.tr {
+        let g = o.g, a = Swift.min(1, F.t / o.T), e = a * a * (3 - 2 * a), x = o.sx + (o.ex - o.sx) * e, z = o.sz + (o.ez - o.sz) * e
+        g.visible = true; g.position.set(x, Swift.max(0, terrain(x, z)) + 0.1, z)
+        if a < 1 { g.rotation.y = atan2(-(o.ex - o.sx), -(o.ez - o.sz)) }
+        else {
+            g.rotation.y = atan2(-(F.tg.x - x), -(F.tg.z - z)); o.ar = 1; n += 1; g.updateMatrixWorld(true)
+            let tp = g.localToWorld(V3(0, 3.7, -1.6)), v = V3(F.tg.x - tp.x, 0, F.tg.z - tp.z).multiplyScalar(1 / 0.9)
+            v.y = (F.tg.y != 0 ? F.tg.y : P.position.y) - tp.y + 4.4
+            if F.ex == 0 { for _ in 0..<3 { em(tp, v.clone().add(rv(1.2)), 0.9, 1.3, 3, 9.8) } }
+        }
+        VK.roll(g); VK.blink()
+    }
+    if n != 0 && F.ex == 0 {
+        var out = false
+        if eng { for i in 0..<2 { if st.fire[i] > 0 { st.fire[i] = Swift.max(0, st.fire[i] - dt * 0.07 * n); st.ft[i] = 0; if st.fire[i] <= 0.02 { st.fire[i] = 0 } } }; out = st.fire[0] <= 0 && st.fire[1] <= 0 }
+        else { WF.i = Swift.max(0, WF.i - dt * 0.06 * n); out = WF.i <= 0 }
+        if out { F.ex = 1; toast("소방차가 화재를 진압했다", "g") }
+    }
+    if F.ex != 0 { F.et += dt; if F.et > 9 { FFT.forEach { $0.visible = false }; FFS = FFSt() } }
+}
