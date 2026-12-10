@@ -745,7 +745,9 @@ let SKY: [SkyK] = [
     SkyK([0.1, 0.17, 0.38], [0.52, 0.42, 0.55], [0.91, 0.64, 0.48], [1, 0.5, 0.22], [0.72, 0.17, 0.45], 0.3, [1500, 260, 900]),
     SkyK([0.005, 0.01, 0.04], [0.02, 0.04, 0.1], [0.043, 0.082, 0.15], [0.35, 0.4, 0.6], [-0.4, 0.55, 0.3], 1, [-300, 600, 200])]
 func domeV(_ k: String) -> Vector3 { return domeU[k]!.vec3! }
-func setSky(_ t: Int) {
+var setSkyHook: (Int) -> Void = { setSkyBase($0) }
+func setSky(_ t: Int) { setSkyHook(t) }
+func setSkyBase(_ t: Int) {
     let k = SKY[t]
     domeV("top").set(k.top[0], k.top[1], k.top[2]); domeV("mid").set(k.mid[0], k.mid[1], k.mid[2]); domeV("hor").set(k.hor[0], k.hor[1], k.hor[2]); domeV("sunCol").set(k.sc[0], k.sc[1], k.sc[2]); domeV("sun").set(k.sun[0], k.sun[1], k.sun[2]); domeU["night"]!.value = k.n
     SUND.set(k.sun[0], k.sun[1], k.sun[2]).normalize(); sunL.position.copy(SUND).multiplyScalar(1800)
@@ -761,14 +763,18 @@ func planeEnv(_ k: Int) {
         }
     }
 }
-func sky() {
+var skyHook: () -> Void = { skyBase() }
+func sky() { skyHook() }
+func skyBase() {
     tod = (tod + 1) % 3; SKT.real = 0; NI = [0, 0.4, 1][tod]
     for m in cityM { (m as! MeshStandardMaterial).emissiveIntensity = [0, 0.35, 1][tod] }
     planeEnv(tod)
     let f = [0xc4e2f5, 0xe8a47a, 0x0b1526][tod]; S.fog!.color.setHex(f); (S.background as! Color).setHex(f); setSky(tod); cloudTint(tod)
     sunL.intensity = [2.15, 1.3, 0.12][tod]; hemi.intensity = [0.7, 0.45, 0.12][tod]; R.toneMappingExposure = [1.12, 1, 0.8][tod]; sunL.color.setHex([0xfff3dc, 0xff9a55, 0x8fa8ff][tod])
 }
-func skyTime(_ h0: Double) {
+var skyTimeHook: (Double) -> Void = { skyTimeBase($0) }
+func skyTime(_ h0: Double) { skyTimeHook(h0) }
+func skyTimeBase(_ h0: Double) {
     let h = jsMod(jsMod(h0, 24) + 24, 24); SKT.h = h; let a = Double.pi * (h - 6) / 12, e = sin(a); var w: [Double]
     if e > 0.35 { w = [1, 0, 0] } else if e > 0 { w = [e / 0.35, 1 - e / 0.35, 0] } else if e > -0.2 { w = [0, 1 + e / 0.2, -e / 0.2] } else { w = [0, 0, 1] }
     func mx(_ f: String) -> [Double] { return [0, 1, 2].map { j in SKY[0].arr(f)[j] * w[0] + SKY[1].arr(f)[j] * w[1] + SKY[2].arr(f)[j] * w[2] } }

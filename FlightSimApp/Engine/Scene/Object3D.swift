@@ -192,6 +192,8 @@ class Object3D {
         if updateChildren { for c in children { if c.matrixWorldAutoUpdate { c.updateWorldMatrix(false, true) } } }
     }
     func raycast(_ raycaster: Raycaster, _ intersects: inout [Intersection]) {}
+    /// three.js Object3D.copy
+    @discardableResult func copy(_ s: Object3D, _ recursive: Bool = true) -> Object3D { copyBase(from: s, recursive: recursive); return self }
     /// 하위 클래스가 복제 시 호출하는 공용 복사
     func copyBase(from s: Object3D, recursive: Bool) {
         name = s.name; up.copy(s.up)

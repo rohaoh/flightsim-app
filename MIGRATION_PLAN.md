@@ -134,23 +134,23 @@ FlightSimApp/
 | `js/ext/88-navfix.js` | `Ext/NavFix.swift` | 완료 |
 | `js/ext/88-net-more.js` | `Ext/NetMore.swift` | 완료 |
 | `js/ext/88-windtunnel.js` | `Ext/WindTunnel.swift` (WT.init → `WT.initStage`, 워커 → 백그라운드 큐) | 완료 |
-| `js/ext/89-flightsave.js` | `Ext/Flightsave.swift` |  |
-| `js/ext/89-helpfind.js` | `Ext/Helpfind.swift` |  |
-| `js/ext/89-viewwarm.js` | `Ext/Viewwarm.swift` |  |
+| `js/ext/89-flightsave.js` | `Ext/Flightsave.swift` | 완료 |
+| `js/ext/89-helpfind.js` | `Ext/Helpfind.swift` | 완료 |
+| `js/ext/89-viewwarm.js` | `Ext/Viewwarm.swift` | 완료 |
 | `js/ext/90-apconfig.js` | `Ext/Apconfig.swift` (`ext90ap_initApconfig()`) | 완료 |
 | `js/ext/90-terrain.js` | `Ext/Terrain.swift` (`ext90t_initTerrain()`) | 완료 |
 | `js/ext/91-flightphys.js` | `Ext/Flightphys.swift` | 완료 |
-| `js/ext/92-ocean.js` | `Ext/Ocean.swift` |  |
-| `js/ext/93-sky.js` | `Ext/Sky.swift` |  |
-| `js/ext/94-ground.js` | `Ext/Ground.swift` |  |
+| `js/ext/92-ocean.js` | `Ext/Ocean.swift` | 완료 |
+| `js/ext/93-sky.js` | `Ext/Sky.swift` | 완료 |
+| `js/ext/94-ground.js` | `Ext/Ground.swift` | 완료 |
 | `js/ext/95-post.js` | `Ext/Post.swift` |  |
-| `js/ext/96-worldext.js` | `Ext/Worldext.swift` |  |
-| `js/ext/96b-windsock.js` | `Ext/Windsock.swift` |  |
+| `js/ext/96-worldext.js` | `Ext/Worldext.swift` | 완료 |
+| `js/ext/96b-windsock.js` | `Ext/Windsock.swift` | 완료 |
 | `js/ext/97-cockpitview.js` | `Ext/Cockpitview.swift` |  |
-| `js/ext/97-vaportrail.js` | `Ext/Vaportrail.swift` |  |
-| `js/ext/97b-wingvortex.js` | `Ext/Wingvortex.swift` |  |
-| `js/ext/97c-lensflare.js` | `Ext/Lensflare.swift` |  |
-| `js/ext/97d-wetrunway.js` | `Ext/Wetrunway.swift` |  |
+| `js/ext/97-vaportrail.js` | `Ext/Vaportrail.swift` | 완료 |
+| `js/ext/97b-wingvortex.js` | `Ext/Wingvortex.swift` | 완료 |
+| `js/ext/97c-lensflare.js` | `Ext/Lensflare.swift` | 완료 |
+| `js/ext/97d-wetrunway.js` | `Ext/Wetrunway.swift` | 완료 |
 | `js/ext/98-runway.js` | `Ext/Runway.swift` |  |
 | `js/ext/99-a320.js` | `Ext/A320.swift` |  |
 | `js/ext/99b-a320ck.js` | `Ext/A320ck.swift` |  |

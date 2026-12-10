@@ -316,7 +316,9 @@ func axf(_ rw: Rwy, _ x: Double) -> Double {
     let u = (x - rw.x) * rw.ts
     return u > 0 ? Swift.max(0, u - 620 - rw.xr) : -u
 }
-func terrain(_ x: Double, _ z: Double) -> Double {
+var terrainHook: (Double, Double) -> Double = { terrainBase($0, $1) }
+func terrain(_ x: Double, _ z: Double) -> Double { return terrainHook(x, z) }
+func terrainBase(_ x: Double, _ z: Double) -> Double {
     _ = _worldInit
     var h = -6.0
     do { let d = cityD(x, z); if d < 150 { h = -6 + 9.5 * (1 - d / 150) } }

@@ -21,6 +21,10 @@ class Camera: Object3D {
         return t.set(-e[8], -e[9], -e[10]).normalize()
     }
     func updateProjectionMatrix() {}
+    override func copyBase(from s: Object3D, recursive: Bool) {
+        super.copyBase(from: s, recursive: recursive)
+        if let c = s as? Camera { matrixWorldInverse.copy(c.matrixWorldInverse); projectionMatrix.copy(c.projectionMatrix); projectionMatrixInverse.copy(c.projectionMatrixInverse) }
+    }
 }
 
 final class PerspectiveCamera: Camera {
