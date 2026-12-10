@@ -8,7 +8,7 @@
 import Foundation
 
 /// window.RWWET
-final class RwWetT { var value = 0.0 }
+final class RwWetT { let u = UniformValue(0.0); var value: Double { get { return u.number } set { u.number = newValue } } }
 var RWWET = RwWetT()
 
 func ext97d_initWetRunway() {

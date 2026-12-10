@@ -146,13 +146,13 @@ FlightSimApp/
 | `js/ext/95-post.js` | `Ext/Post.swift` |  |
 | `js/ext/96-worldext.js` | `Ext/Worldext.swift` | 완료 |
 | `js/ext/96b-windsock.js` | `Ext/Windsock.swift` | 완료 |
-| `js/ext/97-cockpitview.js` | `Ext/Cockpitview.swift` |  |
+| `js/ext/97-cockpitview.js` | `Ext/Cockpitview.swift` | 완료 |
 | `js/ext/97-vaportrail.js` | `Ext/Vaportrail.swift` | 완료 |
 | `js/ext/97b-wingvortex.js` | `Ext/Wingvortex.swift` | 완료 |
 | `js/ext/97c-lensflare.js` | `Ext/Lensflare.swift` | 완료 |
 | `js/ext/97d-wetrunway.js` | `Ext/Wetrunway.swift` | 완료 |
-| `js/ext/98-runway.js` | `Ext/Runway.swift` |  |
-| `js/ext/99-a320.js` | `Ext/A320.swift` |  |
+| `js/ext/98-runway.js` | `Ext/Runway.swift` | 완료 |
+| `js/ext/99-a320.js` | `Ext/A320.swift`, `Ext/A320b.swift`, `Ext/A320c.swift` | 완료 |
 | `js/ext/99b-a320ck.js` | `Ext/A320ck.swift` |  |
 | `js/ext/99c-views.js` | `Ext/Views.swift` |  |
 | `js/ext/99d-smooth.js` | `Ext/Smooth.swift` |  |
