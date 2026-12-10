@@ -1247,7 +1247,9 @@ final class TugReturn {
     var D: Double, t = 0.0, ph = 0, open = 0.0
     init(g: Gate, A: V3, C: V3, B: V3, D: Double) { self.g = g; self.A = A; self.C = C; self.B = B; self.D = D }
 }
-func pbReq() {
+var pbReqHook: () -> Void = { pbReqBase() }
+func pbReq() { pbReqHook() }
+func pbReqBase() {
     guard let st = st, !st.dead, !st.air, st.pb == nil else { return }
     if CLN.ph >= 0 && CLN.ph != 4 { toast(CLN.ph == 5 ? "청소 차량이 연결돼 있어요 — \"모든 연결 해제\" 후 푸시백하세요" : "청소팀이 작업 중이에요 — 끝날 때까지 기다려요", "w"); return }
     if let sx = SVX, !(svcLeaving(sx.cat) && svcLeaving(sx.bag)) { toast("케이터링·수하물 차량이 작업·연결 중이에요 — \"모든 연결 해제\"를 먼저 누르세요", "w"); return }
@@ -1261,7 +1263,9 @@ func pbReq() {
     if !CFG.free && st.pax != 0 { pf = apD(st.dep == nil ? CFG.dep : st.dep!).big ? 350 : 150; MONEY -= pf; LED.svc += pf; sv() }
     toast("터그 트럭 호출 — 푸시백 준비" + (pf != 0 ? " · 서비스료 -$" + toLocale(pf) : ""), "g")
 }
-func gateTick(_ dt: Double) {
+var gateTickHook: (Double) -> Void = { dt in gateTickBase(dt) }
+func gateTick(_ dt: Double) { gateTickHook(dt) }
+func gateTickBase(_ dt: Double) {
     hoodTick(dt)
     guard let st = st else { return }
     let p = P.position, V = st.v, gp = gpf(), dl = gp.dl, ngd: Double = (st.ngd != nil && st.ngd! != 0) ? st.ngd! : gp.ng

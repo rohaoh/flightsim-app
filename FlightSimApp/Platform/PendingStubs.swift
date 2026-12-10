@@ -30,3 +30,11 @@ var MCDUX: MCDUXProto? = nil
 // ---- 84-cabin 이 쓰는 후속 모듈 전방 참조 (87-groundwalk / 83~88 net 변환 시 제거) ----
 /// window.NET && NET.mode==='guest' && NET.G && NET.G.on  (net 모듈 변환 시 설정)
 var NETGuestOn: () -> Bool = { false }
+
+// ---- 81-net-mirror 가 쓰는 후속 net 모듈 전방 참조 (85-net-ctl / 87-net-migrate 변환 시 제거) ----
+/// NET.HO && NET.HO.me  (85-net-ctl)
+var NETHOme: () -> Bool = { false }
+/// window.NETM 의 quiet()/canFail()/note()  (87-net-migrate)
+var NETMquiet: () -> Bool = { false }
+var NETMcanFail: () -> Bool = { false }
+var NETMnote: () -> String = { "" }

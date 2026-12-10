@@ -693,7 +693,9 @@ func matColor(_ m: Material) -> Color? {
     return nil
 }
 @discardableResult func wpos(_ o: Object3D, _ out: V3) -> V3 { P.updateMatrixWorld(true); return o.getWorldPosition(out) }
-func fire(_ i: Int) {
+var fireHook: (Int) -> Void = { i in fireBase(i) }
+func fire(_ i: Int) { fireHook(i) }
+func fireBase(_ i: Int) {
     if st.dead || ew(i) == 0 || st.edead[i] != 0 { return }
     st.fire[i] = Swift.max(st.fire[i], 0.15); snd.alarm("warning"); toast("엔진" + String(i + 1) + " 화재! 핸들 당기기 → 소화제", "w")
 }
@@ -706,7 +708,9 @@ func engPick(_ i: Int, _ wingOnly: Bool = false) -> Int {
     return b
 }
 func engDrop(_ k: Int, _ v: V3) { let e = engO[k]; e.dead = 1; e.es.dead = 1; e.flame.visible = false; detach(e.g, v, 0.8) }
-func killEng(_ i: Int) {
+var killEngHook: (Int) -> Void = { i in killEngBase(i) }
+func killEng(_ i: Int) { killEngHook(i) }
+func killEngBase(_ i: Int) {
     if st.dead || st.edead[i] != 0 || ew(i) == 0 { return }
     let k = engPick(i); if k < 0 { return }
     let p = wpos(engO[k].g, T1.clone()); st.fire[i] = Swift.max(st.fire[i], 0.45); st.wy += i != 0 ? -0.35 : 0.35; st.wr += i != 0 ? -0.25 : 0.25
@@ -716,7 +720,9 @@ func killEng(_ i: Int) {
     let none = !(EW[0] > 0 || EW[1] > 0)
     toast(none ? "모든 엔진 정지! 무동력 활공 비상 착륙을 시도하세요" : "엔진 폭발! 남은 엔진으로 비상 비행", "w")
 }
-func killWing(_ i: Int) {
+var killWingHook: (Int) -> Void = { i in killWingBase(i) }
+func killWing(_ i: Int) { killWingHook(i) }
+func killWingBase(_ i: Int) {
     if st.dead || st.wing[i] == 0 { return }
     st.wing[i] = 0; st.fire[i] = 0; let p = wpos(wingG[i], T1.clone()); boom(p, 1.55, st.v); detach(wingG[i], V3(i != 0 ? 16 : -16, 6, 6), 1.1); stump["w" + String(i)]!.visible = true
     var k = engPick(i, true)
@@ -724,16 +730,22 @@ func killWing(_ i: Int) {
     engRecalc(); if !(EW[i] > 0) { st.edead[i] = 1; st.cut[i] = 1 }
     st.wr += i != 0 ? -1.1 : 1.1; snd.alarm("warning"); toast((i != 0 ? "우측" : "좌측") + " 날개 파괴! 급격한 롤 — 비상탈출 고려", "w")
 }
-func killTail() {
+var killTailHook: () -> Void = { killTailBase() }
+func killTail() { killTailHook() }
+func killTailBase() {
     if st.dead || st.tail == 0 { return }
     st.tail = 0; let p = wpos(tailG, T1.clone()); boom(p, 1.45, st.v); detach(tailG, V3(0, 9, 14), 1); stump["t"]!.visible = true; st.wp -= 0.6; st.wy += rnd(-0.4, 0.4); snd.alarm("warning")
     toast("꼬리날개 파괴! 피치·요 조종이 거의 안 먹는다", "w")
 }
-func handle(_ i: Int) {
+var handleHook: (Int) -> Void = { i in handleBase(i) }
+func handle(_ i: Int) { handleHook(i) }
+func handleBase(_ i: Int) {
     if st.dead || st.cut[i] != 0 || ew(i) == 0 { return }
     st.cut[i] = 1; if st.hnd == nil { st.hnd = [0, 0] }; st.hnd![i] = 1; toast("엔진" + String(i + 1) + " 연료 차단 — 소화제 사용 가능", "g")
 }
-func bottle(_ i: Int) {
+var bottleHook: (Int) -> Void = { i in bottleBase(i) }
+func bottle(_ i: Int) { bottleHook(i) }
+func bottleBase(_ i: Int) {
     if st.dead || ew(i) == 0 || (st.edead[i] != 0 && st.fire[i] == 0) { return }
     if st.cut[i] == 0 { toast("먼저 엔진" + String(i + 1) + " 화재 핸들을 당겨!", "w"); return }
     if st.bot[i] == 0 { toast("소화제가 비었다", "w"); return }

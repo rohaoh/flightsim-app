@@ -48,7 +48,9 @@ func core09_initAsysButton() {
     }
 }
 var svxTick: ((Double) -> Void)? = nil
-func svcOps(_ dt: Double) {
+var svcOpsHook: (Double) -> Void = { dt in svcOpsBase(dt) }
+func svcOps(_ dt: Double) { svcOpsHook(dt) }
+func svcOpsBase(_ dt: Double) {
     if st == nil { return }
     autoSys(dt); paxWin(dt)
     WOPU.value = CABIN.max != 0 ? Swift.min(1, jsD(WOPU.value) + dt / 10) : 0.0; obsScan(); acDoorTick(dt); crtTick(dt); pplTick(dt); vehReset()

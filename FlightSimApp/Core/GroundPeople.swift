@@ -495,7 +495,9 @@ func foHose(_ t: Double) {
     let fl = FO!.ph == 2; FNG!.visible = fl; if fl { FNG!.scale.setScalar(0.7 + 0.2 * sin(t * 0.012)) }
     FHM.emissive.setHex(fl ? 0xfb923c : 0); FHM.emissiveIntensity = fl ? 0.12 + 0.08 * sin(t * 0.01) : 0
 }
-func fuelOps(_ dt: Double) {
+var fuelOpsHook: (Double) -> Void = { dt in fuelOpsBase(dt) }
+func fuelOps(_ dt: Double) { fuelOpsHook(dt) }
+func fuelOpsBase(_ dt: Double) {
     guard let st = st, !st.dead, !st.ej, !st.air else { if FO != nil { foClear() }; return }
     let p = P.position, V = st.v, now = performanceNow()
     if FO != nil && !st.fsys && FO!.ph < 3 { foAbort("연료 시스템이 꺼져서 보급을 중단했어요") }

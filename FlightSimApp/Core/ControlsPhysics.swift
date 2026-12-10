@@ -2,7 +2,9 @@
 import Foundation
 
 /* ===================== 조작 ===================== */
-func gear() {
+var gearHook: () -> Void = { gearBase() }
+func gear() { gearHook() }
+func gearBase() {
     if st.dead || st.ej { return }
     if st.gt != 0 && !st.air { toast("지상에서는 기어를 올릴 수 없다", "w"); return }
     st.gt = Double(Int(st.gt) ^ 1); snd.gear(); toast(st.gt != 0 ? "기어 내림" : "기어 올림")
@@ -253,7 +255,9 @@ func splStep(_ d: Int) {
     if Double(n) == st.spl { toast("에어브레이크 " + SPLN[n] + (d > 0 ? " — 최대" : " — 이미 수납")); return }
     st.spl = Double(n); toast("에어브레이크 " + SPLN[n])
 }
-func spl() { if st.dead { return }; st.spl = Double((Int(st.spl) + 1) % 4); toast("에어브레이크 " + SPLN[Int(st.spl)]) }
+var splHook: () -> Void = { splBase() }
+func spl() { splHook() }
+func splBase() { if st.dead { return }; st.spl = Double((Int(st.spl) + 1) % 4); toast("에어브레이크 " + SPLN[Int(st.spl)]) }
 func rev() { if st.air { toast("역추진은 지상에서만", "w"); return }; st.rev = Double(Int(st.rev) ^ 1); toast("역추진 " + (st.rev != 0 ? "ON (스로틀로 세기 조절)" : "OFF")) }
 func trm(_ d: Double) { st.trim = cl(st.trim + d, -0.4, 0.4) }
 
@@ -600,7 +604,9 @@ func apuTick(_ dt: Double) {
     else { APU.as = 0; APU.n = Swift.max(0, APU.n - dt / 7) }
     if APU.am == 0 && APU.n <= 0 { APU.bl = 0; APU.ag = 0 }
 }
-func engSet(_ i: Int, _ on: Bool) {
+var engSetHook: (Int, Bool) -> Void = { i, on in engSetBase(i, on) }
+func engSet(_ i: Int, _ on: Bool) { engSetHook(i, on) }
+func engSetBase(_ i: Int, _ on: Bool) {
     if ENBK[i] == 0 { return }
     if ew(i) == 0 || st.edead[i] != 0 { toast("엔진" + String(i + 1) + " 파손 — 사용 불가", "w"); return }
     if st.man == nil { st.man = [0, 0] }; st.man![i] = on ? 0 : 1; if on && st.hnd != nil { st.hnd![i] = 0 }
@@ -613,11 +619,15 @@ func engSet(_ i: Int, _ on: Bool) {
         st.cut[i] = 0; toast("엔진" + String(i + 1) + " 시동", "g")
     } else { st.cut[i] = 1; toast("엔진" + String(i + 1) + " 정지") }
 }
-func engT(_ i: Int) {
+var engTHook: (Int) -> Void = { i in engTBase(i) }
+func engT(_ i: Int) { engTHook(i) }
+func engTBase(_ i: Int) {
     if st.dead || st.ej { return }
     if i < 2 { engSet(i, st.cut[i] != 0) } else { let on = st.cut[0] != 0 && st.cut[1] != 0; engSet(0, on); engSet(1, on) }
 }
-func fuelT() {
+var fuelTHook: () -> Void = { fuelTBase() }
+func fuelT() { fuelTHook() }
+func fuelTBase() {
     if st.dead { return }
     st.fsys = !st.fsys; FS = st.fsys ? 1 : 0; toast(st.fsys ? "연료 시스템 ON — 연료 소모 · 연료 구역(주황 기둥)에서 충전" : "연료 시스템 OFF — 연료 무한", st.fsys ? "g" : "w")
 }
@@ -776,13 +786,19 @@ func skyHr(_ d: Double) {
 var brkHook: () -> Void = { brkBase() }
 func brk() { brkHook() }
 func brkBase() { st.brake = Double(Int(st.brake) ^ 1) }
-func asst() { st.assist = Double(Int(st.assist) ^ 1); toast("안정화 보조 " + (st.assist != 0 ? "ON" : "OFF")) }
+var asstHook: () -> Void = { asstBase() }
+func asst() { asstHook() }
+func asstBase() { st.assist = Double(Int(st.assist) ^ 1); toast("안정화 보조 " + (st.assist != 0 ? "ON" : "OFF")) }
 func camN() {
     if fc != 0 { fcT(); return }
     cm = Double((Int(cm) + 1) % 3); toast(["3인칭 추적", "조종석", "궤도 (자이로=기체 조종, 드래그=시점 회전)"][Int(cm)])
 }
-func apOff(_ m: String) { ap.on = 0; ap.appr = 0; ap.nav = 0; ap.gy = 0; gyro.ready = false; toast(m, "w") }
-func apT() {
+var apOffHook: (String) -> Void = { m in apOffBase(m) }
+func apOff(_ m: String) { apOffHook(m) }
+func apOffBase(_ m: String) { ap.on = 0; ap.appr = 0; ap.nav = 0; ap.gy = 0; gyro.ready = false; toast(m, "w") }
+var apTHook: () -> Void = { apTBase() }
+func apT() { apTHook() }
+func apTBase() {
     if st.dead || st.ej { return }
     if ap.on == 0 && !st.air { toast("오토파일럿은 이륙 후에만 켤 수 있다", "w"); return }
     ap.on = Double(Int(ap.on) ^ 1); ap.appr = 0; ap.nav = 0; ap.gy = 0; st.ps = nil; st.sa = 0; if ap.on == 0 { gyro.ready = false }
@@ -791,7 +807,9 @@ func apT() {
         toast("AP ON — 고도/방향/속도 유지", "g")
     } else { toast("AP OFF") }
 }
-func apAdj(_ k: String, _ d: Double) {
+var apAdjHook: (String, Double) -> Void = { k, d in apAdjBase(k, d) }
+func apAdj(_ k: String, _ d: Double) { apAdjHook(k, d) }
+func apAdjBase(_ k: String, _ d: Double) {
     if ap.appr != 0 { toast("APPR 중에는 목표값 변경 불가 — 접근 모드를 먼저 해제해", "w"); return }
     if k == "a" { ap.altT = Swift.max(0, ap.altT + d / 3.281) }
     else if k == "h" { ap.hdgT = jsMod(ap.hdgT + d + 360, 360); if ap.nav != 0 { ap.nav = 0; toast("LNAV 해제 — 수동 방향") } }
@@ -836,7 +854,9 @@ func appr() {
     ap.on = 1; ap.appr = 1; ap.nav = 0; ap.taOn = 0; ap.taH = nil; ap.i = 0; ap.gy = 0; ap.xi = 0; ap.gi = 0; st.ps = nil; st.sa = 0; st.trim = 0; st.spl = 0; st.gt = 1; st.flap = 3
     toast("APPR: ILS 자동착륙 — 중앙선 자동 포착", "g")
 }
-func goAround(_ why: String) {
+var goAroundHook: (String) -> Void = { why in goAroundBase(why) }
+func goAround(_ why: String) { goAroundHook(why) }
+func goAroundBase(_ why: String) {
     st.gt = 0; st.flap = Swift.min(st.flap, 1); st.thr = 1; ap.spdT = 100; ap.i = 0; ap.taOn = 0; ap.taH = nil; ap.gaN = ap.gaN + 1
     if !CFG.free && ap.gaN < 2 { ap.nav = 1; routeSet(); toast(why + " — 경로를 다시 잡고 한 번 더 진입해요", "w") }
     else { ap.nav = 0; ap.navArm = 0; toast(why + (CFG.free ? "" : " · 두 번째라 자동 재접근을 멈춰요. 고도 유지 중 — LNAV를 다시 켜거나 수동 착륙하세요"), "w") }
@@ -1020,14 +1040,20 @@ func brgTo() -> (d: Double, b: Double) {
     return (hypot(dx, dz, 0), jsMod(atan2(dx, -dz) * 57.2958 + 360, 360))
 }
 
-func apTo() { ap.hdgT = jsMod(jsRound(brgTo().b / 5) * 5, 360); toast(ap.on != 0 ? "AP 방향 → " + RW[st.tgt].sn : "방향 목표만 설정 (AP 켜면 현재 방향으로 재설정)", ap.on != 0 ? "g" : "") }
-func ffT() {
+var apToHook: () -> Void = { apToBase() }
+func apTo() { apToHook() }
+func apToBase() { ap.hdgT = jsMod(jsRound(brgTo().b / 5) * 5, 360); toast(ap.on != 0 ? "AP 방향 → " + RW[st.tgt].sn : "방향 목표만 설정 (AP 켜면 현재 방향으로 재설정)", ap.on != 0 ? "g" : "") }
+var ffTHook: () -> Void = { ffTBase() }
+func ffT() { ffTHook() }
+func ffTBase() {
     ff = ff == 1 ? 2 : ff == 2 ? 4 : 1
     if ff > 1 && slow != 0 { slowT() }
     DOM("tbff").toggle("on", ff > 1); DOM("tbff").textContent = ff > 1 ? jsNumberString(ff) + "x" : ""
     toast(ff > 1 ? "빨리감기 " + jsNumberString(ff) + "x" : "정상 속도")
 }
-func slowT() {
+var slowTHook: () -> Void = { slowTBase() }
+func slowT() { slowTHook() }
+func slowTBase() {
     if slow == 0 && ff > 1 { ff = 1; DOM("tbff").classes.remove("on"); DOM("tbff").textContent = "" }
     slow = Double(Int(slow) ^ 1); DOM("sm").style["display"] = slow != 0 ? "block" : "none"; DOM("tbs").toggle("on", slow != 0)
     toast(slow != 0 ? "슬로모션 0.25x" : "정상 속도")
