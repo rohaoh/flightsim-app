@@ -300,8 +300,10 @@ class El {
     var ontoggle: ((Ev) -> Void)? { get { return handlers["toggle"] } set { handlers["toggle"] = newValue } }
 
     // ---- 캔버스 ----
-    var width: Double { get { return Double(canvas().width) } set { canvas().width = Int(newValue); attrs["width"] = String(Int(newValue)); domTouch() } }
-    var height: Double { get { return Double(canvas().height) } set { canvas().height = Int(newValue); attrs["height"] = String(Int(newValue)); domTouch() } }
+    /// ext/99d-smooth: 캔버스 width/height 같은 값 재설정 건너뛰기 (guard)
+    var szGuard = false
+    var width: Double { get { return Double(canvas().width) } set { let n = Swift.max(0, Int(newValue)); if szGuard && canvas().width == n { return }; canvas().width = Int(newValue); attrs["width"] = String(Int(newValue)); domTouch() } }
+    var height: Double { get { return Double(canvas().height) } set { let n = Swift.max(0, Int(newValue)); if szGuard && canvas().height == n { return }; canvas().height = Int(newValue); attrs["height"] = String(Int(newValue)); domTouch() } }
     func canvas() -> Canvas2D {
         if let c = canvasRef { return c }
         let c = Canvas2D(Int(Double(attrs["width"] ?? "300") ?? 300), Int(Double(attrs["height"] ?? "150") ?? 150)); canvasRef = c; return c

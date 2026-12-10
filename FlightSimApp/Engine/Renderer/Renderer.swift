@@ -48,7 +48,17 @@ class Renderer {
     var capabilities = (maxTextureSize: 8192, maxAnisotropy: 16, isWebGL2: true)
     var xr = (enabled: false, dummy: 0)
 
-    func setPixelRatio(_ r: Double) { pixelRatio = r }
+    /// ext/99d-smooth 가 감싸는 R.setPixelRatio (원본의 R.setPixelRatio = function... 대응)
+    var setPixelRatioHook: (Double) -> Void = { _ in }
+    var setPixelRatioInit = false
+    func setPixelRatio(_ r: Double) { if setPixelRatioInit { setPixelRatioHook(r) } else { setPixelRatioBase(r) } }
+    func setPixelRatioBase(_ r: Double) { pixelRatio = r }
+    func wrapSetPixelRatio(_ f: @escaping (@escaping (Double) -> Void) -> (Double) -> Void) {
+        let cur: (Double) -> Void = setPixelRatioInit ? setPixelRatioHook : { [unowned self] v in self.setPixelRatioBase(v) }
+        setPixelRatioHook = f(cur); setPixelRatioInit = true
+    }
+    /// ckRender 같은 (R.compileAsync 대응) — Metal 에서는 파이프라인을 동기로 만든 뒤 완료 콜백을 부른다
+    func compileAsync(_ scene: Object3D, _ camera: Camera, _ done: @escaping () -> Void) { compile(scene, camera); done() }
     func getPixelRatio() -> Double { return pixelRatio }
     func setSize(_ w: Int, _ h: Int, _ updateStyle: Bool = true) { domElementWidth = w; domElementHeight = h }
     func getSize(_ target: Vector2) -> Vector2 { return target.set(Double(domElementWidth), Double(domElementHeight)) }

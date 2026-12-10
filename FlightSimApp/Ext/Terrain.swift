@@ -13,7 +13,7 @@ import Foundation
 final class TerrLodT {
     var off = false
     var list: [Mesh] = [], seen: Set<ObjectIdentifier> = [], lv: [Int] = [0, 0, 0]
-    var d1 = 0.0, d2 = 0.0, skirt = 40.0
+    var d1 = 0.0, d2 = 0.0, d3 = 0.0, skirt = 40.0
     var collect: () -> Void = {}
     var fr: () -> Int = { 0 }
 }

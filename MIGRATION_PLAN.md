@@ -143,7 +143,7 @@ FlightSimApp/
 | `js/ext/92-ocean.js` | `Ext/Ocean.swift` | 완료 |
 | `js/ext/93-sky.js` | `Ext/Sky.swift` | 완료 |
 | `js/ext/94-ground.js` | `Ext/Ground.swift` | 완료 |
-| `js/ext/95-post.js` | `Ext/Post.swift` |  |
+| `js/ext/95-post.js` | `Ext/Post.swift` | 완료 |
 | `js/ext/96-worldext.js` | `Ext/Worldext.swift` | 완료 |
 | `js/ext/96b-windsock.js` | `Ext/Windsock.swift` | 완료 |
 | `js/ext/97-cockpitview.js` | `Ext/Cockpitview.swift` | 완료 |
@@ -154,9 +154,9 @@ FlightSimApp/
 | `js/ext/98-runway.js` | `Ext/Runway.swift` | 완료 |
 | `js/ext/99-a320.js` | `Ext/A320.swift`, `Ext/A320b.swift`, `Ext/A320c.swift` | 완료 |
 | `js/ext/99b-a320ck.js` | `Ext/A320ck.swift` | 완료 |
-| `js/ext/99c-views.js` | `Ext/Views.swift` |  |
-| `js/ext/99d-smooth.js` | `Ext/Smooth.swift` |  |
-| `js/ext/99e-lightpool.js` | `Ext/Lightpool.swift` |  |
+| `js/ext/99c-views.js` | `Ext/Views.swift` | 완료 |
+| `js/ext/99d-smooth.js` | `Ext/Smooth.swift`, `Ext/SmoothMerge.swift`, `Ext/SmoothInst.swift`, `Ext/SmoothLight.swift` | 완료 |
+| `js/ext/99e-lightpool.js` | `Ext/Lightpool.swift` | 완료 |
 | `css/00-base.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
 | `css/01-ui-v2.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
 | `css/02-hud.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |

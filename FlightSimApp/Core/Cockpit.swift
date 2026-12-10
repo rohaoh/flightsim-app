@@ -22,7 +22,10 @@ func ckErr(_ e: Any) {
     let n = CKEF; CKEF += 1
     if n < 3 { showErr("콕핏: " + msg + " | ") }
 }
-func ckRender() {
+/// ext/99d-smooth(?dynres)가 감싸므로 훅을 거친다 (원본의 window.ckRender 대응)
+var ckRenderHook: () -> Void = { ckRenderBase() }
+func ckRender() { ckRenderHook() }
+func ckRenderBase() {
     if GLLOST != 0 { return }
     let e0 = R.toneMappingExposure; R.toneMappingExposure = e0 * CKEX
     R.render(S, C)

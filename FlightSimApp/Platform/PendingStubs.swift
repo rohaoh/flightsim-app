@@ -30,7 +30,3 @@ var MCDUX: MCDUXProto? = nil
 // ---- 84-cabin 이 쓰는 후속 모듈 전방 참조 (87-groundwalk / 83~88 net 변환 시 제거) ----
 /// window.NET && NET.mode==='guest' && NET.G && NET.G.on  (net 모듈 변환 시 설정)
 var NETGuestOn: () -> Bool = { false }
-
-// ---- 89-viewwarm 이 쓰는 99d-smooth 전방 참조 (99d-smooth 변환 시 제거) ----
-final class PerfLightT { var collect: (() -> Void)? = nil; var warm: ((Int, Int) async -> Void)? = nil; var done = Set<String>(); var combos = Set<String>() }
-var PERF_LIGHT: PerfLightT? = nil

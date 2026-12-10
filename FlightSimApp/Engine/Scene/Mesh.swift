@@ -32,13 +32,17 @@ final class Raycaster {
             self.camera = camera
         }
     }
+    /// ext/99d-smooth: Raycaster.prototype.intersectObject(s) 감싸기 — 호출마다 레이어 31 을 켠다
+    static var enable31 = false
     func intersectObject(_ object: Object3D, _ recursive: Bool = true, _ out: [Intersection] = []) -> [Intersection] {
+        if Raycaster.enable31 { layers.enable(31) }
         var result = out
         intersect(object, &result, recursive)
         result.sort { $0.distance < $1.distance }
         return result
     }
     func intersectObjects(_ objects: [Object3D], _ recursive: Bool = true) -> [Intersection] {
+        if Raycaster.enable31 { layers.enable(31) }
         var result: [Intersection] = []
         for o in objects { intersect(o, &result, recursive) }
         result.sort { $0.distance < $1.distance }
