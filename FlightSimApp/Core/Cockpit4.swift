@@ -76,7 +76,10 @@ func wpTick(_ dt: Double) {
     let u = 0.5 - 0.5 * cos(WPPH * 6.2832), a = 1.45 - 1.8 * u
     for w in CK.WPR { w.g.rotation.z = -w.s * a }
 }
-func ckUpdate(_ dt: Double, _ fr: Int) {
+/// ext/99b-a320ck 가 감싸므로 훅을 거친다 (원본의 window.ckUpdate 대응)
+var ckUpdateHook: (Double, Int) -> Void = { dt, fr in ckUpdateBase(dt, fr) }
+func ckUpdate(_ dt: Double, _ fr: Int) { ckUpdateHook(dt, fr) }
+func ckUpdateBase(_ dt: Double, _ fr: Int) {
     pwrTick(dt); guard let CK = CK else { return }
     let on = CK.G.visible
     do {

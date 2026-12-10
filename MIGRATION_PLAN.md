@@ -153,7 +153,7 @@ FlightSimApp/
 | `js/ext/97d-wetrunway.js` | `Ext/Wetrunway.swift` | 완료 |
 | `js/ext/98-runway.js` | `Ext/Runway.swift` | 완료 |
 | `js/ext/99-a320.js` | `Ext/A320.swift`, `Ext/A320b.swift`, `Ext/A320c.swift` | 완료 |
-| `js/ext/99b-a320ck.js` | `Ext/A320ck.swift` |  |
+| `js/ext/99b-a320ck.js` | `Ext/A320ck.swift` | 완료 |
 | `js/ext/99c-views.js` | `Ext/Views.swift` |  |
 | `js/ext/99d-smooth.js` | `Ext/Smooth.swift` |  |
 | `js/ext/99e-lightpool.js` | `Ext/Lightpool.swift` |  |

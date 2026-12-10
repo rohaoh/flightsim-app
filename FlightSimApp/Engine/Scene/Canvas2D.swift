@@ -162,7 +162,10 @@ final class Canvas2DContext {
     func fill(_ rule: String = "nonzero") { backend.execute(.fill(rule: rule)) }
     func stroke() { backend.execute(.stroke) }
     func clip(_ rule: String = "nonzero") { backend.execute(.clip(rule: rule)) }
-    func fillRect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) { backend.execute(.fillRect(x, y, w, h)) }
+    /// JS 의 g.fillRect = function... 덮어쓰기 대응 (ext/99b-a320ck)
+    var fillRectIntercept: ((Double, Double, Double, Double) -> Void)? = nil
+    func fillRect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) { if let f = fillRectIntercept { f(x, y, w, h); return }; backend.execute(.fillRect(x, y, w, h)) }
+    func fillRectRaw(_ x: Double, _ y: Double, _ w: Double, _ h: Double) { backend.execute(.fillRect(x, y, w, h)) }
     func strokeRect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) { backend.execute(.strokeRect(x, y, w, h)) }
     func clearRect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) { backend.execute(.clearRect(x, y, w, h)) }
     func fillText(_ t: String, _ x: Double, _ y: Double, _ maxWidth: Double? = nil) { backend.execute(.fillText(t, x, y, maxWidth)) }

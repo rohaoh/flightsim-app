@@ -71,7 +71,10 @@ final class OvBState { var on: Int; init(_ on: Int) { self.on = on } }
 var OVS: [Any] = [], OVB: [String: OvBState] = [:], OVI: [OvItem] = []
 var OVD: CkTex? = nil
 
-func ovhBase(_ g: Canvas2DContext, _ w: Double, _ h: Double) {
+/// ext/99b-a320ck 가 감싸므로 훅을 거친다 (원본의 window.ovhBase 대응)
+var ovhBaseHook: (Canvas2DContext, Double, Double) -> Void = { g, w, h in ovhBaseBase(g, w, h) }
+func ovhBase(_ g: Canvas2DContext, _ w: Double, _ h: Double) { ovhBaseHook(g, w, h) }
+func ovhBaseBase(_ g: Canvas2DContext, _ w: Double, _ h: Double) {
     OVI.removeAll()
     let gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#2d353c"); gr.addColorStop(1, "#1d2328"); g.fillStyle = gr; g.fillRect(0, 0, w, h)
     for _ in 0..<5000 { g.fillStyle = random() < 0.5 ? "rgba(255,255,255,.03)" : "rgba(0,0,0,.07)"; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)) }
