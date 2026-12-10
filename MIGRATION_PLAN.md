@@ -127,19 +127,19 @@ FlightSimApp/
 | `js/ext/84b-ifescreens.js` | `Ext/IfeScreens.swift` | 완료 |
 | `js/ext/85-net-cabin.js` | `Ext/NetCabin.swift` |  |
 | `js/ext/85-net-ctl.js` | `Ext/NetCtl.swift` |  |
-| `js/ext/86-cockpit-plus.js` | `Ext/CockpitPlus.swift` |  |
-| `js/ext/87-groundwalk.js` | `Ext/Groundwalk.swift` |  |
+| `js/ext/86-cockpit-plus.js` | `Ext/CockpitPlus.swift` | 완료 |
+| `js/ext/87-groundwalk.js` | `Ext/GroundWalk.swift` | 완료 |
 | `js/ext/87-net-migrate.js` | `Ext/NetMigrate.swift` |  |
-| `js/ext/88-acedit.js` | `Ext/Acedit.swift` |  |
-| `js/ext/88-navfix.js` | `Ext/Navfix.swift` |  |
+| `js/ext/88-acedit.js` | `Ext/AcEdit.swift` (진입 `ext88ed_initAcEdit()`) | 완료 |
+| `js/ext/88-navfix.js` | `Ext/NavFix.swift` | 완료 |
 | `js/ext/88-net-more.js` | `Ext/NetMore.swift` |  |
-| `js/ext/88-windtunnel.js` | `Ext/Windtunnel.swift` |  |
+| `js/ext/88-windtunnel.js` | `Ext/WindTunnel.swift` (WT.init → `WT.initStage`, 워커 → 백그라운드 큐) | 완료 |
 | `js/ext/89-flightsave.js` | `Ext/Flightsave.swift` |  |
 | `js/ext/89-helpfind.js` | `Ext/Helpfind.swift` |  |
 | `js/ext/89-viewwarm.js` | `Ext/Viewwarm.swift` |  |
-| `js/ext/90-apconfig.js` | `Ext/Apconfig.swift` |  |
-| `js/ext/90-terrain.js` | `Ext/Terrain.swift` |  |
-| `js/ext/91-flightphys.js` | `Ext/Flightphys.swift` |  |
+| `js/ext/90-apconfig.js` | `Ext/Apconfig.swift` (`ext90ap_initApconfig()`) | 완료 |
+| `js/ext/90-terrain.js` | `Ext/Terrain.swift` (`ext90t_initTerrain()`) | 완료 |
+| `js/ext/91-flightphys.js` | `Ext/Flightphys.swift` | 완료 |
 | `js/ext/92-ocean.js` | `Ext/Ocean.swift` |  |
 | `js/ext/93-sky.js` | `Ext/Sky.swift` |  |
 | `js/ext/94-ground.js` | `Ext/Ground.swift` |  |

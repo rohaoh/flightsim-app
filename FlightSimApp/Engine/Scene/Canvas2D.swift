@@ -122,6 +122,7 @@ final class Canvas2DContext {
     var shadowOffsetY = 0.0 { didSet { pushShadow() } }
     var filter = "none" { didSet { backend.execute(.setFilter(filter)) } }
     var imageSmoothingEnabled = true
+    var imageSmoothingQuality = "low"
     var letterSpacing = "0px"
     private func pushShadow() { backend.execute(.setShadow(blur: shadowBlur, color: shadowColor, ox: shadowOffsetX, oy: shadowOffsetY)) }
     static func style(_ v: Any) -> CanvasStyle {

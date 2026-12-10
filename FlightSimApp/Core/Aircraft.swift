@@ -763,7 +763,10 @@ func chunks(_ c: V3, _ f0: Double = 1) {
 }
 var crashGen = 0
 var crashSev: Double? = nil
-func crash(_ why: String) {
+/// ext/91-flightphys 가 감싸므로 호출은 crashHook 를 거친다 (원본의 window.crash 대응)
+var crashHook: (String) -> Void = { crashBase($0) }
+func crash(_ why: String) { crashHook(why) }
+func crashBase(_ why: String) {
     if st.dead { return }
     st.dead = true; ap.on = 0; P.updateMatrixWorld(true); P.getWorldPosition(deathPos); wreck.copy(deathPos)
     let spd = st.v.length(), sev = cl((spd - 18) / 55, 0, 1); crashGen += 1; let gen = crashGen; crashSev = sev

@@ -45,7 +45,7 @@ final class Raycaster {
         return result
     }
     private func intersect(_ object: Object3D, _ list: inout [Intersection], _ recursive: Bool) {
-        if object.layers.test(layers) { object.raycast(self, &list) }
+        if object.layers.test(layers) && !object.raycastOff { object.raycast(self, &list) }
         if recursive { for c in object.children { intersect(c, &list, true) } }
     }
 }

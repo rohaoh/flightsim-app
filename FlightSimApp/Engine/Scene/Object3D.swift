@@ -42,6 +42,7 @@ class Object3D {
     static var removeHook: ((Object3D) -> Void)? = nil     // Object3D.prototype.remove 가로채기
     static var traverseExtra: ((Object3D) -> [Object3D])? = nil  // Object3D.prototype.traverse 가로채기
     var castShadow = false
+    var raycastOff = false   // o.raycast=()=>{} 대응
     var receiveShadow = false
     var frustumCulled = true
     var renderOrder = 0

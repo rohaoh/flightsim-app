@@ -69,3 +69,23 @@ var alertHook: ((String) -> Void)? = nil
 func alert(_ m: String) { alertHook?(m) }
 /// document.getElementById 단축 ($)
 func gid(_ id: String) -> El? { return document.getElementById(id) }
+
+/// prompt() 대응: 앱 UI 가 훅을 채운다 (기본은 취소 = nil)
+var promptHook: ((String, String) -> String?)? = nil
+func prompt(_ m: String, _ def: String = "") -> String? { return promptHook?(m, def) }
+/// navigator.clipboard.writeText 대응 (성공 여부)
+#if canImport(AppKit)
+import AppKit
+func clipboardWriteText(_ s: String) -> Bool { NSPasteboard.general.clearContents(); return NSPasteboard.general.setString(s, forType: .string) }
+#elseif canImport(UIKit)
+import UIKit
+func clipboardWriteText(_ s: String) -> Bool { UIPasteboard.general.string = s; return true }
+#else
+func clipboardWriteText(_ s: String) -> Bool { return false }
+#endif
+/// btoa(unescape(encodeURIComponent(s))) / decodeURIComponent(escape(atob(x))) : UTF-8 바이트의 base64
+func btoaUTF8(_ s: String) -> String { return Data(s.utf8).base64EncodedString() }
+func atobUTF8(_ x: String) -> String? {
+    var t = x.trimmingCharacters(in: .whitespacesAndNewlines); while t.count % 4 != 0 { t += "=" }
+    guard let d = Data(base64Encoded: t) else { return nil }; return String(data: d, encoding: .utf8)
+}

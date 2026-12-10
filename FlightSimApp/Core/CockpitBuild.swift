@@ -84,7 +84,10 @@ final class CockpitKit {
 }
 var CK: CockpitKit? = nil
 
-func buildCockpit() -> CockpitKit {
+/// ext/86-cockpit-plus 가 감싸므로 호출은 buildCockpitHook 를 거친다 (원본의 window.buildCockpit 대응)
+var buildCockpitHook: () -> CockpitKit = { buildCockpitBase() }
+func buildCockpit() -> CockpitKit { return buildCockpitHook() }
+func buildCockpitBase() -> CockpitKit {
     if CKT == nil { CKT = ckTextures() }; let KT = CKT!
     let G = Group(); G.position.set(0, 2.5, -13.6); G.visible = false; P.add(G)
     func M(_ c: Int, _ r: Double? = nil, _ m: Double? = nil) -> MeshStandardMaterial { return MeshStandardMaterial(["color": c, "roughness": r ?? 0.85, "metalness": m ?? 0, "emissive": 0x07090b]) }
