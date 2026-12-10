@@ -51,7 +51,7 @@ FlightSimApp/
 | Platform | JSCompat/Storage/Display/El 완료, 나머지 대기 |
 | Core 01-09 | 01, 02, 03 완료, 04 완료(사운드 snd 객체는 Platform/Audio 에서 변환 예정, 임시 stub), 05 완료, 06 완료, 07 완료(DOM 은 Platform/DOM.swift 의 mini-DOM 위에서 동작, index.html body 는 Platform/IndexHTML 에서 파싱 예정), 08 완료, 09 완료 (Loop.swift 메인 루프·메뉴, AcPreview.swift 기체 선택, AirportMap.swift, GroundOps*.swift, Tablet.swift, Pad.swift, McduTutorial.swift; 훅 변수 sv/ld/loop/menuOpen/menuStart/loadStart) |
 | ATC/Nav | 완료 (02~06) |
-| Ext | 대기 |
+| Ext | 완료 (10~99e 전부, 타입체크 0 에러; 부트 순서 호출은 Boot.swift 에서) |
 | UI | 대기 |
 | 통합/검증 | 대기 |
 
