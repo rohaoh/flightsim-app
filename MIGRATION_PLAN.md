@@ -115,24 +115,24 @@ FlightSimApp/
 | `js/ext/76-paxdiversion.js` | `Ext/PaxDiversion.swift` | 완료 |
 | `js/ext/78-texktx.js` | `Ext/TexKtx.swift` | 완료 |
 | `js/ext/79-citylife.js` | `Ext/CityLife.swift` | 완료 |
-| `js/ext/80-net-link.js` | `Ext/NetLink.swift` |  |
+| `js/ext/80-net-link.js` | `Ext/NetLink.swift` | 완료 |
 | `js/ext/80-trees.js` | `Ext/Trees.swift` | 완료 |
-| `js/ext/81-net-mirror.js` | `Ext/NetMirror.swift` |  |
-| `js/ext/82-net-atc.js` | `Ext/NetAtc.swift` |  |
-| `js/ext/82-net-sync.js` | `Ext/NetSync.swift` |  |
-| `js/ext/82-net-view.js` | `Ext/NetView.swift` |  |
+| `js/ext/81-net-mirror.js` | `Ext/NetMirror.swift` | 완료 |
+| `js/ext/82-net-atc.js` | `Ext/NetAtc.swift` | 완료 |
+| `js/ext/82-net-sync.js` | `Ext/NetSync.swift` | 완료 |
+| `js/ext/82-net-view.js` | `Ext/NetView.swift` | 완료 |
 | `js/ext/82-people.js` | `Ext/People.swift` | 완료 |
-| `js/ext/83-net-room.js` | `Ext/NetRoom.swift` |  |
+| `js/ext/83-net-room.js` | `Ext/NetRoom.swift` | 완료 |
 | `js/ext/84-cabin.js` | `Ext/Cabin.swift`, `CabinIfe.swift`, `CabinMake.swift`, `CabinView.swift`, `CabinUI.swift` (진입 `CAB.ext84_initCabin()`; CV.set/make/setPax 등 export 는 `CAB` 정적 함수) | 완료 |
 | `js/ext/84b-ifescreens.js` | `Ext/IfeScreens.swift` | 완료 |
-| `js/ext/85-net-cabin.js` | `Ext/NetCabin.swift` |  |
-| `js/ext/85-net-ctl.js` | `Ext/NetCtl.swift` |  |
+| `js/ext/85-net-cabin.js` | `Ext/NetCabin.swift` | 완료 |
+| `js/ext/85-net-ctl.js` | `Ext/NetCtl.swift` | 완료 |
 | `js/ext/86-cockpit-plus.js` | `Ext/CockpitPlus.swift` | 완료 |
 | `js/ext/87-groundwalk.js` | `Ext/GroundWalk.swift` | 완료 |
-| `js/ext/87-net-migrate.js` | `Ext/NetMigrate.swift` |  |
+| `js/ext/87-net-migrate.js` | `Ext/NetMigrate.swift` | 완료 |
 | `js/ext/88-acedit.js` | `Ext/AcEdit.swift` (진입 `ext88ed_initAcEdit()`) | 완료 |
 | `js/ext/88-navfix.js` | `Ext/NavFix.swift` | 완료 |
-| `js/ext/88-net-more.js` | `Ext/NetMore.swift` |  |
+| `js/ext/88-net-more.js` | `Ext/NetMore.swift` | 완료 |
 | `js/ext/88-windtunnel.js` | `Ext/WindTunnel.swift` (WT.init → `WT.initStage`, 워커 → 백그라운드 큐) | 완료 |
 | `js/ext/89-flightsave.js` | `Ext/Flightsave.swift` |  |
 | `js/ext/89-helpfind.js` | `Ext/Helpfind.swift` |  |

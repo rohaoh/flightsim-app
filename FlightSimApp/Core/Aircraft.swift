@@ -577,7 +577,9 @@ func gyroCalibrate() { gyro.ready = false }
 /// document 'visibilitychange' 대응: 앱 생명주기에서 호출
 func gyroVisibility(_ hidden: Bool) { if !hidden { gyro.ready = false; gyro.p = 0; gyro.r = 0 } }
 final class InpState { var p: Double, r: Double, y: Double; init(p: Double, r: Double, y: Double) { self.p = p; self.r = r; self.y = y } }
-func inp() -> InpState {
+var inpHook: () -> InpState = { inpBase() }
+func inp() -> InpState { return inpHook() }
+func inpBase() -> InpState {
     let useGyro = gyro.enabled
     let r = InpState(p: ((kd("KeyS") || kd("ArrowDown")) ? 1 : 0) - ((kd("KeyW") || kd("ArrowUp")) ? 1 : 0), r: ((kd("KeyD") || kd("ArrowRight")) ? 1 : 0) - ((kd("KeyA") || kd("ArrowLeft")) ? 1 : 0), y: (kd("KeyE") ? 1 : 0) - (kd("KeyQ") ? 1 : 0))
     if dr.on != 0 && cm != 2 { r.r += dr.x; r.p += dr.y }

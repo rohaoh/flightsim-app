@@ -121,7 +121,7 @@ enum NETMIR {
     /* ---------- 참가자: 받기 ---------- */
     static func applyState(_ o: [String: Any]) {
         let s = (o["s"] as? [String: Any]) ?? [:]
-        for k in NUMK { if let x = fin(s[k]), !(k == "thr" && NETHOme()) { stSetNum(k, x) } }
+        for k in NUMK { if let x = fin(s[k]), !(k == "thr" && (WNET.HO?.me ?? false)) { stSetNum(k, x) } }
         for k in FLGK { if let v = s[k] { stSetFlag(k, (v as? NSNumber)?.doubleValue != 0 && !(v is NSNull)) } }
         for k in ARRK {
             if let a = s[k] as? [Any] {
@@ -209,7 +209,7 @@ func ext81_initNetMirror() {
         let same = fly && jsonStringify(G.hello!["cfg"] ?? NSNull()) == jsonStringify(h["cfg"] ?? NSNull())
         G.hello = h; G.on = true
         if !fly { NETMIR.startGuest(h) }
-        else if same { if !NETMquiet() { toast("다시 연결됐어요", "") } }
+        else if same { if !(NETM?.quiet() ?? false) { toast("다시 연결됐어요", "") } }
         else {
             toast("방장이 새 비행을 시작했어요 — 같은 설정으로 이어 갑니다", ""); menuOpen()
             setTimeout({ NETMIR.startGuest(h) }, 400)
@@ -223,7 +223,7 @@ func ext81_initNetMirror() {
     }
     WNET.on("close") { _, _ in
         if WNET.mode == "guest" && G.on {
-            G.on = false; if NETMcanFail() { return }
+            G.on = false; if NETM?.canFail() ?? false { return }
             toast("연결이 끊겼어요 — 다시 연결하거나 이 기기에서 계속 비행해요", "w")
         }
     }

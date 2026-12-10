@@ -89,3 +89,16 @@ func atobUTF8(_ x: String) -> String? {
     var t = x.trimmingCharacters(in: .whitespacesAndNewlines); while t.count % 4 != 0 { t += "=" }
     guard let d = Data(base64Encoded: t) else { return nil }; return String(data: d, encoding: .utf8)
 }
+
+/// navigator.clipboard.readText 대응 (실패하면 빈 문자열)
+func clipboardReadText() -> String {
+    #if canImport(AppKit)
+    return NSPasteboard.general.string(forType: .string) ?? ""
+    #elseif canImport(UIKit)
+    return UIPasteboard.general.string ?? ""
+    #else
+    return ""
+    #endif
+}
+/// navigator.share 대응: 앱 UI 가 채운다 (없으면 nil = 지원 안 함)
+var shareTextHook: ((String) -> Void)? = nil

@@ -249,7 +249,9 @@ var flapHook: () -> Void = { flapBase() }
 func flap() { flapHook() }
 func flapBase() { if !st.dead { st.flap = Double((Int(st.flap) + 1) % 4) } }
 let SPLN = ["수납", "1단 (1/3)", "2단 (2/3)", "3단 (전개)"]
-func splStep(_ d: Int) {
+var splStepHook: (Int) -> Void = { d in splStepBase(d) }
+func splStep(_ d: Int) { splStepHook(d) }
+func splStepBase(_ d: Int) {
     if st.dead { return }
     let n = Int(cl(Double(Int(st.spl) + d), 0, 3))
     if Double(n) == st.spl { toast("에어브레이크 " + SPLN[n] + (d > 0 ? " — 최대" : " — 이미 수납")); return }
@@ -258,8 +260,12 @@ func splStep(_ d: Int) {
 var splHook: () -> Void = { splBase() }
 func spl() { splHook() }
 func splBase() { if st.dead { return }; st.spl = Double((Int(st.spl) + 1) % 4); toast("에어브레이크 " + SPLN[Int(st.spl)]) }
-func rev() { if st.air { toast("역추진은 지상에서만", "w"); return }; st.rev = Double(Int(st.rev) ^ 1); toast("역추진 " + (st.rev != 0 ? "ON (스로틀로 세기 조절)" : "OFF")) }
-func trm(_ d: Double) { st.trim = cl(st.trim + d, -0.4, 0.4) }
+var revHook: () -> Void = { revBase() }
+func rev() { revHook() }
+func revBase() { if st.air { toast("역추진은 지상에서만", "w"); return }; st.rev = Double(Int(st.rev) ^ 1); toast("역추진 " + (st.rev != 0 ? "ON (스로틀로 세기 조절)" : "OFF")) }
+var trmHook: (Double) -> Void = { d in trmBase(d) }
+func trm(_ d: Double) { trmHook(d) }
+func trmBase(_ d: Double) { st.trim = cl(st.trim + d, -0.4, 0.4) }
 
 protocol XZPos: AnyObject { var x: Double { get }; var z: Double { get } }
 extension Gate: XZPos {}
@@ -847,7 +853,9 @@ func apprOK() -> String {
     while d <= Swift.min(q.d, 14000) { if obsH(q.rw.x, q.rw.z + q.rw.len / 2 - 300 + d) + 60 + HG > q.rw.el + HG + d * 0.0524 { return "ILS 불가: 진입 경로에 지형·장애물" }; d += 500 }
     return ""
 }
-func appr() {
+var apprHook: () -> Void = { apprBase() }
+func appr() { apprHook() }
+func apprBase() {
     if st.dead || st.ej { return }
     if ap.appr != 0 { ap.appr = 0; ap.on = 0; gyro.ready = false; toast("접근 모드 해제"); return }
     let w = apprOK(); if !w.isEmpty { toast(w, "w"); return }

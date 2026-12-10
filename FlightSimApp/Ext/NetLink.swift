@@ -57,7 +57,7 @@ final class WNETT {
     var mic = false, micState = "off"
     var t0 = 0.0
     var diag: (id: Int, text: String)? = nil
-    let RELAY: Set<String> = ["V", "W", "Ch", "Sg"]
+    var RELAY: Set<String> = ["V", "W", "Ch", "Sg"]
     var speaking = Set<Int>()
     var rtt: [Int: Int] = [:]
     var _u = false
@@ -65,6 +65,8 @@ final class WNETT {
     let G = NetGT()
     /// NET.error (81-net-mirror 가 설정, 83-net-room 이 표시)
     var error: String? = nil
+    /// NET.HO (85-net-ctl)
+    var HO: NetHOT? = nil
 
     func emitHO() { emit("peers") }
     func on(_ n: String, _ f: @escaping NetH) { h[n, default: []].append(f) }
@@ -282,7 +284,9 @@ extension WNETT {
         if !o.r.isEmpty && o.r != room { throw NetErr("다른 방의 응답 코드예요") }
         p.rc = o.c; NETK.watch(p, 18000)
     }
-    func drop(_ id: Int) {
+    lazy var dropHook: (Int) -> Void = { [unowned self] id in self.dropBase(id) }
+    func drop(_ id: Int) { dropHook(id) }
+    func dropBase(_ id: Int) {
         guard let p = peers.get(id) else { return }
         NETK.killPeer(p); peers.delete(id); NETK.aggState(); emit("close", ["id": id, "why": "kick"] as [String: Any]); emit("peers")
     }
