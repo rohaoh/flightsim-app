@@ -25,7 +25,7 @@ func ext71_initFlightExtra() {
             let sp = hypot(v.x, v.z, 0)
             if sp > 15 {
                 Rr.set(1, 0, 0).applyQuaternion(q)
-                let w = WX.vec(W, p, performanceNow() / 1000, 0, 1), cw = w.dot(Rr), f = sp < 80 ? 1.0 : 0.5
+                let w = WX!.vec(W, p, performanceNow() / 1000, 0, 1), cw = w.dot(Rr), f = sp < 80 ? 1.0 : 0.5
                 q.multiply(Q.setFromEuler(E.set(0, cw * 0.004 * Swift.min(1, (sp - 15) / 25) * f * dt, 0))).normalize()
             }
         }

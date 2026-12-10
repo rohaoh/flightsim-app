@@ -57,6 +57,7 @@ final class StyleDecl {
         if k.hasPrefix("--") || !k.contains(where: { $0.isUppercase }) { return k }
         var o = ""; for ch in k { if ch.isUppercase { o += "-" + ch.lowercased() } else { o.append(ch) } }; return o
     }
+    var display: String { get { return props["display"] ?? "" } set { self["display"] = newValue } }
     func setProperty(_ k: String, _ v: String) { self[k] = v }
     /// setProperty(k, v, 'important') — cssText 직렬화처럼 `값 !important` 로 보관
     func setProperty(_ k: String, _ v: String, _ pr: String) { self[k] = pr.isEmpty ? v : v + " !" + pr }

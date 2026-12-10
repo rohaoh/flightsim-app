@@ -213,11 +213,17 @@ class MeshStandardMaterial: Material {
 final class MeshPhysicalMaterial: MeshStandardMaterial {
     override var type: String { return "MeshPhysicalMaterial" }
     var clearcoat = 0.0, clearcoatRoughness = 0.0
-    var transmission = 0.0, ior = 1.5, thickness = 0.0
+    var transmission = 0.0, thickness = 0.0
+    private var syncing = false
+    /// three: reflectivity 는 ior 에서 파생(서로 연동)
+    var ior = 1.5 { didSet { if !syncing { syncing = true; reflectivity = Swift.min(1, Swift.max(0, 2.5 * (ior - 1) / (ior + 1))); syncing = false } } }
+    var reflectivity = 0.5 { didSet { if !syncing { syncing = true; ior = (1 + 0.4 * reflectivity) / (1 - 0.4 * reflectivity); syncing = false } } }
     var sheen = 0.0, sheenRoughness = 1.0
     var sheenColor = Color(0x000000)
     var iridescence = 0.0
-    var reflectivity = 0.5
+    var specularIntensity = 1.0
+    var specularColor = Color(0xffffff)
+    var specularIntensityMap: Texture?, specularColorMap: Texture?
     override init() { super.init() }
     override init(_ p: [String: Any]) { super.init(); setValues(p) }
     override func setValue(_ k: String, _ v: Any) {
@@ -232,6 +238,10 @@ final class MeshPhysicalMaterial: MeshStandardMaterial {
         case "sheenColor": sheenColor = jsColor(v)
         case "iridescence": iridescence = jsD(v)
         case "reflectivity": reflectivity = jsD(v)
+        case "specularIntensity": specularIntensity = jsD(v)
+        case "specularColor": specularColor = jsColor(v)
+        case "specularIntensityMap": specularIntensityMap = v as? Texture
+        case "specularColorMap": specularColorMap = v as? Texture
         default: super.setValue(k, v)
         }
     }
@@ -242,6 +252,8 @@ final class MeshPhysicalMaterial: MeshStandardMaterial {
             clearcoat = m.clearcoat; clearcoatRoughness = m.clearcoatRoughness; transmission = m.transmission
             ior = m.ior; thickness = m.thickness; sheen = m.sheen; sheenRoughness = m.sheenRoughness
             sheenColor.copy(m.sheenColor); iridescence = m.iridescence; reflectivity = m.reflectivity
+            specularIntensity = m.specularIntensity; specularColor.copy(m.specularColor)
+            specularIntensityMap = m.specularIntensityMap; specularColorMap = m.specularColorMap
         }
     }
 }

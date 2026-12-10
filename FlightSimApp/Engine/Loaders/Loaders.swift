@@ -32,14 +32,13 @@ final class GLTFLoader {
     var ktx2: KTX2Loader? = nil
     @discardableResult func setKTX2Loader(_ k: KTX2Loader) -> GLTFLoader { ktx2 = k; return self }
     func loadAsync(_ url: String, _ done: @escaping (Result<GLTF, Error>) -> Void) {
+        let k = ktx2
         DispatchQueue.global(qos: .userInitiated).async {
-            let r: Result<Data, Error> = Assets.data(url).map { .success($0) } ?? .failure(LoaderError.notFound(url))
-            DispatchQueue.main.async {
-                switch r {
-                case .failure(let e): done(.failure(e))
-                case .success(let d): do { done(.success(try GLTFParser(d, self.ktx2).parse())) } catch { done(.failure(error)) }
-                }
-            }
+            // 파일 읽기와 파싱(KTX2 디코딩 포함)은 백그라운드에서 하고, 결과만 주 큐로 돌려 준다
+            let r: Result<GLTF, Error>
+            if let d = Assets.data(url) { do { r = .success(try GLTFParser(d, k).parse()) } catch { r = .failure(error) } }
+            else { r = .failure(LoaderError.notFound(url)) }
+            DispatchQueue.main.async { done(r) }
         }
     }
     func load(_ url: String, _ ok: @escaping (GLTF) -> Void, _ err: ((Error) -> Void)? = nil) {

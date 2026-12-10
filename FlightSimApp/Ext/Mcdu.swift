@@ -333,7 +333,8 @@ private let Mcdu_FMS = FMS
 func ext30_initMcdu() {
     // 비행 번호
     let cs = ATCData.callsign
-    if !cs.tel.isEmpty { FMS.flt = "SKY" + (cs.num.isEmpty ? "611" : cs.num)  // 원본 cs.icao 는 없는 속성(undefined -> "SKY") }
+    // 원본 cs.icao 는 없는 속성(undefined -> "SKY")
+    if !cs.tel.isEmpty { FMS.flt = "SKY" + (cs.num.isEmpty ? "611" : cs.num) }
     // 연료 유량(kg/s) 실측 평활
     setInterval({
         guard st != nil else { return }

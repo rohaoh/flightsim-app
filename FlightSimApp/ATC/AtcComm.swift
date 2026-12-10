@@ -112,7 +112,7 @@ func atcTranslate(_ msg: ATCLogE) -> String? {
 struct VoiceCfg { var rate: Double, pitch: Double, vi: Int }
 let VOICE_CFG: [String: VoiceCfg] = ["GROUND": VoiceCfg(rate: 1.0, pitch: 0.95, vi: 0), "TOWER": VoiceCfg(rate: 0.95, pitch: 0.85, vi: 1), "DEPARTURE": VoiceCfg(rate: 1.02, pitch: 1.0, vi: 2), "CENTER": VoiceCfg(rate: 0.9, pitch: 0.8, vi: 3), "APPROACH": VoiceCfg(rate: 0.96, pitch: 1.05, vi: 4)]
 final class SpItem { var text: String, stn: String, pr: Int, t: Double; init(_ t: String, _ s: String, _ p: Int, _ n: Double) { text = t; stn = s; pr = p; self.t = n } }
-struct TTSVCfg { var voice: SpeechVoice?, rate: Double, pitch: Double }
+struct TTSVCfg { var voice: SpeechVoice?; var rate: Double; var pitch: Double }
 var TTSV_cfg: ((String) -> TTSVCfg)? = nil   // window.TTSV.cfg (ext)
 
 final class SpT {

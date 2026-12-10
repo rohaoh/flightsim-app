@@ -13,7 +13,7 @@ func nosig(_ g: Canvas2DContext, _ w: Double, _ h: Double) {
 }
 func ext55_initNoSignal() {
     if rxT("[?&]nonosignal", Query.search) { return }
-    func dead() -> Bool { return st != nil && st.dead != 0 }
+    func dead() -> Bool { return st != nil && st.dead }
     let d0 = drawPFD
     drawPFD = { a, kt, alt, vs, agl, spd in
         if dead() { if let c = gid("pfd") { let g = c.getContext("2d"); g.setTransform(3, 0, 0, 3, 0, 0); nosig(g, 440, 210); return } }

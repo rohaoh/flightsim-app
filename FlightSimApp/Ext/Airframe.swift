@@ -36,7 +36,7 @@ private func mergeGeo(_ list: [BufferGeometry]) -> BufferGeometry {
         let p = g.attributes["position"]!, q = g.attributes["normal"]!
         for i in 0..<p.count { v.append(p.getX(i)); v.append(p.getY(i)); v.append(p.getZ(i)); nm.append(q.getX(i)); nm.append(q.getY(i)); nm.append(q.getZ(i)) }
         let id = g.index!
-        for i in 0..<id.count { ix.append(Int(id.getX(i)) + o) }
+        for i in 0..<id.count { ix.append(Int(id.array[i]) + o) }
         o += p.count
     }
     let r = BufferGeometry(); r.setAttribute("position", BufferAttribute(v, 3)); r.setAttribute("normal", BufferAttribute(nm, 3)); r.setIndex(ix); return r
@@ -61,11 +61,11 @@ private func mergeGeo(_ list: [BufferGeometry]) -> BufferGeometry {
 }
 
 /* ---- 3) 화물칸 도어 윤곽 (동체 곡면 위, 기존 이음선 a=2.1 / 2.6 사이) ---- */
-private let PR: [[Double]] = [[-10.6, 0.035], [-10.25, 0.18], [-9.65, 0.48], [-8.8, 0.88], [-7.7, 1.18], [-6.2, 1.38], [-3.8, 1.48], [0, 1.5], [4.8, 1.46], [7.3, 1.3], [9.1, 0.98], [10.2, 0.58], [10.8, 0.12]]
+private let AF_PR: [[Double]] = [[-10.6, 0.035], [-10.25, 0.18], [-9.65, 0.48], [-8.8, 0.88], [-7.7, 1.18], [-6.2, 1.38], [-3.8, 1.48], [0, 1.5], [4.8, 1.46], [7.3, 1.3], [9.1, 0.98], [10.2, 0.58], [10.8, 0.12]]
 private func afRad(_ z: Double) -> Double {
     var i = 1
-    while i < PR.count - 1 && z > PR[i][0] { i += 1 }
-    let a = PR[i - 1], b = PR[i]
+    while i < AF_PR.count - 1 && z > AF_PR[i][0] { i += 1 }
+    let a = AF_PR[i - 1], b = AF_PR[i]
     return a[1] + (b[1] - a[1]) * Swift.min(1, Swift.max(0, (z - a[0]) / (b[0] - a[0])))
 }
 @discardableResult func airframe_cargo() -> Int {
@@ -141,7 +141,7 @@ func airframe_revTick(_ dt: Double) {
     if st == nil { return }
     for i in 0..<engO.count {
         guard let r = engO[i].g.userData["m51r"] as? RevPart else { continue }
-        let live = st.dead == 0 && !(i < st.edead.count && st.edead[i] != 0) && !(i < st.cut.count && st.cut[i] != 0) && ew(i) != 0, goal = st.rev != 0 && live ? 1.0 : 0.0
+        let live = !st.dead && !(i < st.edead.count && st.edead[i] != 0) && !(i < st.cut.count && st.cut[i] != 0) && ew(i) != 0, goal = st.rev != 0 && live ? 1.0 : 0.0
         let d = goal - r.vv; r.vv += jsSign(d) * Swift.min(abs(d), dt * 0.8)
         let k = r.vv * r.vv * (3 - 2 * r.vv), on = r.vv > 0.01; r.cas.visible = on; r.sl.visible = on
         if on { r.sl.position.z = 0.52 * k; r.sl.scale.set(1, 1, 1); r.cas.scale.set(1, 1, 1) }

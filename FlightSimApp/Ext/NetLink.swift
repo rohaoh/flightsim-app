@@ -47,6 +47,7 @@ typealias NetH = (Any?, Any?) -> Void
 
 /// window.NET (P2P)
 final class WNETT {
+    lazy var dropHook: (Int) -> Void = { [unowned self] id in self.dropBase(id) }
     var ok = false
     var mode: String? = nil, state = "idle"
     let peers = PeerMap(), mesh = PeerMap()
@@ -284,7 +285,6 @@ extension WNETT {
         if !o.r.isEmpty && o.r != room { throw NetErr("다른 방의 응답 코드예요") }
         p.rc = o.c; NETK.watch(p, 18000)
     }
-    lazy var dropHook: (Int) -> Void = { [unowned self] id in self.dropBase(id) }
     func drop(_ id: Int) { dropHook(id) }
     func dropBase(_ id: Int) {
         guard let p = peers.get(id) else { return }

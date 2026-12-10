@@ -33,7 +33,7 @@ func ext53_initWreckFix() {
         if sc === S && cam === C && !busy && P != nil {
             if P !== wP { wP = P; n = 0 }
             n += 1
-            if n == 90 && !(st != nil && st.dead != 0) { busy = true; let g = gearG.visible; gearG.visible = !g; r0(sc, cam); gearG.visible = g; busy = false }
+            if n == 90 && !(st != nil && st.dead) { busy = true; let g = gearG.visible; gearG.visible = !g; r0(sc, cam); gearG.visible = g; busy = false }
         }
         r0(sc, cam)
     } }
