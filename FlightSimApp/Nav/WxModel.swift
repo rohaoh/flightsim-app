@@ -38,7 +38,9 @@ final class WXT {
         if st != nil && !NPL.isEmpty { routeSet() }
     }
     func cycle() { setMode(WX_MODES[(WX_MODES.firstIndex(of: mode)! + 1) % WX_MODES.count]) }
-    func t() -> Double { return performanceNow() / 1000 }
+    /// 82-net-sync 가 참가자 쪽에서 방장 시각축으로 바꾼다 (원본: WX.t=function)
+    var tHook: () -> Double = { performanceNow() / 1000 }
+    func t() -> Double { return tHook() }
     // 공항 지상풍 (from 방위, kt, 돌풍 kt) — 시드 기반, 천천히 변화
     func surface(_ ap0: Int?) -> WxSurf {
         let ap = ap0 ?? 0; let tb = Int((t() * 2).rounded(.down))

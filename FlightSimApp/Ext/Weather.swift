@@ -33,7 +33,10 @@ final class WXPT {
     func icon(_ k: String, _ s: Double? = nil) -> String { return wxpIc(k, s) }
     func typeKo(_ k: String) -> String { return TYPES[k]?.ko ?? "undefined" }
     func typeEn(_ k: String) -> String { return TYPES[k]?.en ?? "" }
-    func at(_ ap: Int) -> String {
+    /// 82-net-sync 가 참가자 쪽에서 감싼다 (원본: WXP.at=function)
+    lazy var atHook: (Int) -> String = { [unowned self] ap in self.atBase(ap) }
+    func at(_ ap: Int) -> String { return atHook(ap) }
+    func atBase(_ ap: Int) -> String {
         if mode == "manual" { return sel }
         let per = (dateNow() / PERIOD).rounded(.down), r = wxHash(jsNumberString(SEED) + ":wxp:" + String(ap) + ":" + jsNumberString(per))
         return r < 0.34 ? "CLR" : r < 0.58 ? "CLD" : r < 0.76 ? "RA" : r < 0.83 ? "HRA" : r < 0.94 ? "SN" : "TS"

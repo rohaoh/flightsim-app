@@ -58,7 +58,9 @@ final class ATCDataT {
     var viewRev = 0.0, expected: String? = nil
     func freqOf(_ stn: String, _ ap: Int) -> Double { let a = FREQ[stn] ?? [0]; return a[Swift.min(a.count - 1, Swift.max(0, ap))] }
     func cs() -> String { return callsign.tel + " " + callsign.num }
-    @discardableResult func push(_ from: String, _ text: String, _ stn: String? = nil) -> ATCLogE {
+    lazy var pushHook: (String, String, String?) -> ATCLogE = { [unowned self] a, b, c in self.pushBase(a, b, c) }
+    @discardableResult func push(_ from: String, _ text: String, _ stn: String? = nil) -> ATCLogE { return pushHook(from, text, stn) }
+    func pushBase(_ from: String, _ text: String, _ stn: String? = nil) -> ATCLogE {
         let e = ATCLogE(dateNow(), from, stn ?? station, freqOf(stn ?? station, airport), text); log.append(e)
         if log.count > LOG_MAX { log.removeSubrange(0..<(log.count - LOG_MAX)) }; return e
     }
@@ -69,7 +71,9 @@ let T = ATCData
 
 /* ---------------- 항공기 상태 읽기 ---------------- */
 enum ATCAC {
-    static func ok() -> Bool { return st != nil && P != nil && inMenu == 0 }
+    /// 82-net-atc 가 참가자 쪽에서 임시로 false 로 바꾼다 (원본: a.ok=()=>false)
+    static var okHook: () -> Bool = { st != nil && P != nil && inMenu == 0 }
+    static func ok() -> Bool { return okHook() }
     static func pos() -> V3 { return P.position }
     static func gs() -> Double { return hypot(st.v.x, st.v.z, 0) }
     static func air() -> Bool { return st.air }
@@ -283,7 +287,8 @@ final class ATCManagerT {
         T.on = LS.get(LS_ON) == "1"
         _timer = setInterval({ self.tick() }, 250); UI.initUI(); emit("init"); print("[ATC] initialized", T.on ? "ON" : "OFF")
     }
-    func setOn(_ v: Bool) {
+    lazy var setOn: (Bool) -> Void = { [unowned self] v in self.setOnBase(v) }
+    func setOnBase(_ v: Bool) {
         if T.on == v { return }; T.on = v; LS.set(LS_ON, v ? "1" : "0")
         if v { _st = nil; sync(true); sys("ATC ON — " + stationLabel() + " " + freqStr()) } else { clearTimeout(_pend); T.busy = false; T.pending = nil; T.handoff = nil; sys("ATC OFF — 기존 비행은 그대로 동작") }
         emit("power", ["on": v])

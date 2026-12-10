@@ -478,7 +478,10 @@ final class TaxiGuideT {
         route = r; s = 0; idx = 0; off = false; offT = 0; said.removeAll(); stopped = false; passed = false; lastT = 0
         TaxiwayRenderer.show(r); update(true); A.emit("taxiRoute", ["route": r])
     }
-    func clear(_ why: String? = nil) {
+    /// 82-net-sync 가 감싼다 (원본: g.clear=function)
+    lazy var clearHook: (String?) -> Void = { [unowned self] w in self.clearBase(w) }
+    func clear(_ why: String? = nil) { clearHook(why) }
+    func clearBase(_ why: String? = nil) {
         if route == nil && TaxiwayRenderer.geoA == nil { return }
         route = nil; next = nil; TaxiwayRenderer.clear(); UIX.render(); if let w = why, !w.isEmpty { A.sys("택싱 경로 표시 해제 — " + w) }
     }
