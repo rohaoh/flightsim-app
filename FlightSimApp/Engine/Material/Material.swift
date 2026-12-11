@@ -258,6 +258,15 @@ final class MeshPhysicalMaterial: MeshStandardMaterial {
     }
 }
 
+/// 그림자 깊이 패스용 재질 (three.js MeshDepthMaterial). 렌더러 내부에서만 쓴다.
+final class MeshDepthMaterial: Material {
+    override var type: String { return "MeshDepthMaterial" }
+    var map: Texture?, alphaMap: Texture?
+    var depthPacking = 3200
+    override init() { super.init() }
+    override func makeInstance() -> Material { return MeshDepthMaterial() }
+}
+
 final class SpriteMaterial: Material {
     override var type: String { return "SpriteMaterial" }
     var color = Color(0xffffff)

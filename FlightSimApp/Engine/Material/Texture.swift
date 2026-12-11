@@ -154,7 +154,16 @@ final class RenderTarget {
         if width != w || height != h { width = w; height = h; gpuHandle = nil }
         viewport.set(0, 0, Double(w), Double(h))
     }
-    func clone() -> RenderTarget { var o = RenderTargetOptions(); o.depthBuffer = depthBuffer; return RenderTarget(width, height, o) }
+    /// three.js RenderTarget.clone: 크기, 텍스처 설정, 깊이/스텐실, 샘플 수를 복사한다
+    func clone() -> RenderTarget {
+        var o = RenderTargetOptions()
+        o.minFilter = texture.minFilter; o.magFilter = texture.magFilter; o.type = texture.type; o.format = texture.format
+        o.generateMipmaps = texture.generateMipmaps; o.colorSpace = texture.colorSpace
+        o.depthBuffer = depthBuffer; o.stencilBuffer = stencilBuffer; o.samples = samples
+        let r = RenderTarget(width, height, o)
+        r.viewport.copy(viewport); r.scissorTest = scissorTest
+        return r
+    }
     func dispose() { gpuHandle = nil }
 }
 typealias WebGLRenderTarget = RenderTarget

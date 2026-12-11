@@ -1,4 +1,3 @@
-func makeMetalRenderer() -> Renderer { return Renderer() }
 enum AppLifecycle { static func reload() {}; static func setSearch(_ q: String) {} }
 
 // ---- 05/06/09 변환 전 임시 선언 (해당 파일 변환 시 제거) ----

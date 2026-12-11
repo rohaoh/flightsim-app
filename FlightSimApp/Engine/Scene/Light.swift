@@ -17,7 +17,23 @@ final class LightShadow {
     var autoUpdate = true, needsUpdate = false
     var map: RenderTarget?
     var matrix = Matrix4()
+    var intensity = 1.0
+    let frustum = Frustum()
     init(_ c: Camera) { camera = c }
+    /// three.js LightShadow.updateMatrices (방향광/스포트광). shadowMatrix 의 y 는 Metal 텍스처 행 방향(위가 0)에 맞춰 뒤집는다.
+    func updateMatrices(_ light: Light, _ target: Object3D?) {
+        let lp = Vector3().setFromMatrixPosition(light.matrixWorld)
+        camera.position.copy(lp)
+        if let t = target { camera.lookAt(Vector3().setFromMatrixPosition(t.matrixWorld)) }
+        camera.updateMatrixWorld()
+        let proj = Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+        frustum.setFromProjectionMatrix(proj)
+        matrix.set(0.5, 0, 0, 0.5,
+                   0, -0.5, 0, 0.5,
+                   0, 0, 0.5, 0.5,
+                   0, 0, 0, 1)
+        matrix.multiply(proj)
+    }
 }
 
 final class AmbientLight: Light {

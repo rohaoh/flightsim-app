@@ -1,7 +1,7 @@
 // three.js WebGLRenderer 공개 인터페이스 대응. 실제 Metal 구현은 MetalRenderer.swift
 import Foundation
 
-let NoToneMapping = 0, LinearToneMapping = 1, ReinhardToneMapping = 2, CineonToneMapping = 3, ACESFilmicToneMapping = 4
+let NoToneMapping = 0, LinearToneMapping = 1, ReinhardToneMapping = 2, CineonToneMapping = 3, ACESFilmicToneMapping = 4, CustomToneMapping = 5, AgXToneMapping = 6, NeutralToneMapping = 7
 let BasicShadowMap = 0, PCFShadowMap = 1, PCFSoftShadowMap = 2, VSMShadowMap = 3
 
 /// WebGLRenderer.info 대응

@@ -47,7 +47,7 @@ FlightSimApp/
 | 단계 | 상태 |
 |---|---|
 | 문서/뼈대 | 완료 |
-| Engine | 수학/씬/지오메트리/재질/텍스처/Canvas2D, Zstd/KTX2(UASTC·ETC1S)/glTF 로더 완료 (원본 트랜스코더와 비트 일치 검증), Metal 렌더러·셰이더 진행 중 |
+| Engine | 수학/씬/지오메트리/재질/텍스처/Canvas2D, Zstd/KTX2(UASTC·ETC1S)/glTF 로더 완료 (원본 트랜스코더와 비트 일치 검증), Metal 렌더러 본체 작성 완료(Engine/Renderer/Metal: 그리기 루프/그림자/PMREM 환경/유니폼/텍스처/렌더 대상, Shaders: 조립기+three 청크), 후처리 합성기(Engine/Post: EffectComposer/RenderPass/UnrealBloom/Output/FXAA/SMAA, MSL 이식) 완료. GPU/Metal 컴파일러가 컨테이너에 없어 MSL 은 clang 시뮬로만 검증, 실기 검증 대기 |
 | Platform | JSCompat/Storage/Display/El 완료, 나머지 대기 |
 | Core 01-09 | 01, 02, 03 완료, 04 완료(사운드 snd 객체는 Platform/Audio 에서 변환 예정, 임시 stub), 05 완료, 06 완료, 07 완료(DOM 은 Platform/DOM.swift 의 mini-DOM 위에서 동작, index.html body 는 Platform/IndexHTML 에서 파싱 예정), 08 완료, 09 완료 (Loop.swift 메인 루프·메뉴, AcPreview.swift 기체 선택, AirportMap.swift, GroundOps*.swift, Tablet.swift, Pad.swift, McduTutorial.swift; 훅 변수 sv/ld/loop/menuOpen/menuStart/loadStart) |
 | ATC/Nav | 완료 (02~06) |

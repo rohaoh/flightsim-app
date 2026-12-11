@@ -247,6 +247,8 @@ enum ShaderAssembler {
             let e = (name: u.name, type: u.type, count: u.count)
             if sceneUniformNames.contains(n) { sceneDecls.append(e) } else if objectUniformNames.contains(n) { objDecls.append(e) } else { matDecls.append(e) }
         }
+        // gl_FragCoord 를 GL 규약(원점이 왼쪽 아래)으로 돌려 주기 위한 대상 높이
+        sceneDecls.append((name: "vpHeight", type: "float", count: 0))
         layoutSection(out.scene, sceneDecls, out.structs)
         layoutSection(out.material, matDecls, out.structs)
         layoutSection(out.object, objDecls, out.structs)
@@ -303,7 +305,7 @@ enum ShaderAssembler {
         case "float": return "0.0"
         case "float2": return "float2(0.0)"
         case "float3": return "float3(0.0)"
-        case "float4": return name == "color" ? "float4(1.0)" : "float4(0.0)"
+        case "float4": return "float4(0.0, 0.0, 0.0, 1.0)"   // WebGL 의 attribute 기본값 (0,0,0,1)
         default: return t + "(0.0)"
         }
     }
@@ -496,7 +498,7 @@ enum ShaderAssembler {
         s += "};\n"
         s += "fragment float4 fs_main(FIn in [[stage_in]], bool front [[front_facing]], float2 pcoord [[point_coord]], constant UScn& S [[buffer(0)]], constant UMat& M [[buffer(1)]], constant UObj& O [[buffer(2)]]" + params + ") {\n"
         s += "    FCtx c; c.load(S, M, O);\n"
-        s += "    c.gl_FragCoord = in.gl_Position; c.gl_FrontFacing = front; c.gl_PointCoord = pcoord; c.gl_FragColor = float4(0.0);\n"
+        s += "    c.gl_FragCoord = float4(in.gl_Position.x, S.vpHeight - in.gl_Position.y, in.gl_Position.z, in.gl_Position.w); c.gl_FrontFacing = front; c.gl_PointCoord = pcoord; c.gl_FragColor = float4(0.0);\n"
         s += copyIn + tcopy
         s += "    c.main_();\n    return c.gl_FragColor;\n}\n"
         return s
