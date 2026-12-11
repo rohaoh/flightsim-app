@@ -22,6 +22,12 @@ enum SS {
 enum Query {
     static var search: String = {
         var parts: [String] = []
+        // 앱 재시작(location.search 변경 / reload) 때 저장해 둔 주소 뒤 값 (한 번만 사용)
+        if let nx = UserDefaults.standard.string(forKey: "fs_search_next") {
+            UserDefaults.standard.removeObject(forKey: "fs_search_next")
+            var s = nx; if s.hasPrefix("?") { s.removeFirst() }
+            if !s.isEmpty { parts.append(contentsOf: s.split(separator: "&").map(String.init)) }
+        }
         for a in CommandLine.arguments.dropFirst() {
             var s = a
             if s.hasPrefix("?") { s.removeFirst() }
