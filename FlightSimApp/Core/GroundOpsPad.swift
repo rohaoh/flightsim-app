@@ -77,7 +77,7 @@ func core09_initGopsPad() {
     act["all"] = { disAll() }; act["fl-"] = { flSet(-10) }; act["fl+"] = { flSet(10) }
     DOM("tab").addEventListener("click") { e in
         guard let b = e.target?.closest("[data-g]"), !b.disabled else { return }
-        snd.initAudio(); if let g = b.dataset["g"], let f = act[g] { f() }
+        snd.initAudio(); if let g = b.dataset["g"], let f = act[g] { f() } else { toast("지금은 사용할 수 없어요", "w") }
         _ = setTimeout({ tabRender() }, 60)
     }
     setInterval({ if TAB.open != 0 && TAB.pg == "gops" { tabRender() } }, 500)

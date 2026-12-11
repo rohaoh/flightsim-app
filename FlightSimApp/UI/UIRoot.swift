@@ -82,9 +82,15 @@ final class UIRoot {
             } else { rootBox = nil }
             lastRev = DOMRev; lastW = width; lastH = height; lastHover = UIState.hover; lastActive = UIState.active
             canvasEls = []
+            collectAnims()
             if let r = rootBox { collectCanvases(r) }
             lastBuildMS = performanceNow() - t0; buildCount += 1
             changed = true
+        }
+        // CSS 애니메이션 (20Hz)
+        if !animBoxes.isEmpty {
+            let now = performanceNow()
+            if rebuild || now - lastAnimAt >= 50 { lastAnimAt = now; applyAnims(now); changed = true }
         }
         // 캔버스 내용 / 스크롤 변화
         var csig = 0
@@ -98,6 +104,32 @@ final class UIRoot {
             forcePaint = false
         }
         return changed
+    }
+    // MARK: CSS 애니메이션
+    struct AnimEnt { var box: Box; var base: Style; var spec: CSSAnimSpec; var frames: [CSSKeyframe]; var el: El }
+    var animBoxes: [AnimEnt] = []
+    var animStart: [ObjectIdentifier: (String, Double)] = [:]
+    var lastAnimAt = 0.0
+    private func collectAnims() {
+        animBoxes = []
+        guard let r = rootBox else { animStart = [:]; return }
+        var seen = Set<ObjectIdentifier>()
+        func walk(_ b: Box) {
+            if let e = b.el, !b.style.animation.isEmpty, let spec = CSSAnimSpec.parse(b.style.animation), let fr = builtSheets.keyframes[spec.name] {
+                let id = ObjectIdentifier(e); seen.insert(id)
+                if animStart[id]?.0 != spec.name { animStart[id] = (spec.name, performanceNow()) }
+                animBoxes.append(AnimEnt(box: b, base: b.style, spec: spec, frames: fr, el: e))
+            }
+            for k in b.kids { walk(k) }
+        }
+        walk(r)
+        for k in animStart.keys where !seen.contains(k) { animStart[k] = nil }
+    }
+    private func applyAnims(_ now: Double) {
+        for a in animBoxes {
+            let st = animStart[ObjectIdentifier(a.el)]?.1 ?? now
+            a.box.style = UIAnim.styled(a.base, a.spec, a.frames, elapsed: now - st)
+        }
     }
     private func collectCanvases(_ b: Box) {
         if b.replaced == "canvas", let e = b.el { canvasEls.append((e, b)) }
