@@ -6,7 +6,7 @@ final class FcMT { var f = 0.0, r = 0.0, u = 0.0
     func set(_ k: String, _ v: Double) { switch k { case "f": f = v; case "r": r = v; case "u": u = v; default: break } } }
 let fcM = FcMT()
 let fcP = Vector3()
-@inline(__always) func rnd(_ a: Double, _ b: Double) -> Double { return a + random() * (b - a) }
+@inline(__always) func rnd(_ a: Double, _ b: Double) -> Double { return a + rnd01() * (b - a) }
 @inline(__always) func cl(_ x: Double, _ a: Double, _ b: Double) -> Double { return Swift.max(a, Swift.min(b, x)) }
 func rv(_ m: Double) -> Vector3 { return Vector3(rnd(-m, m), rnd(-m, m), rnd(-m, m)) }
 
@@ -38,7 +38,7 @@ let SEED: Double = {
         let v = toUint32(parseFloat(m[1]))
         return Double(v != 0 ? v : 1)
     }
-    return Double(toInt32(random() * 1e9) as Int32) + 1
+    return Double(toInt32(rnd01() * 1e9) as Int32) + 1
 }()
 let MAPKEY: String = {
     var v: String? = nil

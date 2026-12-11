@@ -28,7 +28,7 @@ import Foundation
 /// Math.trunc
 @inline(__always) func trunc(_ x: Double) -> Double { return x.rounded(.towardZero) }
 /// Math.random
-@inline(__always) func random() -> Double { return Double.random(in: 0..<1) }
+@inline(__always) func rnd01() -> Double { return Double.random(in: 0..<1) }
 /// Math.hypot (다인수)
 @inline(__always) func hypot(_ a: Double, _ b: Double, _ c: Double) -> Double { return (a * a + b * b + c * c).squareRoot() }
 /// Math.fround

@@ -104,7 +104,7 @@ func loopCore(_ t: Double) {
                 e.fm.opacity = 1 - 0.82 * bl; e.blur.visible = bl > 0.01; e.blur.material.opacity = bl * 0.8; e.blur.rotation.z -= ag * 0.35
             }
             e.flame.visible = run && th > 0.12
-            if e.flame.visible { e.flame.scale.set(0.7 + th * 0.5, 0.7 + th * 0.5, 0.5 + th * 1.3 + random() * 0.15) }
+            if e.flame.visible { e.flame.scale.set(0.7 + th * 0.5, 0.7 + th * 0.5, 0.5 + th * 1.3 + rnd01() * 0.15) }
         }
     }
     for r in radars { r.rotation.y += dt * 1.4 }
@@ -170,12 +170,12 @@ let TIPS = ["B로 브레이크를 풀고 R로 스로틀을 올리면 출발해�
 func core09_initLoop() {
     setInterval({
         for i in 0..<FMK.count {
-            let r: Double = random(), f: Double = FMK[i]
+            let r: Double = rnd01(), f: Double = FMK[i]
             let a: Double = f * (1 + (r - 0.5) * 0.16)
             FMK[i] = cl(a + (1 - f) * 0.05, 0.7, 1.45)
         }
     }, 30000)
-    for i in 0..<FMK.count { FMK[i] = 0.85 + random() * 0.4 }
+    for i in 0..<FMK.count { FMK[i] = 0.85 + rnd01() * 0.4 }
     uiInit(); setSky(0); last = performanceNow(); fr = 0; acc = 0; ld(); reset(false)
     DOM("tbmo").onclick = { _ in sv(); toast("진행 상황 저장됨 · 잔액 $" + toLocale(MONEY), "g") }
     setInterval({ sv() }, 4000)

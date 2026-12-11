@@ -134,7 +134,7 @@ final class Vector3 {
     func toArray() -> [Double] { return [x, y, z] }
     @discardableResult func fromBufferAttribute(_ a: BufferAttribute, _ i: Int) -> Vector3 { x = a.getX(i); y = a.getY(i); z = a.getZ(i); return self }
     @discardableResult func randomDirection() -> Vector3 {
-        let u = (random() - 0.5) * 2, t = random() * Double.pi * 2, f = (1 - u * u).squareRoot()
+        let u = (rnd01() - 0.5) * 2, t = rnd01() * Double.pi * 2, f = (1 - u * u).squareRoot()
         x = f * cos(t); y = u; z = f * sin(t); return self
     }
 }

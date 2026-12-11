@@ -120,7 +120,7 @@ extension CAB {
                     var cc = [0.0, 0.0, 0.0]; for p in C0 { cc[0] += p[0] / 25; cc[1] += p[1] / 25; cc[2] += p[2] / 25 }
                     for i in 0..<24 { pushV(&PN, cc); pushV(&PN, C0[i]); pushV(&PN, C0[i + 1]) }
                     // 가리개: 위에서 f 만큼 내려옴(창마다 다름)
-                    let q0: Double = random(); var f = 0.0
+                    let q0: Double = rnd01(); var f = 0.0
                     if q0 < 0.35 && abs(zf) > 1.2 { f = rnd(0.2, 1) }
                     if f > 0 {
                         let C1: [[Double]] = C0.map { p in let k = 1 - 0.012 / hypot(p[0], p[1], 0); return [p[0] * k, p[1] * k, p[2]] }

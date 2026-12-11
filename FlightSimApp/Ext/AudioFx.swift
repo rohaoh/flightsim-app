@@ -31,7 +31,7 @@ func ext57_initAudioFx() {
         let inCab = CABV?.on ?? false
         if (inCab ? 1 : 0) != afCab { afCab = inCab ? 1 : 0; lp.frequency.setTargetAtTime(inCab ? 520 : 22000, t, 0.18); ls.gain.setTargetAtTime(inCab ? 5 : 0, t, 0.18); lp.Q.value = inCab ? 0.9 : 0.6 }
         // 엔진 소리 변화(평균으로 돌아가는 느린 무작위 흔들림)
-        afX1 += (random() - 0.5) * 0.5 - afX1 * 0.09; afX2 += (random() - 0.5) * 0.5 - afX2 * 0.09; afX3 += (random() - 0.5) * 0.5 - afX3 * 0.09
+        afX1 += (rnd01() - 0.5) * 0.5 - afX1 * 0.09; afX2 += (rnd01() - 0.5) * 0.5 - afX2 * 0.09; afX3 += (rnd01() - 0.5) * 0.5 - afX3 * 0.09
         afX1 = Swift.max(-1, Swift.min(1, afX1)); afX2 = Swift.max(-1, Swift.min(1, afX2)); afX3 = Swift.max(-1, Swift.min(1, afX3))
         vg.gain.setTargetAtTime((inCab ? 0.8 : 1) * (1 + 0.06 * afX1), t, 0.25)
         if let nf = snd.nf { nf.detune.setTargetAtTime(30 * afX2, t, 0.25) }

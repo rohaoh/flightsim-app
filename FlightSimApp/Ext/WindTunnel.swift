@@ -246,7 +246,7 @@ enum WTK {
             im.data = d; mx.putImageData(im, 0, 0)
         } else if let path = m.path { path(mx) }
     }
-    static func spawn(_ p: Part) { let a: Double = random(), b: Double = random(); p.x = a * 3; p.y = 1 + b * Double(NY - 2); p.a = 0; p.px = p.x; p.py = p.y }
+    static func spawn(_ p: Part) { let a: Double = rnd01(), b: Double = rnd01(); p.x = a * 3; p.y = 1 + b * Double(NY - 2); p.a = 0; p.px = p.x; p.py = p.y }
     static func loop() {
         raf = requestAnimationFrame { loop() }
         let Wt = WT!
@@ -280,7 +280,7 @@ enum WTK {
         if Wt.streams {
             if parts == nil {
                 var ps: [Part] = []
-                for _ in 0..<900 { let p = Part(); spawn(p); let q: Double = random(); p.x = q * Double(NX); ps.append(p) }
+                for _ in 0..<900 { let p = Part(); spawn(p); let q: Double = rnd01(); p.x = q * Double(NX); ps.append(p) }
                 parts = ps
             }
             tx.globalCompositeOperation = "destination-out"; tx.fillStyle = "rgba(0,0,0,.13)"; tx.fillRect(0, 0, Double(trail.width), Double(trail.height)); tx.globalCompositeOperation = "source-over"

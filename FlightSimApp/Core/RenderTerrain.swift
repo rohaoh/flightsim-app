@@ -205,7 +205,7 @@ func mg(_ parts: [MgPart]) -> BufferGeometry {
     for q in parts {
         let g = q.g.clone(); g.scale(q.s[0], q.s[1], q.s[2]); g.translate(q.p[0], q.p[1], q.p[2]); g.computeBoundingBox()
         let bb = g.boundingBox!, P2 = g.attributes["position"]!, N2 = g.attributes["normal"]!
-        let j = 0.9 + random() * 0.2
+        let j = 0.9 + rnd01() * 0.2
         c.setRGB(q.c[0], q.c[1], q.c[2]).offsetHSL(HUE, 0, 0)
         for i in 0..<P2.count {
             let y = P2.getY(i)
@@ -228,8 +228,8 @@ var LEAF: Texture!
 func makeLEAF() -> Texture {
     let c = Canvas2D(256, 256); let g = c.getContext("2d")
     for _ in 0..<750 {
-        let a = random() * 6.283, d = random().squareRoot() * 108, v = Int(toInt32(165 + random() * 90))
-        g.fillStyle = "rgb(\(v),\(v),\(v))"; g.beginPath(); g.ellipse(128 + cos(a) * d, 128 + sin(a) * d, 11, 5, random() * 3.14, 0, 6.283); g.fill()
+        let a = rnd01() * 6.283, d = rnd01().squareRoot() * 108, v = Int(toInt32(165 + rnd01() * 90))
+        g.fillStyle = "rgb(\(v),\(v),\(v))"; g.beginPath(); g.ellipse(128 + cos(a) * d, 128 + sin(a) * d, 11, 5, rnd01() * 3.14, 0, 6.283); g.fill()
     }
     g.fillStyle = "#fff"; g.fillRect(0, 0, 16, 16)
     let t = CanvasTexture(c); t.encoding = sRGBEncoding; t.anisotropy = Int(MAXA)
@@ -305,7 +305,7 @@ var TM: MeshStandardMaterial!
 let DRYG = Color(0x7f8c3c), DKG = Color(0x244f20), WETS = Color(0x8d8264), ROCK = Color(0x6e675c)
 func vnz(_ P: Int) -> (Double, Double) -> Double {
     var L: [Double] = []
-    for _ in 0..<(P * P) { L.append(random()) }
+    for _ in 0..<(P * P) { L.append(rnd01()) }
     return { x, y in
         let fx = x / 256 * Double(P), fy = y / 256 * Double(P), ix = Int(floor(fx)), iy = Int(floor(fy)), u = fx - Double(ix), v = fy - Double(iy)
         let sx = u * u * (3 - 2 * u), sy = v * v * (3 - 2 * v)
@@ -563,12 +563,12 @@ func mkRwTex(_ w: Double, _ len: Double, _ nA: String, _ sA: String, _ nB: Strin
     g.fillStyle = "#30333a"; g.fillRect(0, 0, W, H)
     for _ in 0..<260 {
         let pw = rnd(10, w), ph = rnd(15, 90), px = rnd(-5, w), py = rnd(0, len)
-        g.fillStyle = random() < 0.5 ? "rgba(255,255,255,\(rnd(0.012, 0.03)))" : "rgba(0,0,0,\(rnd(0.03, 0.07)))"
+        g.fillStyle = rnd01() < 0.5 ? "rgba(255,255,255,\(rnd(0.012, 0.03)))" : "rgba(0,0,0,\(rnd(0.03, 0.07)))"
         g.fillRect(px * sx, py * sy, pw * sx, ph * sy)
     }
     for _ in 0..<(mob ? 9000 : 24000) {
-        g.fillStyle = random() < 0.5 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.1)"
-        g.fillRect(random() * W, random() * H, 1 + random() * 1.5, 1)
+        g.fillStyle = rnd01() < 0.5 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.1)"
+        g.fillRect(rnd01() * W, rnd01() * H, 1 + rnd01() * 1.5, 1)
     }
     g.fillStyle = "rgba(0,0,0,.14)"
     var u0 = 40.0
@@ -634,7 +634,7 @@ func core02_initTerrainAssets() {
     TXF = {
         let a = vnz(8), b = vnz(32), c = vnz(64)
         let tx = mkGT { (x: Double, y: Double) -> Double in
-            var v: Double = 128 + (random() - 0.5) * 60
+            var v: Double = 128 + (rnd01() - 0.5) * 60
             v += (c(x, y) - 0.5) * 90
             v += (b(x, y) - 0.5) * 80
             v += (a(x, y) - 0.5) * 50
@@ -750,15 +750,15 @@ func core02_initAirport() {
         // 나무
         _ = mat(0x5c4033); _ = mat(0x226b2a)
         for _ in 0..<(rw.ct != 0 ? 10 : 80) {
-            let tx2 = (random() > 0.5 ? 1.0 : -1.0) * (rw.w / 2 + 80 + random() * 160), tz = (random() - 0.5) * (rw.len + 160), wy = terrain(rw.x + tx2, rw.z + tz)
+            let tx2 = (rnd01() > 0.5 ? 1.0 : -1.0) * (rw.w / 2 + 80 + rnd01() * 160), tz = (rnd01() - 0.5) * (rw.len + 160), wy = terrain(rw.x + tx2, rw.z + tz)
             if wy < 2.2 || tx2 * sd < 0 { continue }
             let tr = Group(); tr.position.set(tx2, wy - rw.el - 0.06, tz); tr.scale.setScalar(1)
             do {
-                let pn = random() < 0.5
+                let pn = rnd01() < 0.5
                 let m = mesh(pn ? TG.pine : TG.oak, TM)
-                let h: Double = 11 + random() * 7
+                let h: Double = 11 + rnd01() * 7
                 let hy: Double = pn ? 1.0 : 0.72
-                m.scale.set(h * 0.27, h * hy, h * 0.27); m.rotation.y = random() * 6; tr.add(m)
+                m.scale.set(h * 0.27, h * hy, h * 0.27); m.rotation.y = rnd01() * 6; tr.add(m)
             }
             gp.add(tr)
         }
@@ -802,6 +802,7 @@ let SPI = 1900.0
 var _spF = 0, _spI: [Int?] = [], _spB: [Int?]? = nil, _spD: [Double]? = nil
 var _lvF = 0
 func core02_initSpots() {
+    GLK = makeGLK()
     for _ in 0..<10 { let l = SpotLight(0xffe6bd, 0, 170, Double.pi / 2.7, 0.6, 2); S.add(l, l.target); SPOTS.append(l) }
 }
 var spotUpd: () -> Void = {

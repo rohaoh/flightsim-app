@@ -262,7 +262,7 @@ private enum IF2 {
         if GMover { return }
         GMspeed = 130 + GMscore * 0.02 * 3; GMscore += dt * GMspeed * 0.1; GMspawn -= dt
         if GMspawn <= 0 {
-            let r0: Double = random(), r1: Double = random(), r2: Double = random()
+            let r0: Double = rnd01(), r1: Double = rnd01(), r2: Double = rnd01()
             GMspawn = Swift.max(0.35, 1.1 - GMscore * 0.0012) * (0.7 + r0 * 0.7); GMobs.append(IfeObs(l: Int(floor(r1 * 3)), y: -30, t: r2 < 0.5))
         }
         for i in 0..<GMobs.count { GMobs[i].y += GMspeed * dt }

@@ -25,7 +25,7 @@ func FM(_ c: Int, _ r: Double) -> MeshStandardMaterial {
     if let m = _fm[k] { return m }
     let m = MeshStandardMaterial(["color": c, "roughness": r, "metalness": 0]); _fm[k] = m; return m
 }
-func PICK<T>(_ a: [T]) -> T { return a[Int(floor(random() * Double(a.count)))] }
+func PICK<T>(_ a: [T]) -> T { return a[Int(floor(rnd01() * Double(a.count)))] }
 @discardableResult func mkPerson(_ o: [String: Any] = [:]) -> PersonGroup {
     let V = VK
     let w = PersonGroup()
@@ -80,9 +80,9 @@ func PICK<T>(_ a: [T]) -> T { return a[Int(floor(random() * Double(a.count)))] }
     let padOn = (o["pad"] as? Bool) ?? ((o["pad"] as? Int ?? 0) != 0)
     if padOn { let p = V.box(arms[0].el, 0.22, 0.015, 0.3, V.dk, 0, -0.33, -0.06); V.box(p, 0.18, 0.006, 0.25, V.hl, 0, 0.012, 0) }
     let big = (o["big"] as? Bool) ?? ((o["big"] as? Int ?? 0) != 0)
-    let sx = 0.9 * (0.94 + random() * 0.1) * (big ? 1.06 : 1), sy = 0.9 * (0.95 + random() * 0.1), sz = 0.9 * (0.94 + random() * 0.1) * (big ? 1.06 : 1)
+    let sx = 0.9 * (0.94 + rnd01() * 0.1) * (big ? 1.06 : 1), sy = 0.9 * (0.95 + rnd01() * 0.1), sz = 0.9 * (0.94 + rnd01() * 0.1) * (big ? 1.06 : 1)
     w.scale.set(sx, sy, sz)
-    w.p = PersonU(body: body, tor: tor, hd: hd, legs: legs, arms: arms, ph: random() * 6, pad: padOn)
+    w.p = PersonU(body: body, tor: tor, hd: hd, legs: legs, arms: arms, ph: rnd01() * 6, pad: padOn)
     w.visible = false; S.add(w); PPL.append(w); return w
 }
 let _pl = V3(), _eb2 = Box3()
@@ -586,7 +586,7 @@ func core04_initCity() {
             var x = 4.0
             while x < 60 {
                 g.fillStyle = glass; g.fillRect(x, y, 5, 5)
-                if random() < 0.4 { k.fillStyle = random() < 0.8 ? "#ffd27a" : "#bfe0ff"; k.fillRect(x, y, 5, 5) }
+                if rnd01() < 0.4 { k.fillStyle = rnd01() < 0.8 ? "#ffd27a" : "#bfe0ff"; k.fillRect(x, y, 5, 5) }
                 x += 8
             }
             y += 8
@@ -631,11 +631,11 @@ func core04_initCity() {
                 for dx in [-19.0, 19.0] {
                     for dz in [-19.0, 19.0] {
                         let dd = den(x + dx, z + dz), y = terrain(x + dx, z + dz)
-                        if y > 12 || y < 2.5 || random() > Swift.min(1, (dd - 0.06) / 0.4) || random() < 0.05 { continue }
+                        if y > 12 || y < 2.5 || rnd01() > Swift.min(1, (dd - 0.06) / 0.4) || rnd01() < 0.05 { continue }
                         let low = dd < 0.42
                         let w = low ? rnd(12, 22) : rnd(18, 30), d = low ? rnd(12, 22) : rnd(18, 30)
-                        let h = low ? rnd(5, 12) : rnd(9, 24) + (random() < core ? rnd(25, 130) * core : 0)
-                        let k = h > 55 ? 2 + Int(random() * 2) : Int(random() * 4)
+                        let h = low ? rnd(5, 12) : rnd(9, 24) + (rnd01() < core ? rnd(25, 130) * core : 0)
+                        let k = h > 55 ? 2 + Int(rnd01() * 2) : Int(rnd01() * 4)
                         list[k].append([x + dx, y, z + dz, w, h, d])
                         let key = String(Int(floor((x + dx) / 90))) + "," + String(Int(floor((z + dz) / 90)))
                         bldsAdd(key, [x + dx, y + h, z + dz, w / 2, d / 2])
@@ -671,7 +671,7 @@ var carMesh: InstancedMesh? = nil, lampMesh: InstancedMesh? = nil, lampMat: Mesh
 func core04_initRoads() {
     let asph: CanvasTexture = {
         let c = Canvas2D(64, 128); let g = c.getContext("2d"); g.fillStyle = "#3b3e43"; g.fillRect(0, 0, 64, 128)
-        for _ in 0..<500 { let v = Int(40 + random() * 40); g.fillStyle = "rgba(" + String(v) + "," + String(v) + "," + String(v) + ",.35)"; g.fillRect(rnd(0, 64), rnd(0, 128), rnd(1, 3), rnd(1, 3)) }
+        for _ in 0..<500 { let v = Int(40 + rnd01() * 40); g.fillStyle = "rgba(" + String(v) + "," + String(v) + "," + String(v) + ",.35)"; g.fillRect(rnd(0, 64), rnd(0, 128), rnd(1, 3), rnd(1, 3)) }
         g.fillStyle = "#e8e8e8"; g.fillRect(3, 0, 2, 128); g.fillRect(59, 0, 2, 128); g.fillStyle = "#e0b92e"; g.fillRect(31, 0, 2, 64)
         let t = CanvasTexture(c); t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping; t.anisotropy = Int(MAXA); t.encoding = sRGBEncoding; return t
     }()
@@ -930,7 +930,7 @@ func core04_initGlow() {
     blds.forEach { a, _ in
         for b in a {
             let y: Double = Swift.max(3, b[1] * 0.55)
-            let g: Double = 0.78 + random() * 0.1, bl: Double = 0.45 + random() * 0.15
+            let g: Double = 0.78 + rnd01() * 0.1, bl: Double = 0.45 + rnd01() * 0.15
             let sz: Double = Swift.min(Swift.max(b[3], b[4]) * 3.2 + 6, 46)
             GLP.append(contentsOf: [b[0], y, b[2], 1, g, bl, sz])
         }
@@ -972,7 +972,7 @@ func core04_initClouds() {
     func cloudTex() -> CanvasTexture {
         let c = Canvas2D(256, 256); let g = c.getContext("2d")
         for _ in 0..<36 {
-            let a = rnd(0, 6.283), rr = pow(random(), 0.7) * 86, x = 128 + cos(a) * rr * 1.25, y = 138 + sin(a) * rr * 0.55, rd = rnd(26, 54) * (1 - rr / 200), gr = g.createRadialGradient(x, y, 0, x, y, rd)
+            let a = rnd(0, 6.283), rr = pow(rnd01(), 0.7) * 86, x = 128 + cos(a) * rr * 1.25, y = 138 + sin(a) * rr * 0.55, rd = rnd(26, 54) * (1 - rr / 200), gr = g.createRadialGradient(x, y, 0, x, y, rd)
             gr.addColorStop(0, "rgba(255,255,255,.55)"); gr.addColorStop(0.55, "rgba(255,255,255,.27)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.beginPath(); g.arc(x, y, rd, 0, 7); g.fill()
         }
         g.globalCompositeOperation = "source-atop"; let lg = g.createLinearGradient(0, 56, 0, 218); lg.addColorStop(0, "rgba(255,252,246,.55)"); lg.addColorStop(0.5, "rgba(235,240,248,0)"); lg.addColorStop(1, "rgba(118,134,162,.78)"); g.fillStyle = lg; g.fillRect(0, 0, 256, 256)
@@ -982,10 +982,10 @@ func core04_initClouds() {
     let CT = [0, 1, 2, 3, 4].map { _ in cloudTex() }; var CMs: [Material] = []
     for t in CT { for k in 0..<3 { let m = SpriteMaterial(["map": t, "transparent": true, "depthWrite": false, "toneMapped": false, "opacity": 0.93]); m.userData = ["k": k]; CMs.append(m) } }
     for _ in 0..<150 {
-        let kind = random() < 0.6 ? 0 : (random() < 0.65 ? 1 : 2), g = Group(), cnt = kind == 1 ? 10 : (kind == 2 ? 24 : 16)
+        let kind = rnd01() < 0.6 ? 0 : (rnd01() < 0.65 ? 1 : 2), g = Group(), cnt = kind == 1 ? 10 : (kind == 2 ? 24 : 16)
         let W: Double = kind == 1 ? 1100 : (kind == 2 ? 560 : 480), Hh: Double = kind == 1 ? 70 : (kind == 2 ? 650 : 260)
         for i in 0..<cnt {
-            let u = rnd(-1, 1), w = rnd(-1, 1), rr = Swift.min(1, u * u + w * w), yy = pow(random(), 1.2) * Hh * (1 - rr * 0.75), tier = yy > Hh * 0.62 ? 2 : (yy > Hh * 0.28 ? 1 : 0)
+            let u = rnd(-1, 1), w = rnd(-1, 1), rr = Swift.min(1, u * u + w * w), yy = pow(rnd01(), 1.2) * Hh * (1 - rr * 0.75), tier = yy > Hh * 0.62 ? 2 : (yy > Hh * 0.28 ? 1 : 0)
             let base: Double = kind == 1 ? rnd(220, 380) : rnd(150, 330)
             let s = base * (kind == 2 ? (1.15 - yy / Hh * 0.55) : 1) * (1 - rr * 0.35), sp = Sprite(CMs[(i % 5) * 3 + tier] as! SpriteMaterial)
             sp.position.set(u * W * 0.5, yy, w * W * 0.32); sp.scale.set(s * 1.25, s * 0.95, 1); g.add(sp)
@@ -1043,13 +1043,13 @@ func core04_initParticles() {
     }
     func smoke() -> Texture {
         return mk { g in
-            for _ in 0..<26 { let a = rnd(0, 6.283), d = random().squareRoot() * 66; blob(g, 128 + cos(a) * d, 128 + sin(a) * d, rnd(26, 54), rnd(0.25, 0.5)) }
+            for _ in 0..<26 { let a = rnd(0, 6.283), d = rnd01().squareRoot() * 66; blob(g, 128 + cos(a) * d, 128 + sin(a) * d, rnd(26, 54), rnd(0.25, 0.5)) }
             edge(g)
         }
     }
     func fire() -> Texture {
         return mk { g in
-            for _ in 0..<18 { let a = rnd(0, 6.283), d = random().squareRoot() * 52; blob(g, 128 + cos(a) * d, 128 + sin(a) * d, rnd(24, 48), rnd(0.35, 0.7)) }
+            for _ in 0..<18 { let a = rnd(0, 6.283), d = rnd01().squareRoot() * 52; blob(g, 128 + cos(a) * d, 128 + sin(a) * d, rnd(24, 48), rnd(0.35, 0.7)) }
             blob(g, 128, 128, 70, 0.9); edge(g)
         }
     }
@@ -1093,7 +1093,7 @@ func em(_ p: V3, _ v: V3, _ life: Double, _ sz: Double, _ k: Int, _ g: Double = 
     q.s.visible = true; q.s.position.copy(p); q.v.copy(v); q.life = life; q.max = life; q.sz = sz; q.k = k; q.g = g
     q.d = g != 0 ? 0.2 : (k == 1 ? 1.5 : (k == 3 ? 0.3 : (k == 5 ? 0.25 : (k == 4 ? 0 : 0.7))))
     let L = k < PX.count ? PX[k] : PX[0]
-    m.map = L[Int(random() * Double(L.count))]; q.sp = rnd(-1.2, 1.2); m.rotation = rnd(0, 6.283)
+    m.map = L[Int(rnd01() * Double(L.count))]; q.sp = rnd(-1.2, 1.2); m.rotation = rnd(0, 6.283)
     m.blending = (k == 1 || k == 4 || k == 5) ? AdditiveBlending : NormalBlending
 }
 func puff(_ p: V3, _ n: Int) { for _ in 0..<n { em(p, rv(14), rnd(0.6, 1.4), rnd(5, 12), 1); em(p, rv(7), rnd(2, 4), rnd(8, 16), 0) } }

@@ -119,7 +119,7 @@ private func ph_waterCrash(_ why: String) {
         v0.multiplyScalar(exp(-dt * (t < 1 ? 3.5 : 1.2))); P.position.addScaledVector(v0, dt)
         P.position.y = ph_WL() - Swift.max(0, t - 2.5) * 0.55 * (1 + sev) + (t < 2.5 ? sin(t * 3) * 0.2 : 0)
         ph_EY.set(E0.x + (nose - E0.x) * Swift.min(1, t / 14), E0.y, E0.z + (0.35 * sev) * Swift.min(1, t / 10), .YXZ); P.quaternion.setFromEuler(ph_EY)
-        let rq: Double = random()
+        let rq: Double = rnd01()
         if t > 1.5 && rq < dt * 3 {
             let ox = rnd(-6, 6), oz = rnd(-6, 6)
             let pp = P.position.clone().add(V3(ox, 0, oz)).setY(0.3)
@@ -171,7 +171,7 @@ private func ph_raftDeploy() {
         let door = V3(s * hw, 0.6, dz).applyMatrix4(P.matrixWorld), out = V3(s * (hw + 7), 0, dz).applyMatrix4(P.matrixWorld); out.y = 0
         let sl = ph_mkSlide(door.distanceTo(out) * 1.02); sl.position.copy(door); sl.lookAt(out); sl.scale.set(1, 1, 0.01); ph_RG.add(sl)
         let r = ph_mkRaft(); r.position.copy(out); r.rotation.y = atan2(out.x - door.x, out.z - door.z); r.scale.setScalar(0.01); ph_RG.add(r)
-        let dd: Double = random() * 0.6
+        let dd: Double = rnd01() * 0.6
         rs.list.append(RaftItem(sl: sl, r: r, door: door, out: out, d: dd))
     } }
     ph_RG.visible = true; toast("구명정 전개! 승객들이 슬라이드로 대피 중", "g"); snd.click(); ph_raftUI()

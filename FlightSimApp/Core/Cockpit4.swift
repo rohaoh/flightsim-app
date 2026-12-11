@@ -14,6 +14,7 @@ let WPN = ["OFF", "SLOW", "FAST"]
 var OAN: CkTex? = nil
 func ckOan(_ g: Canvas2DContext) {
     g.fillStyle = "#0a0c0e"; g.fillRect(0, 0, 1024, 56)
+    if st == nil { return } // 원본: try{ckOan()}catch — st 가 null 이면 TypeError 가 삼켜짐
     let L: [(String, Bool, String)] = [("ENG 1 FIRE", st.fire[0] > 0, "#ff3b2a"), ("ENG 2 FIRE", st.fire[1] > 0, "#ff3b2a"), ("ENG 1 OFF", st.cut[0] != 0, "#ffb020"), ("ENG 2 OFF", st.cut[1] != 0, "#ffb020"), ("FUEL LOW", st.fsys && st.fuel < 2500, "#ffb020"), ("GEAR DN", st.gt != 0, "#2cff7a"), ("A/P ON", ap.on != 0, "#2cff7a"), ("SPD BRK", st.spl != 0, "#ffb020")]
     for (i, a) in L.enumerated() {
         let x = 8 + Double(i) * 126; g.fillStyle = a.1 ? a.2 : "#14181b"; g.fillRect(x, 6, 116, 44); g.strokeStyle = "#59636b"; g.lineWidth = 3; g.strokeRect(x, 6, 116, 44)
@@ -29,6 +30,7 @@ func ckStby(_ g: Canvas2DContext) {
         let a = 2.356 + cl(v / mx, 0, 1) * 4.712; g.strokeStyle = "#fff"; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(cos(a) * 40, sin(a) * 40); g.stroke()
         g.fillStyle = "#9fb3c1"; g.font = "bold 14px sans-serif"; g.textAlign = "center"; g.fillText(t, 0, 26); g.restore()
     }
+    if st == nil { return } // 원본: try{ckStby()}catch — st 가 null 이면 TypeError 가 삼켜짐
     d(66, st.ias * 1.944, 400, "IAS kt"); d(190, P.position.y * 3.281, 40000, "ALT ft")
 }
 func KT0() -> CkTexKit? { return CKT }

@@ -15,7 +15,7 @@ func ckTextures() -> CkTexKit {
         func X(_ x: Double) -> Double { return (x + 1.2) / 2.4 * w }
         func Y(_ y: Double) -> Double { return (0.3 - y) / 0.6 * h }
         let gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#2d343a"); gr.addColorStop(1, "#1b2025"); g.fillStyle = gr; g.fillRect(0, 0, w, h)
-        for _ in 0..<7000 { g.fillStyle = random() < 0.5 ? "rgba(255,255,255," + jsNumberString(rnd(0.01, 0.045)) + ")" : "rgba(0,0,0," + jsNumberString(rnd(0.02, 0.08)) + ")"; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)) }
+        for _ in 0..<7000 { g.fillStyle = rnd01() < 0.5 ? "rgba(255,255,255," + jsNumberString(rnd(0.01, 0.045)) + ")" : "rgba(0,0,0," + jsNumberString(rnd(0.02, 0.08)) + ")"; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)) }
         for _ in 0..<500 { g.fillStyle = "rgba(255,255,255," + jsNumberString(rnd(0.008, 0.03)) + ")"; g.fillRect(0, rnd(0, h), w, 1) }
         g.strokeStyle = "rgba(0,0,0,.55)"; g.lineWidth = 3; for x in [-0.72, 0.74] { g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), h); g.stroke() }
         func rc(_ cx: Double, _ cy: Double, _ ww: Double, _ hh: Double, _ dim: Bool = false) {

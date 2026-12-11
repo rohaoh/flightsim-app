@@ -11,7 +11,7 @@ final class SndT {
         let c = AudioContextW(); self.c = c
         mg = c.createGain(); mg.gain.value = mute ? 0 : 0.45; mg.connect(c.destination)
         let n = Int(c.sampleRate * 2), b = c.createBuffer(1, n, c.sampleRate); var d = [Float](repeating: 0, count: n); var lo = 0.0
-        for i in 0..<n { let q: Double = random(); let w = q * 2 - 1; let v = (lo + 0.04 * w) / 1.04; lo = v; d[i] = Float(v * 2.8) }
+        for i in 0..<n { let q: Double = rnd01(); let w = q * 2 - 1; let v = (lo + 0.04 * w) / 1.04; lo = v; d[i] = Float(v * 2.8) }
         b.setChannelData(0, d); nb = b
         let ns = c.createBufferSource(); ns.buffer = b; ns.loop = true; nf = c.createBiquadFilter(); nf.type = "bandpass"; nf.frequency.value = 260; nf.Q.value = 0.7
         eg = c.createGain(); eg.gain.value = 0.001; ns.connect(nf); nf.connect(eg); eg.connect(mg); ns.start()

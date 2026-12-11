@@ -18,7 +18,7 @@ func ext69_initStallDrop() {
         if pst !== st { pst = st; t = 0 }
         if !st.stall || !st.air || st.wing[0] == 0 || st.wing[1] == 0 {
             t = Swift.max(0, t - dt * 2); if t <= 0 { phGet().bS = 0; return }
-        } else { if t <= 0 { let r: Double = random(); side = r < 0.5 ? -1 : 1 }; t = Swift.min(1.5, t + dt) }
+        } else { if t <= 0 { let r: Double = rnd01(); side = r < 0.5 ? -1 : 1 }; t = Swift.min(1.5, t + dt) }
         let v = st.v, sp = v.length(); if !(sp > 25) { return }
         let q = P.quaternion; F.set(0, 0, -1).applyQuaternion(q); U.set(0, 1, 0).applyQuaternion(q)
         let al = atan2(-v.dot(U), Swift.max(v.dot(F), 1)), depth = Swift.max(0, al - 0.3), ramp = Swift.min(1, t / 0.7) * (st.stall ? 1 : Swift.min(1, t / 0.5))

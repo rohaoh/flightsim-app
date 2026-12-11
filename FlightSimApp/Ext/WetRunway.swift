@@ -26,7 +26,7 @@ func ext97d_initWetRunway() {
     step = { dt in
         s0(dt)
         if W.value > 0.3 && st != nil && !st.air && !st.dead {
-            let sp = hypot(st.v.x, st.v.z, 0); let rr: Double = random()
+            let sp = hypot(st.v.x, st.v.z, 0); let rr: Double = rnd01()
             if sp > 25 && P.position.y < 60 && rwAt(P.position.x, P.position.z, 20) != nil && rr < dt * 9 * W.value * Swift.min(1, (sp - 25) / 40) { tireSmoke(1, 0.6) }
         }
     }

@@ -18,7 +18,7 @@ func ext65_initTtsDebug() {
     }
     log("진단 시작 UA=? " + ver())
     SS.speakHook = { u, next in
-        let q: Double = random(); let id = String(String(Int(q * 46656), radix: 36).prefix(3)), tx = String(u.text.prefix(22))
+        let q: Double = rnd01(); let id = String(String(Int(q * 46656), radix: 36).prefix(3)), tx = String(u.text.prefix(22))
         log("speak#" + id + " \"" + tx + "\" vol=" + jsNumberString(u.volume) + " voice=" + (u.voice?.name ?? "기본") + " act=?")
         let oe = u.onend, oer = u.onerror
         u.onend = { log("  #" + id + " end"); oe?() }

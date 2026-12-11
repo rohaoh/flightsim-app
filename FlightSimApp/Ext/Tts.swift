@@ -81,7 +81,7 @@ func ttsSquelch(_ vol: Double?) {
     if tts_nb == nil {
         let n = Int((c.sampleRate * 0.12).rounded(.down)); let b = c.createBuffer(1, n, c.sampleRate)
         var d = [Float](repeating: 0, count: n)
-        for i in 0..<n { let q: Double = random(); d[i] = Float((q * 2 - 1) * (1 - Double(i) / Double(n))) }
+        for i in 0..<n { let q: Double = rnd01(); d[i] = Float((q * 2 - 1) * (1 - Double(i) / Double(n))) }
         b.setChannelData(0, d); tts_nb = b
     }
     let s = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain()
@@ -105,7 +105,7 @@ func ext60_initTts() {
         }
         let atc = o != nil && (o!.voice != nil || o!.onend != nil)
         if atc, let r0 = o!.rate, r0 != 0, let p0 = o!.pitch, p0 != 0 {
-            var n = o!; let a: Double = random(), b: Double = random()
+            var n = o!; let a: Double = rnd01(), b: Double = rnd01()
             n.rate = r0 * (1 + (a - 0.5) * 0.08); n.pitch = Swift.max(0.5, Swift.min(2, p0 * (1 + (b - 0.5) * 0.12))); o = n
         }
         if atc, let e0 = o?.onend { var n = o!; n.onend = { ttsSquelch(0.05); e0() }; o = n }

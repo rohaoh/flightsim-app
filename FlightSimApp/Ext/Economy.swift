@@ -52,7 +52,7 @@ final class ECOT {
         return EcoDemand(lf: ecoCl(sz * dist * tod * rep * c, 0.3, 1), sz: sz, dist: dist, tod: tod, rep: rep, c: c)
     }
     func paxFor(_ a: Int, _ b: Int, _ fc: String?) -> Double {
-        let d = demand(a, b, fc), hi = PXH, lo = PXL, q: Double = random()
+        let d = demand(a, b, fc), hi = PXH, lo = PXL, q: Double = rnd01()
         return ecoCl(Double(jsRound(hi * d.lf * (0.92 + q * 0.16))), Double(jsRound(lo * 0.4)), hi)
     }
     /* 1인 운임 (거리 체감) */

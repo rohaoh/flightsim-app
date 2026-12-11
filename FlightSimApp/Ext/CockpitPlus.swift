@@ -32,7 +32,7 @@ enum CKPX {
         }, 2, 2)
         T.leather = CAB.tex(256, 256, { g, w, h in
             g.fillStyle = "#2a2622"; g.fillRect(0, 0, w, h)
-            for _ in 0..<9000 { let q: Double = random(); g.fillStyle = q < 0.5 ? "rgba(255,255,255,.035)" : "rgba(0,0,0,.08)"; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 2)) }
+            for _ in 0..<9000 { let q: Double = rnd01(); g.fillStyle = q < 0.5 ? "rgba(255,255,255,.035)" : "rgba(0,0,0,.08)"; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 2)) }
             g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 2; g.setLineDash([5, 4]); g.strokeRect(10, 10, w - 20, h - 20); g.setLineDash([])
         }, 1, 1)
         T.o2 = CAB.tex(128, 96, { g, w, h in

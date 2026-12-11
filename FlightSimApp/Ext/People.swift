@@ -104,7 +104,7 @@ private func pplIsIn(_ o: Object3D, _ K: Object3D) -> Bool { var p: Object3D? = 
 private func pplConvert(_ w: PersonGroup) throws {
     guard let u = w.p, w.userData["ppl"] == nil else { return }
     let PE = PEOPLE
-    let rr: Double = random(); let fem = rr < 0.3; let S_ = (fem ? PE.female : PE.male)!
+    let rr: Double = rnd01(); let fem = rr < 0.3; let S_ = (fem ? PE.female : PE.male)!
     let skin = pplColOf(u.hd) ?? Color(0xd09a72), dark = (skin.r * 0.3 + skin.g * 0.59 + skin.b * 0.11) < 0.3
     let c = (vest: pplColOf(u.tor) ?? Color(0xf97316), shirt: pplColOf(u.arms[0].sh) ?? Color(0x334155), pants: pplColOf(u.legs[0].hip) ?? Color(0x1f2a3a))
     let K = Group(); K.name = "pplModel"; K.rotation.y = Double.pi; K.scale.setScalar(S_.k)

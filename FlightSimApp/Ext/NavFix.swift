@@ -22,7 +22,7 @@ func ext88nav_initNavFix() {
         sel.onchange = { _ in LS.set("sim_map", sel.value); NAVFIX.go("?seed=" + jsNumberString(SEED) + "&size=" + sel.value) }
     }
     if let tbr = document.getElementById("tbr") {
-        tbr.onclick = { _ in NAVFIX.go("?seed=" + String(Int(random() * 1e9) + 1) + "&size=" + MAPKEY) }
+        tbr.onclick = { _ in NAVFIX.go("?seed=" + String(Int(rnd01() * 1e9) + 1) + "&size=" + MAPKEY) }
     }
     // 다시 연 뒤: 쿼리를 다 읽었으면 주소에서 제거(새로고침해도 쿼리 요청이 안 가게)
     addEventListener("sim-ready") { _ in

@@ -21,7 +21,7 @@ func ckShellTex() -> CkShellKit {
         let t = CanvasTexture(c); t.encoding = sRGBEncoding; t.anisotropy = Int(MAXA); t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping; t.repeat_.set(rx, ry); return t
     }
     func noise(_ g: Canvas2DContext, _ w: Double, _ h: Double, _ n: Int, _ a: Double) {
-        for _ in 0..<n { g.fillStyle = random() < 0.5 ? "rgba(255,255,255," + jsNumberString(rnd(0.01, a)) + ")" : "rgba(0,0,0," + jsNumberString(rnd(0.02, a * 1.6)) + ")"; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)) }
+        for _ in 0..<n { g.fillStyle = rnd01() < 0.5 ? "rgba(255,255,255," + jsNumberString(rnd(0.01, a)) + ")" : "rgba(0,0,0," + jsNumberString(rnd(0.02, a * 1.6)) + ")"; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)) }
     }
     let kit = CkShellKit(
         wall: mk(256, 256, { g, w, h in
@@ -40,7 +40,7 @@ func ckShellTex() -> CkShellKit {
             for r in 0..<12 {
                 g.fillStyle = "#8a949b"; g.textAlign = "left"; g.fillText(String(rowsL[r]), 6, 52 + Double(r) * 32)
                 for c in 0..<19 {
-                    let x = 34 + Double(c) * 24, y = 46 + Double(r) * 32, q: Double = random()
+                    let x = 34 + Double(c) * 24, y = 46 + Double(r) * 32, q: Double = rnd01()
                     g.fillStyle = "#1b2024"; g.fillRect(x - 8, y - 12, 16, 26); g.fillStyle = q < 0.55 ? "#e6e9ea" : q < 0.8 ? "#15181a" : "#d6b800"; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.strokeStyle = "#59636b"; g.lineWidth = 1; g.stroke()
                     if r % 3 == 2 { g.fillStyle = "#8a949b"; g.fillRect(x - 9, y + 16, 18, 1) }
                 }

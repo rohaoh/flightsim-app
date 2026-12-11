@@ -19,7 +19,7 @@ func ext67_initStructure() {
         if sx >= 0.6 && sx < 1 { let n = performanceNow(); if n - warnT > 6000 { warnT = n; toast("과속! 기체 떨림 — 속도를 줄여", "w"); snd.alarm("warning") } }
         if sx >= 1 {
             sx = 0.45
-            if st.tail != 0 { killTail() } else { let rr: Double = random(); killWing(st.wing[0] != 0 && st.wing[1] != 0 ? (rr < 0.5 ? 0 : 1) : st.wing[0] != 0 ? 0 : 1) }
+            if st.tail != 0 { killTail() } else { let rr: Double = rnd01(); killWing(st.wing[0] != 0 && st.wing[1] != 0 ? (rr < 0.5 ? 0 : 1) : st.wing[0] != 0 ? 0 : 1) }
         }
     }
 }

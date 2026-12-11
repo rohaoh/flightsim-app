@@ -242,7 +242,7 @@ func core07_initUi() {
         sel.value = MAPKEY
         sel.onchange = { _ in LS.set("sim_map", sel.value); AppLifecycle.setSearch("?seed=" + jsNumberString(SEED) + "&size=" + sel.value) }
     }
-    DOM("tbr").textContent = "#" + jsNumberString(jsMod(SEED, 1000)); DOM("tbr").onclick = { _ in AppLifecycle.setSearch("?seed=" + String(Int(random() * 1e9) + 1)) }; DOM("tbm").onclick = { _ in muteT() }; DOM("tbs").onclick = { _ in slowT() }
+    DOM("tbr").textContent = "#" + jsNumberString(jsMod(SEED, 1000)); DOM("tbr").onclick = { _ in AppLifecycle.setSearch("?seed=" + String(Int(rnd01() * 1e9) + 1)) }; DOM("tbm").onclick = { _ in muteT() }; DOM("tbs").onclick = { _ in slowT() }
     do { let b = document.createElement("button"); b.id = "tbff"; b.textContent = ""; b.dataset["ic"] = "ff"; b.classList.add("ico"); DOM("tbs").after(b); b.onclick = { _ in ffT() } }
     DOM("tbp").onclick = { _ in pfdOn = pfdOn == 0 ? 1 : 0; DOM("cockpit").style["display"] = pfdOn != 0 ? "block" : "none" }
     DOM("foldPfd").onclick = { _ in

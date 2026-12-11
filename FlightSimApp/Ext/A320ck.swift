@@ -29,7 +29,7 @@ private func paintPan(_ g: Canvas2DContext, _ legend: Bool) {
         var gr = g.createLinearGradient(0, 0, 0, Hk); gr.addColorStop(0, "#74828d"); gr.addColorStop(0.55, "#6a7883"); gr.addColorStop(1, "#5f6c76"); g.fillStyle = gr; g.fillRect(0, 0, Wk, Hk)
         // 미세 질감(분체 도장)
         for _ in 0..<16000 {
-            let a: Double = random(), r1: Double = random(), r2: Double = random(), r3: Double = random(), r4: Double = random(), r5: Double = random(), r6: Double = random()
+            let a: Double = rnd01(), r1: Double = rnd01(), r2: Double = rnd01(), r3: Double = rnd01(), r4: Double = rnd01(), r5: Double = rnd01(), r6: Double = rnd01()
             g.fillStyle = a < 0.5 ? "rgba(255,255,255," + jsNumberString(0.012 + r1 * 0.03) + ")" : "rgba(0,0,0," + jsNumberString(0.015 + r1 * 0.04) + ")"
             g.fillRect(r2 * Wk, r3 * Hk, 1 + r4 * 1.6, 1 + r5 * 1.6); _ = r6
         }

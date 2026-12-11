@@ -853,8 +853,8 @@ func ffTick(_ dt: Double) {
     guard let st = st else { return }
     if WF.i > 0 && st.dead {
         WF.i = Swift.max(0, WF.i - dt / 300); let f = WF.i
-        if random() < 0.6 * f { em(deathPos.clone().add(rv(5)), V3(rnd(-1, 1), rnd(3, 7), rnd(-1, 1)), rnd(0.8, 1.4), rnd(6, 12) * (0.5 + f), 1) }
-        if random() < 0.5 * f { em(deathPos.clone().add(rv(5)), V3(0, rnd(4, 8), 0), rnd(3, 6), rnd(10, 20), 0) }
+        if rnd01() < 0.6 * f { em(deathPos.clone().add(rv(5)), V3(rnd(-1, 1), rnd(3, 7), rnd(-1, 1)), rnd(0.8, 1.4), rnd(6, 12) * (0.5 + f), 1) }
+        if rnd01() < 0.5 * f { em(deathPos.clone().add(rv(5)), V3(0, rnd(4, 8), 0), rnd(3, 6), rnd(10, 20), 0) }
     }
     if FFS.on == 0 {
         if !st.dead && !st.air && (st.fire[0] > 0 || st.fire[1] > 0) && st.v.length() < 12 { ffCD += dt; if ffCD > 3 { ffCD = 0; ffCall(P.position, "eng") } } else { ffCD = 0 }

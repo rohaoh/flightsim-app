@@ -26,7 +26,7 @@ func ext97_initVaporTrail() {
     func clear() { for i in 0..<N { iM.array[i * 2] = -1e6 }; iM.needsUpdate = true; lastP = [:]; head = 0; any = false; mesh.visible = false }
     func put(_ x: Double, _ y: Double, _ z: Double, _ t: Double, _ a: Double) {
         let i = head % N; head += 1
-        let r1: Double = random(), r2: Double = random(), r3: Double = random()
+        let r1: Double = rnd01(), r2: Double = rnd01(), r3: Double = rnd01()
         iPos.array[i * 3] = Float(x + (r1 - 0.5) * 0.6); iPos.array[i * 3 + 1] = Float(y + (r2 - 0.5) * 0.6); iPos.array[i * 3 + 2] = Float(z + (r3 - 0.5) * 0.6)
         iM.array[i * 2] = Float(t); iM.array[i * 2 + 1] = Float(a)
     }

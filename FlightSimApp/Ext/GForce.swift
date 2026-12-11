@@ -12,20 +12,20 @@ private var gfBG: El? = nil
 
 func gfCreak(_ s: Double) {
     guard let c = snd.c, snd.ok, !snd.mute, snd.nb != nil, snd.mg != nil else { return }
-    let t = c.currentTime, dur = 0.4 + random() * 0.7, f0: Double = 120 + random() * 300, vol = 0.01 + 0.035 * s
+    let t = c.currentTime, dur = 0.4 + rnd01() * 0.7, f0: Double = 120 + rnd01() * 300, vol = 0.01 + 0.035 * s
     let src = c.createBufferSource(); src.buffer = snd.nb; src.loop = true
-    let bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 12 + random() * 10; bp.frequency.setValueAtTime(f0, t); bp.frequency.linearRampToValueAtTime(f0 * (1 + (random() - 0.35) * 0.6), t + dur)
+    let bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 12 + rnd01() * 10; bp.frequency.setValueAtTime(f0, t); bp.frequency.linearRampToValueAtTime(f0 * (1 + (rnd01() - 0.35) * 0.6), t + dur)
     let gn = c.createGain(); gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(vol, t + dur * 0.3); gn.gain.linearRampToValueAtTime(0, t + dur)
-    let lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 14 + random() * 24; lg.gain.value = vol * 0.45; lfo.connect(lg); lg.connect(gn.gain) // 떨리는 마찰 느낌
+    let lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 14 + rnd01() * 24; lg.gain.value = vol * 0.45; lfo.connect(lg); lg.connect(gn.gain) // 떨리는 마찰 느낌
     src.connect(bp); bp.connect(gn); gn.connect(snd.mg)
-    src.start(t, random() * 1.5); lfo.start(t); src.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05)
+    src.start(t, rnd01() * 1.5); lfo.start(t); src.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05)
 }
 private func creakTick(_ dt: Double) {
     gfCd -= dt; if gfCd > 0 { return }
     if !st.air || st.dead { gfCd = 0.5; return }
     let s = Swift.min(1, Swift.max(0, (abs(GFORCE.g - 1) - 0.45) / 1.6) + Swift.min(0.5, GFORCE.rate * 0.12))
     if s < 0.12 { gfCd = 0.4; return }
-    gfCreak(Swift.min(1, s)); gfCd = (0.5 + random() * 1.6) / (0.4 + s)
+    gfCreak(Swift.min(1, s)); gfCd = (0.5 + rnd01() * 1.6) / (0.4 + s)
 }
 private func gfStep() {
     requestAnimationFrame { gfStep() }

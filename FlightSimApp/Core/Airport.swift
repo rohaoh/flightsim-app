@@ -554,7 +554,7 @@ func core03_initDetail() {
         do {
             let g = Group(); g.position.set(X(-48), el + 9, Z(900))
             let sk = CylinderGeometry(0.35, 1, 5, 12, 1, true); sk.rotateZ(-Double.pi / 2); sk.translate(2.5, 0, 0); let sm = mesh(sk, sockM); sm.rotation.z = -0.1; g.add(sm)
-            S.add(g, mesh(CylinderGeometry(0.12, 0.2, 9, 6), mastM, X(-48), el + 4.5, Z(900))); APSOCK.append((g: g, ph: random() * 6))
+            S.add(g, mesh(CylinderGeometry(0.12, 0.2, 9, 6), mastM, X(-48), el + 4.5, Z(900))); APSOCK.append((g: g, ph: rnd01() * 6))
         }
         // 지붕 가장자리 마감 + 지붕 설비
         box(0.9, 2.2, DL, white, 420.2, 19.9, DC); box(0.9, 2.2, DL, white, 465.8, 19.9, DC)
@@ -1230,7 +1230,7 @@ func tgGate() -> Gate? {
     guard let st = st, !CFG.free else { return nil }
     if st.tg == nil || st.tg!.i != st.tgt {
         let L = GS.filter { $0.i == st.tgt }
-        st.tg = L[st.tgt == CFG.dst ? Int(toInt32(CFG.dgate)) % L.count : Int(floor(random() * Double(L.count)))]
+        st.tg = L[st.tgt == CFG.dst ? Int(toInt32(CFG.dgate)) % L.count : Int(floor(rnd01() * Double(L.count)))]
     }
     return st.tg
 }

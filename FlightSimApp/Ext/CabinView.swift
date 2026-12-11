@@ -15,7 +15,7 @@ struct BinArgs {
 final class BSTT {
     var shut: Bool? = nil, pb = false, crew: [CabCrew] = [], pend = false
 }
-private func rn() -> Double { let q: Double = random(); return q }
+private func rn() -> Double { let q: Double = rnd01(); return q }
 
 extension CAB {
     static let BST = BSTT()

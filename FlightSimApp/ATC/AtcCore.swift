@@ -356,7 +356,7 @@ final class ATCManagerT {
     }
     func later(_ f: @escaping () -> Void) {
         T.busy = true; UI.dirty = true; clearTimeout(_pend)
-        let rr: Double = random()
+        let rr: Double = rnd01()
         _pend = setTimeout({ T.busy = false; f(); UI.dirty = true }, 900 + rr * 700)
     }
     // 관제사 응답: 허가를 발부하고 조종사 복창을 기다린다

@@ -19,7 +19,7 @@ func sootTex() -> SootTex {
         let c = Canvas2D(w, h); f(c.getContext("2d"), Double(w), Double(h))
         let t = CanvasTexture(c); t.wrapS = RepeatWrapping; t.anisotropy = Int(MAXA); if srgb { t.encoding = sRGBEncoding }; return t
     }
-    func R() -> Double { return random() }
+    func R() -> Double { return rnd01() }
     // y=0(위) 이 배기 후방. 후방일수록 검게, 끝단은 열변색(갈색)
     let alb = mk(256, 256, { g, w, h in
         g.fillStyle = "#3a3f45"; g.fillRect(0, 0, w, h)
@@ -176,7 +176,7 @@ func tireSmoke(_ n: Int, _ sc: Double) {
     guard let mdl = mdl else { return }
     let wh = gearU.wh, q = V3(), v = V3()
     for _ in 0..<n {
-        let wi = 2 + Int(random() * 4); if wi >= wh.count { continue }
+        let wi = 2 + Int(rnd01() * 4); if wi >= wh.count { continue }
         let w = wh[wi]
         w.getWorldPosition(q); q.y -= 0.4 * mdl.scale.y
         v.copy(st.v).multiplyScalar(0.45).add(V3(rnd(-1.5, 1.5), rnd(0.3, 1.6), rnd(-1.5, 1.5))); em(q, v, rnd(1.4, 2.8), rnd(3, 6) * sc, 0)
@@ -235,7 +235,7 @@ func gearAnim(_ dt: Double) {
         if !elec() && wi.on != 0 { wi.on = 0; WPM = 0; toast("전원 없음 — 와이퍼 정지", "w") }
         if elec() { wi.ph += dt * (wi.on != 0 ? (WPM == 2 ? 4.2 : 2.6) : 0); wi.a += ((wi.on != 0 ? 0.5 - 0.5 * cos(wi.ph) : 0) - wi.a) * Swift.min(1, dt * (wi.on != 0 ? 30 : 5)) }
         if let wp = fus.userData["wip"] as? [Object3D] { for q in wp { q.quaternion.setFromAxisAngle(q.userData["ax"] as! V3, (q.userData["sg"] as! Double) * wi.a * 1.15) } }
-        if !st.air && !st.dead && st.brake != 0 && spd > 35 && random() < dt * 6 * cl((spd - 35) / 60, 0, 1) { tireSmoke(1, 0.5) }
+        if !st.air && !st.dead && st.brake != 0 && spd > 35 && rnd01() < dt * 6 * cl((spd - 35) / 60, 0, 1) { tireSmoke(1, 0.5) }
     }
     let u = gearU, r = 1 - cl(st.gd, 0, 1)
     func sm0(_ x0: Double) -> Double { let x = cl(x0, 0, 1); return x * x * (3 - 2 * x) }
@@ -1300,7 +1300,7 @@ func fxBase(_ dt: Double) {
             }
         }
         for k in ["w0", "w1", "t"] {
-            if stump[k]!.visible && random() < 0.7 {
+            if stump[k]!.visible && rnd01() < 0.7 {
                 stump[k]!.getWorldPosition(T2); em(T2, st.v.clone().multiplyScalar(0.05).add(V3(0, 3, 0)), rnd(0.4, 0.8), rnd(3, 6), 1); em(T2, st.v.clone().multiplyScalar(0.05).add(V3(0, 3, 0)), rnd(2, 3.5), rnd(6, 12), 0)
             }
         }
@@ -1334,9 +1334,9 @@ func fxBase(_ dt: Double) {
                 d.v.y = abs(d.v.y) * 0.15; d.v.x *= 0.5; d.v.z *= 0.5; d.w.multiplyScalar(0.3)
             }
         } else { d.v.multiplyScalar(exp(-dt * 2)); o.position.addScaledVector(d.v, dt); o.position.y = gh2 + 0.8 }
-        if d.burn != 0 && (d.keep != 0 ? WF.i > 0.02 : d.t < 30) && random() < (d.keep != 0 ? 0.4 * Swift.min(1, WF.i + 0.2) : 0.4) {
+        if d.burn != 0 && (d.keep != 0 ? WF.i > 0.02 : d.t < 30) && rnd01() < (d.keep != 0 ? 0.4 * Swift.min(1, WF.i + 0.2) : 0.4) {
             em(o.position.clone().add(rv(1.5)), V3(rnd(-1, 1), rnd(1, 4), rnd(-1, 1)), rnd(0.5, 1), rnd(3, 6), 1)
-            if random() < 0.6 { em(o.position, V3(0, 3, 0), rnd(2, 4), rnd(6, 12), 0) }
+            if rnd01() < 0.6 { em(o.position, V3(0, 3, 0), rnd(2, 4), rnd(6, 12), 0) }
         }
         i -= 1
     }
@@ -1408,7 +1408,7 @@ func camUBase(_ dt: Double) {
         let gy = Swift.max(0, terrain(C.position.x, C.position.z)) + 2; if C.position.y < gy { C.position.y = gy }
         if mode == 0 { C.lookAt(T2.set(0, 1.5, -40).applyQuaternion(cq).add(P.position)) } else { C.lookAt(foc) }
     }
-    if shake > 0.01 { C.position.x += (random() - 0.5) * shake * 1.6; C.position.y += (random() - 0.5) * shake * 1.6; C.position.z += (random() - 0.5) * shake * 1.6 }
+    if shake > 0.01 { C.position.x += (rnd01() - 0.5) * shake * 1.6; C.position.y += (rnd01() - 0.5) * shake * 1.6; C.position.z += (rnd01() - 0.5) * shake * 1.6 }
 }
 
 /// 원본 06 의 최상위 실행 코드 (링 메시, 경로선, 탑승 버튼, 음성 선택) — Boot 에서 순서대로 호출

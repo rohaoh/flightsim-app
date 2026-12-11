@@ -216,7 +216,7 @@ extension CAB {
         return tex(Int(w), Int(h), { g, _, _ in
             func Y(_ m: Double) -> Double { return h - m * PX }   // 바닥에서 m 미터 높이 → 픽셀
             g.fillStyle = "#c3c9ce"; g.fillRect(0, 0, w, h)
-            for _ in 0..<900 { let q: Double = random(); g.fillStyle = q < 0.5 ? "rgba(255,255,255,.18)" : "rgba(0,0,0,.06)"; let a: Double = random(), b: Double = random(), c: Double = random(); g.fillRect(a * w, b * h, c * 60 + 10, 1) }   // 스테인리스 결
+            for _ in 0..<900 { let q: Double = rnd01(); g.fillStyle = q < 0.5 ? "rgba(255,255,255,.18)" : "rgba(0,0,0,.06)"; let a: Double = rnd01(), b: Double = rnd01(), c: Double = rnd01(); g.fillRect(a * w, b * h, c * 60 + 10, 1) }   // 스테인리스 결
             // 아래: 카트 칸(어두운 홈) + 오른쪽 쓰레기통 칸
             g.fillStyle = "#2a2f34"; for i in 0..<nc { g.fillRect((0.1 + Double(i) * cw) * PX, Y(1.02), (cw - 0.02) * PX, 1.02 * PX) }
             let bx = (0.1 + Double(nc) * cw) * PX
@@ -323,7 +323,7 @@ extension CAB {
             }
             G.add(fold)
             let ind = wallQuad(sd, xi, zc, yF + 1.98, 0.22, 0.07, MeshBasicMaterial(["map": X.indV!, "fog": false]), 0.006)
-            let q: Double = random(); F.lav.append(CabLav(door, fold, ind, 5 + q * 30)); return xi
+            let q: Double = rnd01(); F.lav.append(CabLav(door, fold, ind, 5 + q * 30)); return xi
         }
         // 갤리 앞면(로컬: 앞면 z=0 이 −z 를 봄, x 가운데 기준, y 바닥)
         func galley(_ W: Double, _ px: Double, _ pz: Double, _ ry: Double, _ yT: Double) {
@@ -366,7 +366,7 @@ extension CAB {
         for o in F.lav {
             o.t -= dt
             if o.t <= 0 || (!busy && o.occ) {
-                let q: Double = random(); o.occ = busy ? (q < 0.45) : false; let q2: Double = random(); o.t = 20 + q2 * 70; o.door.visible = o.occ; o.fold.visible = !o.occ
+                let q: Double = rnd01(); o.occ = busy ? (q < 0.45) : false; let q2: Double = rnd01(); o.t = 20 + q2 * 70; o.door.visible = o.occ; o.fold.visible = !o.occ
                 let im = o.ind.material as! MeshBasicMaterial; im.map = o.occ ? X.indO : X.indV; im.needsUpdate = true
             }
             if !o.occ { any = true }

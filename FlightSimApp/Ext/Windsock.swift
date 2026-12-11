@@ -33,7 +33,7 @@ func ext96b_initWindsock() {
             let hub = Group(); hub.position.y = 9; root.add(hub)
             let ring = Mesh(ringG, ringM); ring.userData["noBatch"] = 1
             let sock = Mesh(g, sockM); sock.userData["noBatch"] = 1; sock.castShadow = true; sock.add(ring); hub.add(sock)
-            root.visible = false; S.add(root); let q: Double = random(); socks.append(SockT(root, hub, sock, ring, x, z, y, q * 6.28))
+            root.visible = false; S.add(root); let q: Double = rnd01(); socks.append(SockT(root, hub, sock, ring, x, z, y, q * 6.28))
         }
     }
     let s0 = step

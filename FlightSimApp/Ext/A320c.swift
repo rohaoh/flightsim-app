@@ -7,7 +7,7 @@ private func cvT(_ w: Int, _ h: Int, _ f: (Canvas2DContext, Double, Double) -> V
 private func noiseA(_ g: Canvas2DContext, _ w: Int, _ h: Int, _ a: Double) {
     let im = g.getImageData(0, 0, w, h); var i = 0
     while i < im.data.count {
-        let r: Double = random(), n = (r - 0.5) * a
+        let r: Double = rnd01(), n = (r - 0.5) * a
         for k in 0..<3 { im.data[i + k] = UInt8(Swift.max(0, Swift.min(255, jsRound(Double(im.data[i + k]) + n)))) }
         i += 4
     }

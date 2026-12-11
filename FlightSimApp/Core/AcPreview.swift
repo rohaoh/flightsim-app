@@ -3,7 +3,7 @@ import Foundation
 
 func loadStartBase(_ free: Bool) {
     if loading != 0 { return }; loading = 1; snd.initAudio()
-    DOM("loadTip").textContent = "Tip: " + TIPS[Int(random() * Double(TIPS.count))]; DOM("load").hidden = false
+    DOM("loadTip").textContent = "Tip: " + TIPS[Int(rnd01() * Double(TIPS.count))]; DOM("load").hidden = false
     let aiD = Double(DOM(free ? "mFree" : "mDep").value) ?? Double.nan
     let ai: Int? = aiD.isNaN ? nil : Int(aiD), rw = (ai != nil && ai! >= 0 && ai! < RW.count) ? RW[ai!] : RW[0], t0 = performanceNow()
     tFocus(rw.x, rw.z)

@@ -77,7 +77,7 @@ func ovhBase(_ g: Canvas2DContext, _ w: Double, _ h: Double) { ovhBaseHook(g, w,
 func ovhBaseBase(_ g: Canvas2DContext, _ w: Double, _ h: Double) {
     OVI.removeAll()
     let gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#2d353c"); gr.addColorStop(1, "#1d2328"); g.fillStyle = gr; g.fillRect(0, 0, w, h)
-    for _ in 0..<5000 { g.fillStyle = random() < 0.5 ? "rgba(255,255,255,.03)" : "rgba(0,0,0,.07)"; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)) }
+    for _ in 0..<5000 { g.fillStyle = rnd01() < 0.5 ? "rgba(255,255,255,.03)" : "rgba(0,0,0,.07)"; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)) }
     let SEC: [(String, Double, Double, Int, [String])] = [
         ("ADIRS", 10, 26, 3, ["ADR 1", "ADR 2", "ADR 3", "IR 1", "IR 2", "IR 3"]),
         ("FLT CTL", 140, 26, 3, ["ELAC 1", "SEC 1", "FAC 1", "ELAC 2", "SEC 2", "FAC 2"]),

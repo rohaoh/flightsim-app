@@ -86,10 +86,10 @@ enum CAB {
         if let rx = rx, rx != 0 { t.repeatV.set(rx, ry ?? 1) }
         return t
     }
-    static func rnd(_ a: Double, _ b: Double) -> Double { let q: Double = random(); return a + q * (b - a) }
+    static func rnd(_ a: Double, _ b: Double) -> Double { let q: Double = rnd01(); return a + q * (b - a) }
     static func noise(_ g: Canvas2DContext, _ w: Double, _ h: Double, _ n: Int, _ a: Double) {
         for _ in 0..<n {
-            let q: Double = random()
+            let q: Double = rnd01()
             g.fillStyle = q < 0.5 ? "rgba(255,255,255," + jn(rnd(0.01, a)) + ")" : "rgba(0,0,0," + jn(rnd(0.01, a * 1.5)) + ")"
             let x = rnd(0, w), y = rnd(0, h), ww = rnd(1, 2.5), hh = rnd(1, 2.5)
             g.fillRect(x, y, ww, hh)
@@ -127,7 +127,7 @@ enum CAB {
         T.fabric = tex(256, 256, { g, w, h in
             g.fillStyle = "#f4f4f4"; g.fillRect(0, 0, w, h)   // 능직(사선 결) + 섞인 실 + 작은 무늬
             for y in 0..<Int(h) { var x = 0; while x < Int(w) { let t = ((x >> 1) + y) % 4 < 2 ? 0 : 1; g.fillStyle = t != 0 ? "rgba(0,0,0,.07)" : "rgba(255,255,255,.06)"; g.fillRect(Double(x), Double(y), 2, 1); x += 2 } }
-            for _ in 0..<2600 { let q: Double = random(); g.fillStyle = q < 0.5 ? "rgba(0,0,0,.10)" : "rgba(255,255,255,.12)"; let x = rnd(0, w), y = rnd(0, h), ww = rnd(2, 6); g.fillRect(x, y, ww, 1) }
+            for _ in 0..<2600 { let q: Double = rnd01(); g.fillStyle = q < 0.5 ? "rgba(0,0,0,.10)" : "rgba(255,255,255,.12)"; let x = rnd(0, w), y = rnd(0, h), ww = rnd(2, 6); g.fillRect(x, y, ww, 1) }
             g.fillStyle = "rgba(0,0,0,.09)"
             for j in 0..<4 { for i in 0..<4 { let x = Double(i * 64 + (j % 2 != 0 ? 32 : 0) + 16), y = Double(j * 64 + 32); g.fillRect(x - 5, y - 1, 10, 2); g.fillRect(x - 1, y - 5, 2, 10) } }
         }, 4, 4)

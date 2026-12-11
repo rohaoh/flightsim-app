@@ -89,12 +89,12 @@ private func wrapA(_ v: Double, _ h: Double) -> Double { return v > h ? v - 2 * 
 
 private func seedP() {
     for i in 0..<wxNR {
-        let x = (random() - 0.5) * wxBOX.x, y = (random() - 0.5) * wxBOX.y, z = (random() - 0.5) * wxBOX.z
+        let x = (rnd01() - 0.5) * wxBOX.x, y = (rnd01() - 0.5) * wxBOX.y, z = (rnd01() - 0.5) * wxBOX.z
         let a: [Double] = [x, y, z, x, y - 1, z]
         for j in 0..<6 { wxRP[i * 6 + j] = Float(a[j]) }
     }
     for i in 0..<wxNS {
-        let a: [Double] = [(random() - 0.5) * wxBOX.x, (random() - 0.5) * wxBOX.y, (random() - 0.5) * wxBOX.z]
+        let a: [Double] = [(rnd01() - 0.5) * wxBOX.x, (rnd01() - 0.5) * wxBOX.y, (rnd01() - 0.5) * wxBOX.z]
         for j in 0..<3 { wxSP[i * 3 + j] = Float(a[j]) }
     }
 }
@@ -135,7 +135,7 @@ private func precipTick() {
         let at = wxSG.attributes["position"]!; at.array = wxSP; at.needsUpdate = true
     } else { wxSnow.visible = false }
     // 뇌우: 가끔 번개(화면 플래시)
-    if T.ts && I > 0.2 && random() < dt * 0.07 { wxFlash = 1 }
+    if T.ts && I > 0.2 && rnd01() < dt * 0.07 { wxFlash = 1 }
     wxFlash = Swift.max(0, wxFlash - dt * 3.5); wxFL.style["opacity"] = wxFlash > 0 ? toFixed(wxFlash * 0.55, 2) : "0"
 }
 

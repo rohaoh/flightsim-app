@@ -84,7 +84,7 @@ private func nunb64(_ t0: String) -> Data? {
     while t.count % 4 != 0 { t += "=" }
     return Data(base64Encoded: t)
 }
-private func nrid() -> String { var u = Data(); for _ in 0..<6 { let q: Double = random(); u.append(UInt8(Swift.min(255, floor(q * 256)))) }; return nb64(u) }
+private func nrid() -> String { var u = Data(); for _ in 0..<6 { let q: Double = rnd01(); u.append(UInt8(Swift.min(255, floor(q * 256)))) }; return nb64(u) }
 private func nint(_ a: Any?) -> Int { if let n = a as? NSNumber { return n.intValue }; if let i = a as? Int { return i }; if let d = a as? Double { return Int(d) }; return 0 }
 
 private func priv(_ a: String) -> Bool {

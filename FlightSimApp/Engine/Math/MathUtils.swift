@@ -18,8 +18,8 @@ enum MathUtils {
     static func isPowerOfTwo(_ v: Int) -> Bool { return (v & (v - 1)) == 0 && v != 0 }
     static func ceilPowerOfTwo(_ v: Double) -> Double { return pow(2, ceil(log(v) / M_LN2)) }
     static func floorPowerOfTwo(_ v: Double) -> Double { return pow(2, floor(log(v) / M_LN2)) }
-    static func randFloat(_ lo: Double, _ hi: Double) -> Double { return lo + random() * (hi - lo) }
-    static func randFloatSpread(_ r: Double) -> Double { return r * (0.5 - random()) }
+    static func randFloat(_ lo: Double, _ hi: Double) -> Double { return lo + rnd01() * (hi - lo) }
+    static func randFloatSpread(_ r: Double) -> Double { return r * (0.5 - rnd01()) }
 }
 
 final class Box3 {

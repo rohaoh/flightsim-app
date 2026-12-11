@@ -25,9 +25,9 @@ func ext79_initCityLife() {
     func district(_ x: Double, _ z: Double) -> CLDistrict {
         let k = dk(x, z)
         if let d = dist[k] { return d }
-        let ci = cityOf(x, z), r: Double = random(), cityOut = ci >= 0 && hash(Double(ci), 7.7) < 0.06
+        let ci = cityOf(x, z), r: Double = rnd01(), cityOut = ci >= 0 && hash(Double(ci), 7.7) < 0.06
         var v = 1.0
-        if cityOut { v = 0 } else if r < 0.12 { v = 0 } else if r < 0.27 { let q: Double = random(); v = 0.18 + q * 0.3 }
+        if cityOut { v = 0 } else if r < 0.12 { v = 0 } else if r < 0.27 { let q: Double = rnd01(); v = 0.18 + q * 0.3 }
         let d = CLDistrict(v, ci); dist[k] = d; distKeys.append(k); return d
     }
     // ----- 건물 창문: 인스턴스마다 aLit -----
@@ -79,11 +79,11 @@ func ext79_initCityLife() {
         if inMenu != 0 { return }
         // 무작위 사건: 구역 하나(가끔 둘)가 꺼지거나 켜짐
         if t > nextEv {
-            let q0: Double = random(); nextEv = t + 4 + q0 * 30
-            let keys = distKeys.filter { dist[$0]!.ix.count > 4 }; let q1: Double = random(); let n = q1 < 0.25 ? 2 : 1
+            let q0: Double = rnd01(); nextEv = t + 4 + q0 * 30
+            let keys = distKeys.filter { dist[$0]!.ix.count > 4 }; let q1: Double = rnd01(); let n = q1 < 0.25 ? 2 : 1
             var q = 0
             while q < n && !keys.isEmpty {
-                let q2: Double = random(); let d = dist[keys[Int(q2 * Double(keys.count))]]!; let r: Double = random()
+                let q2: Double = rnd01(); let d = dist[keys[Int(q2 * Double(keys.count))]]!; let r: Double = rnd01()
                 d.tg = d.cur < 0.5 ? (r < 0.7 ? 1 : 0.3) : (r < 0.45 ? 0 : r < 0.65 ? 0.25 : 1)
                 q += 1
             }
