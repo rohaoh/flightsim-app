@@ -1,0 +1,150 @@
+// UI 파이프라인: DOM -> 스타일시트 -> 박스 트리 -> 레이아웃 -> 그리기 목록. 히트 테스트와 기본 동작(폼, 스크롤, 클릭).
+import Foundation
+
+final class UIRoot {
+    static let shared = UIRoot()
+    let sheets = StyleSheetSet()
+    let layout = UILayout()
+    var rootBox: Box?
+    var ops: [PaintOp] = []
+    var baseSheetsReady = false
+    var styleSig = ""
+    var lastRev = -1
+    var lastW = 0.0, lastH = 0.0
+    var lastHover: El? = nil, lastActive: El? = nil
+    var lastFocus: El? = nil
+    var canvasEls: [(El, Box)] = []
+    var canvasSig = 0
+    var scrollSig = 0
+    var forcePaint = true
+    var usesHoverRules = false
+    // 통계
+    var lastBuildMS = 0.0, boxCount = 0, buildCount = 0
+
+    private var builtSheets = StyleSheetSet()
+    func ensureSheets() {
+        // <style> 요소 수집
+        var sig = ""
+        var styleEls: [El] = []
+        document.documentElement.traverse { e in if e.tag == "style" { styleEls.append(e); sig += "|" + String(e.textContent.hashValue) } }
+        if baseSheetsReady && sig == styleSig { return }
+        styleSig = sig; baseSheetsReady = true
+        let s = StyleSheetSet()
+        s.add(css: UA_CSS)
+        for f in INDEX_CSS { s.add(css: f.text) }
+        for e in styleEls { s.add(css: e.textContent) }
+        builtSheets = s
+        usesHoverRules = s.rules.contains { r in r.sel.parts.contains { $0.p.pseudo.contains("hover") || $0.p.pseudo.contains("active") } }
+        lastRev = -1
+    }
+
+    /// 한 번 호출로 필요한 만큼 다시 만든다. 그릴 내용이 바뀌었으면 true.
+    @discardableResult func update(width: Double, height: Double, scale: Double) -> Bool {
+        MediaEval.vw = width; MediaEval.vh = height; MediaEval.coarse = Display.pointerCoarse
+        ensureSheets()
+        var rebuild = lastRev != DOMRev || lastW != width || lastH != height
+        if usesHoverRules && (lastHover !== UIState.hover || lastActive !== UIState.active) { rebuild = true }
+        if lastFocus !== document.activeElement { rebuild = true; lastFocus = document.activeElement }
+        var changed = forcePaint
+        if rebuild {
+            let t0 = performanceNow()
+            let bb = BoxBuilder(sheets: builtSheets, vw: width, vh: height)
+            bb.sa = Display.safeTop; bb.sb = Display.safeBottom; bb.sl = Display.safeLeft; bb.sr = Display.safeRight
+            if let root = bb.build(root: document.documentElement) {
+                layout.replacedSize = { _ in nil }
+                layout.layout(root: root, vw: width, vh: height)
+                rootBox = root
+                boxCount = bb.nodes
+            } else { rootBox = nil }
+            lastRev = DOMRev; lastW = width; lastH = height; lastHover = UIState.hover; lastActive = UIState.active
+            canvasEls = []
+            if let r = rootBox { collectCanvases(r) }
+            lastBuildMS = performanceNow() - t0; buildCount += 1
+            changed = true
+        }
+        // 캔버스 내용 / 스크롤 변화
+        var csig = 0
+        for (e, _) in canvasEls { csig = csig &* 31 &+ (e.canvasRef?.backend.rev ?? 0) }
+        if csig != canvasSig { canvasSig = csig; changed = true }
+        var ssig = 0
+        if let r = rootBox { ssig = scrollSignature(r) }
+        if ssig != scrollSig { scrollSig = ssig; changed = true }
+        if changed, let r = rootBox {
+            ops = PaintListBuilder(layout: layout).build(root: r)
+            forcePaint = false
+        }
+        return changed
+    }
+    private func collectCanvases(_ b: Box) {
+        if b.replaced == "canvas", let e = b.el { canvasEls.append((e, b)) }
+        for k in b.kids { collectCanvases(k) }
+    }
+    private func scrollSignature(_ b: Box) -> Int {
+        var s = 0
+        if b.style.overflowX != "visible" || b.style.overflowY != "visible", let e = b.el { s = Int(e.scrollTop * 4) &* 7 &+ Int(e.scrollLeft * 4) }
+        for k in b.kids { s = s &* 31 &+ scrollSignature(k) }
+        return s
+    }
+
+    // MARK: 히트 테스트
+    /// 화면 좌표의 가장 위 요소. body/html 만 맞으면 nil (3D 화면이 받는다).
+    func hit(_ x: Double, _ y: Double) -> El? {
+        for op in ops.reversed() {
+            guard case .box(let b, let m, let clip) = op else { continue }
+            if !b.style.pointerEvents { continue }
+            guard let inv = m.inverted() else { continue }
+            let p = inv.apply(x, y)
+            if let c = clip, !c.contains(x, y) { continue }
+            // 글자 조각 (인라인 요소 포함)
+            for f in b.frags.reversed() where p.0 >= f.x && p.0 <= f.x + f.w && p.1 >= f.y && p.1 <= f.y + f.h {
+                if !f.box.style.pointerEvents { continue }
+                var n: Box? = f.box
+                while let c = n, c.el == nil { n = c.parent }
+                if let e = n?.el { return e === document.documentElement || e === document.body ? nil : e }
+            }
+            if p.0 >= 0 && p.1 >= 0 && p.0 <= b.w && p.1 <= b.h, let e = b.el {
+                if e === document.documentElement || e === document.body { continue }
+                // 투명한 레이아웃 전용 상자도 이벤트를 받는다(웹과 동일). 단, 보이지 않는(visibility:hidden) 상자는 제외.
+                if !b.style.visibility && b.replaced == nil { continue }
+                return e
+            }
+        }
+        return nil
+    }
+    func boxFor(_ e: El) -> (Box, Mat)? {
+        for op in ops { if case .box(let b, let m, _) = op, b.el === e { return (b, m) } }
+        return nil
+    }
+    /// 요소의 화면 사각형 (getBoundingClientRect 갱신용)
+    func updateRects() {
+        for op in ops { if case .box(let b, let m, _) = op, let e = b.el {
+            let p = m.apply(0, 0)
+            e.rect = DRect(left: p.0, top: p.1, width: b.w * m.a, height: b.h * m.d)
+            if b.style.overflowY != "visible" || b.style.overflowX != "visible" { e.scrollHeight = b.scrollH + b.style.padding.t + b.style.padding.b; e.scrollWidth = b.scrollW + b.style.padding.l + b.style.padding.r }
+        } }
+    }
+
+    // MARK: 스크롤
+    func scrollable(from e: El?, dx: Double, dy: Double) -> El? {
+        var n = e
+        while let x = n {
+            if let (b, _) = boxFor(x) {
+                let s = b.style
+                let canY = (s.overflowY == "auto" || s.overflowY == "scroll") && b.scrollH > b.contentH + 1 + 0
+                let canX = (s.overflowX == "auto" || s.overflowX == "scroll") && b.scrollW > b.contentW + 1
+                if (dy != 0 && canY) || (dx != 0 && canX) { return x }
+            }
+            n = x.parent
+        }
+        return nil
+    }
+    @discardableResult func scroll(_ e: El, dx: Double, dy: Double) -> Bool {
+        guard let (b, _) = boxFor(e) else { return false }
+        let maxY = Swift.max(0, b.scrollH - b.contentH - 0), maxX = Swift.max(0, b.scrollW - b.contentW)
+        let ny = Swift.max(0, Swift.min(maxY, e.scrollTop + dy)), nx = Swift.max(0, Swift.min(maxX, e.scrollLeft + dx))
+        let moved = ny != e.scrollTop || nx != e.scrollLeft
+        e.scrollTop = ny; e.scrollLeft = nx
+        if moved { let ev = Ev("scroll"); ev.target = e; e.dispatchEvent(ev) }
+        return moved
+    }
+}

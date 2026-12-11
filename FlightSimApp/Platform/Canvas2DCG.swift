@@ -48,7 +48,9 @@ final class CGCanvasBackend: Canvas2DBackend {
         return c
     }
 
+    // (resize 도 그리기 번호를 올림)
     func resize(_ nw: Int, _ nh: Int) {
+        rev &+= 1
         w = Swift.max(1, nw); h = Swift.max(1, nh)
         data.deallocate()
         data = UnsafeMutableRawPointer.allocate(byteCount: w * h * 4, alignment: 16)
@@ -305,7 +307,9 @@ final class CGCanvasBackend: Canvas2DBackend {
 
     // MARK: 실행
 
+    var rev = 0
     func execute(_ op: CanvasOp) {
+        rev &+= 1
         switch op {
         case .save: stack.append(st); ctx.saveGState()
         case .restore: if let s = stack.popLast() { st = s; ctx.restoreGState() }
@@ -431,6 +435,7 @@ final class CGCanvasBackend: Canvas2DBackend {
     }
 
     func putPixels(_ rgba: [UInt8], _ pw: Int, _ ph: Int, _ dx: Int, _ dy: Int) {
+        rev &+= 1
         guard let img = CGCanvasBackend.cgImage(ImageData(pw, ph, rgba)) else { return }
         ctx.saveGState()
         ctx.setBlendMode(.copy); ctx.setAlpha(1); ctx.setShadow(offset: .zero, blur: 0, color: nil)

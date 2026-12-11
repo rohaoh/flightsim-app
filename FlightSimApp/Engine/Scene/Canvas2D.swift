@@ -69,6 +69,8 @@ final class Canvas2D {
 
 /// 플랫폼 백엔드 프로토콜
 protocol Canvas2DBackend: AnyObject {
+    /// 그리기 연산이 일어날 때마다 늘어나는 번호 (UI 가 다시 그릴지 판단)
+    var rev: Int { get }
     func resize(_ w: Int, _ h: Int)
     func execute(_ op: CanvasOp)
     func measureText(_ text: String, _ font: String) -> Double

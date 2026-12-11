@@ -15,6 +15,8 @@ enum Display {
     }()
     static var documentHidden = false
     static var isPhoneIdiom = false
+    /// env(safe-area-inset-*) 대응 (iOS 노치/홈 표시줄)
+    static var safeTop = 0.0, safeBottom = 0.0, safeLeft = 0.0, safeRight = 0.0
 }
 func matchMedia(_ q: String) -> Bool {
     if q.contains("pointer:coarse") { return Display.pointerCoarse }
