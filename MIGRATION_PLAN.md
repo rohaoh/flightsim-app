@@ -48,18 +48,18 @@ FlightSimApp/
 |---|---|
 | 문서/뼈대 | 완료 |
 | Engine | 수학/씬/지오메트리/재질/텍스처/Canvas2D, Zstd/KTX2(UASTC·ETC1S)/glTF 로더 완료 (원본 트랜스코더와 비트 일치 검증), Metal 렌더러 본체 작성 완료(Engine/Renderer/Metal: 그리기 루프/그림자/PMREM 환경/유니폼/텍스처/렌더 대상, Shaders: 조립기+three 청크), 후처리 합성기(Engine/Post: EffectComposer/RenderPass/UnrealBloom/Output/FXAA/SMAA, MSL 이식) 완료. GPU/Metal 컴파일러가 컨테이너에 없어 MSL 은 clang 시뮬로만 검증, 실기 검증 대기 |
-| Platform | JSCompat/Storage/Display/El 완료, 나머지 대기 |
+| Platform | 완료 (JSCompat/Storage/Display/DOM/Timers/KeyMap/SimHost/AppLifecycle/WebAudio/Speech/QR/Net*/Canvas2DCG/ImageDecode/Motion). Apple 프레임워크 부분은 Linux 에서 문법만 확인 |
 | Core 01-09 | 01, 02, 03 완료, 04 완료(사운드 snd 객체는 Platform/Audio 에서 변환 예정, 임시 stub), 05 완료, 06 완료, 07 완료(DOM 은 Platform/DOM.swift 의 mini-DOM 위에서 동작, index.html body 는 Platform/IndexHTML 에서 파싱 예정), 08 완료, 09 완료 (Loop.swift 메인 루프·메뉴, AcPreview.swift 기체 선택, AirportMap.swift, GroundOps*.swift, Tablet.swift, Pad.swift, McduTutorial.swift; 훅 변수 sv/ld/loop/menuOpen/menuStart/loadStart) |
 | ATC/Nav | 완료 (02~06) |
 | Ext | 완료 (10~99e 전부, 타입체크 0 에러; 부트 순서 호출은 Boot.swift 에서) |
-| UI | 대기 |
-| 통합/검증 | 대기 |
+| UI | 완료 (CSS 파서/캐스케이드/레이아웃(block·inline·flex·grid)/CoreGraphics 페인터/오버레이/상호작용). 미구현: CSS 애니메이션·전환, backdrop-filter, mask, img/url() 배경 |
+| 통합/검증 | 진행 중 (Linux 널 렌더러로 부팅 -> 메뉴 클릭 -> 기체 선택 -> 비행 시작 확인; 원본 대조 스크립트는 남음) |
 
 # 변환 매핑 표 (원본 -> Swift)
 
 | 원본 | Swift 대상 | 비고 |
 |---|---|---|
-| `index.html` | `UI/Screens/*.swift + App/AppRoot.swift` | DOM 구조 -> SwiftUI 화면 트리(메뉴, HUD, 조종석, 태블릿, MCDU, ATC 패널, 도움말 등) |
+| `index.html` | `Platform/IndexHTML.swift` (본문 문자열) + `App/Boot.swift` (파싱) | mini-DOM 으로 파싱해 `UI/` 엔진이 그린다 (SwiftUI 화면 트리로 바꾸지 않음) |
 | `js/00-boot.js` | `App/Boot.swift` | textContent 가드/맵 크기 선택 화면/에러 표시 -> 네이티브 첫 실행 화면 + 오류 배너 |
 | `js/three-boot.mjs` | `Engine/ThreeCompat.swift` | r128 호환 층(색 관리 끔, decay=1, 캔버스 텍스처 등록부, BUILD) -> 엔진 기본 동작으로 흡수 |
 | `js/02-atc-core.js` | `ATC/AtcCore.swift` | 완료 |
@@ -157,22 +157,22 @@ FlightSimApp/
 | `js/ext/99c-views.js` | `Ext/Views.swift` | 완료 |
 | `js/ext/99d-smooth.js` | `Ext/Smooth.swift`, `Ext/SmoothMerge.swift`, `Ext/SmoothInst.swift`, `Ext/SmoothLight.swift` | 완료 |
 | `js/ext/99e-lightpool.js` | `Ext/Lightpool.swift` | 완료 |
-| `css/00-base.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/01-ui-v2.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/02-hud.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/03-cockpit.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/04-throttle.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/05-easy.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/06-ckbar.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/07-alerts.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/08-tablet.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/09-mcdu-tut.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/10-atc-core.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/11-atc-taxi.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/12-atc-comm.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/13-wx-path.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/20-pad-os.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
-| `css/30-mcdu.css` | `UI/Style/ (Theme.swift에 통합)` | CSS -> SwiftUI 스타일/색/레이아웃 상수 |
+| `css/00-base.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/01-ui-v2.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/02-hud.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/03-cockpit.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/04-throttle.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/05-easy.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/06-ckbar.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/07-alerts.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/08-tablet.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/09-mcdu-tut.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/10-atc-core.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/11-atc-taxi.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/12-atc-comm.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/13-wx-path.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/20-pad-os.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
+| `css/30-mcdu.css` | `Platform/IndexCSS.swift` (원문 그대로) | `UI/CSS*.swift` 파서·캐스케이드가 해석 |
 | `js/vendor/qrgen.js` | `Platform/QR.swift` | CoreImage(CIQRCodeGenerator) / AVFoundation(AVCaptureMetadataOutput) 네이티브 대체 |
 | `js/vendor/qrscan.js` | `Platform/QR.swift` | CoreImage(CIQRCodeGenerator) / AVFoundation(AVCaptureMetadataOutput) 네이티브 대체 |
 | `js/vendor/three/three.module.js + three.core.js` | `Engine/**` | Swift 미니 three 엔진(Metal)으로 필요한 API만 1:1 구현 |
