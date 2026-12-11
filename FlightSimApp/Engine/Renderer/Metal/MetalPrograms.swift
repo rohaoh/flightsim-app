@@ -302,7 +302,9 @@ extension MetalRenderer {
         case let a as [Texture]: return ("sampler2D", a.count)
         default: break
         }
-        if fragSrc.contains("t_" + name + ".") || fragSrc.contains("t_" + name + " ") { return ("sampler2D", 0) }
+        let esc = NSRegularExpression.escapedPattern(for: name)
+        if fragSrc.range(of: "\\bt_" + esc + "\\b", options: .regularExpression) != nil
+            || fragSrc.range(of: "texture2D\\(\\s*" + esc + "\\s*,", options: .regularExpression) != nil { return ("sampler2D", 0) }
         return ("float", 0)
     }
 

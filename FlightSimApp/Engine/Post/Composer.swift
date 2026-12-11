@@ -96,14 +96,14 @@ final class OutputPass: Pass {
     private var outputColorSpace: String? = nil
     private var toneMapping: Int? = nil
     override init() {
-        let u: [String: UniformValue] = ["tDiffuse": UniformValue(nil), "toneMappingExposure": UniformValue(1.0)]
+        // toneMappingExposure 는 장면 유니폼(renderer.toneMappingExposure)으로 공급되므로 별도 유니폼이 필요 없다
+        let u: [String: UniformValue] = ["tDiffuse": UniformValue(nil)]
         material = ShaderMaterial(["uniforms": u, "varyings": "float2 vUv;", "pars": OUTPUT_PARS, "vertexShader": POST_VERT, "fragmentShader": OUTPUT_FRAG])
         fsQuad = FullScreenQuad(material)
         super.init()
     }
     override func render(_ renderer: Renderer, _ writeBuffer: RenderTarget, _ readBuffer: RenderTarget, _ deltaTime: Double, _ maskActive: Bool) {
         material.uniforms["tDiffuse"]!.value = readBuffer.texture
-        material.uniforms["toneMappingExposure"]!.value = renderer.toneMappingExposure
         if outputColorSpace != renderer.outputColorSpace || toneMapping != renderer.toneMapping {
             outputColorSpace = renderer.outputColorSpace; toneMapping = renderer.toneMapping
             material.defines = [:]

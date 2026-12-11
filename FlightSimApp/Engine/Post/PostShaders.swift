@@ -46,6 +46,7 @@ gl_FragColor = float4( bloom, bloomAlpha );
 """
 
 let OUTPUT_PARS = """
+#pragma ctx_begin
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
 """

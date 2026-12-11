@@ -229,6 +229,8 @@ enum ShaderAssembler {
         let out = ProgramBuild()
         var vp = process(req.vertexSource, req.vertexDefines, req.vertexExtra, req, extraUniformDecls: true)
         var fp = process(req.fragmentSource, req.fragmentDefines, req.fragmentExtra, req, extraUniformDecls: true)
+        // 패치/ShaderMaterial 유니폼은 양쪽 단계의 멤버(u.이름)와 텍스처 바인딩으로 노출한다
+        do { let ex = req.extraUniforms.map { UDecl(name: $0.name, type: $0.type, count: $0.count) }; vp.uniforms += ex; fp.uniforms += ex }
         // 구조체 합치기 (이름 중복 제거)
         var structOrder: [String] = []
         for s in vp.structs + fp.structs where out.structs[s.name] == nil { out.structs[s.name] = s; structOrder.append(s.name) }
