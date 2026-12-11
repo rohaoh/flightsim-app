@@ -33,7 +33,6 @@ input[type=checkbox],input[type=radio]{padding:0;border:0;background-color:trans
 textarea{white-space:pre-wrap;width:180px;height:40px}
 canvas,img,svg,video{display:inline-block}
 details>summary{display:block}
-[hidden]{display:none}
 br{display:inline}
 """
 

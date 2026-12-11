@@ -21,6 +21,11 @@ final class UIRoot {
     // 통계
     var lastBuildMS = 0.0, boxCount = 0, buildCount = 0
 
+    init() {
+        #if canImport(CoreText)
+        uiText = CTTextMeasurer()
+        #endif
+    }
     private var builtSheets = StyleSheetSet()
     func ensureSheets() {
         // <style> 요소 수집

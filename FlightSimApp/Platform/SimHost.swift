@@ -11,6 +11,8 @@ final class SimHost {
     /// 부트가 끝난 뒤(맵 선택 화면이면 false) 한 번 호출
     var onBooted: ((Bool) -> Void)? = nil
     var pressedButtons = 0
+    /// UI 가 바뀌어 다시 그려야 할 때 (오버레이 뷰가 연결)
+    var onUIChanged: (() -> Void)? = nil
 
     /// 창 크기 설정 (w,h: 점 단위, scale: 화면 배율)
     func setWindow(_ w: Double, _ h: Double, scale: Double) {
@@ -19,6 +21,7 @@ final class SimHost {
         document.documentElement.rect = DRect(left: 0, top: 0, width: w, height: h)
         document.body.rect = DRect(left: 0, top: 0, width: w, height: h)
         if booted && changed { window.dispatchEvent(Ev("resize")) }
+        if hitTest == nil { hitTest = { UIRoot.shared.hit($0, $1) } }
     }
 
     /// 첫 프레임 전에 한 번: 부트
@@ -35,6 +38,7 @@ final class SimHost {
         if !booted { bootIfNeeded() }
         R.domElement.rect = DRect(left: 0, top: 0, width: Display.innerWidth, height: Display.innerHeight)
         RAF.pump()
+        if UIRoot.shared.update(width: Display.innerWidth, height: Display.innerHeight, scale: Display.devicePixelRatio) { UIRoot.shared.updateRects(); onUIChanged?() }
         if let m = R as? MetalRenderer { m.endFrame() }
     }
 
@@ -56,7 +60,13 @@ final class SimHost {
         e.pointerId = id; e.pointerType = kind; e.button = button; e.isPrimary = primary
         if type == "pointerdown" { pressedButtons |= (1 << button) } else if type == "pointerup" || type == "pointercancel" { pressedButtons &= ~(1 << button) }
         e.buttons = pressedButtons
+        if type == "pointerdown", tgt !== R.domElement { UIInteract.shared.down(tgt, x: x, y: y, kind: kind) }
+        if type == "pointermove" { UIInteract.shared.move(x: x, y: y, kind: kind, buttons: pressedButtons) }
         tgt.dispatchEvent(e)
+        if type == "pointerup" || type == "pointercancel" {
+            if type == "pointerup", tgt !== R.domElement || UIInteract.shared.downTarget != nil { UIInteract.shared.up(tgt, x: x, y: y, kind: kind) }
+            else { UIInteract.shared.downTarget = nil; UIState.active = nil }
+        }
         // 마우스 호환 이벤트 (원본이 mousedown 도 쓴다)
         if kind == "mouse", type == "pointerdown" { let m = Ev("mousedown"); m.target = tgt; m.clientX = x; m.clientY = y; m.button = button; tgt.dispatchEvent(m) }
         // 터치는 원본 touch* 이벤트도 함께 보낸다 (touches 는 간단히 한 점)
@@ -72,6 +82,7 @@ final class SimHost {
         let tgt = hitTest?(x, y) ?? R.domElement
         let e = Ev("wheel"); e.target = tgt; e.clientX = x; e.clientY = y; e.deltaX = dx; e.deltaY = dy
         tgt.dispatchEvent(e)
+        if !e.defaultPrevented, let sc = UIRoot.shared.scrollable(from: tgt, dx: dx, dy: dy) { UIRoot.shared.scroll(sc, dx: dx, dy: dy) }
     }
     func contextMenu(x: Double, y: Double) {
         let tgt = hitTest?(x, y) ?? R.domElement
@@ -86,5 +97,6 @@ final class SimHost {
         let tgt = document.activeElement ?? document.body
         e.target = tgt
         tgt.dispatchEvent(e)
+        if down && !e.defaultPrevented && !(ctrl && key.lowercased() == "c") { _ = UIInteract.shared.keyEdit(key, ctrl: ctrl, meta: meta, shift: shift) }
     }
 }

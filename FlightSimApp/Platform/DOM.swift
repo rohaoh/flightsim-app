@@ -34,13 +34,15 @@ final class ClassList {
     unowned var owner: El
     init(_ o: El) { owner = o }
     func contains(_ c: String) -> Bool { return items.contains(c) }
-    func add(_ c: String...) { for x in c where !items.contains(x) && !x.isEmpty { items.append(x) }; domTouch(); owner.notifyAttr() }
+    func add(_ c: String...) { var ch = false; for x in c where !items.contains(x) && !x.isEmpty { items.append(x); ch = true }; if ch { domTouch(); owner.notifyAttr() } }
     func insert(_ c: String) { add(c) }
-    func remove(_ c: String...) { for x in c { items.removeAll { $0 == x } }; domTouch(); owner.notifyAttr() }
+    func remove(_ c: String...) { var ch = false; for x in c where items.contains(x) { items.removeAll { $0 == x }; ch = true }; if ch { domTouch(); owner.notifyAttr() } }
     func toggle(_ c: String, _ force: Bool? = nil) -> Bool {
         let on = force ?? !items.contains(c)
-        if on { if !items.contains(c) { items.append(c) } } else { items.removeAll { $0 == c } }
-        domTouch(); owner.notifyAttr(); return on
+        let had = items.contains(c)
+        if on { if !had { items.append(c) } } else { items.removeAll { $0 == c } }
+        if on != had { domTouch(); owner.notifyAttr() }
+        return on
     }
     func replace(_ a: String, _ b: String) { if let i = items.firstIndex(of: a) { items[i] = b; domTouch() } }
     var string: String { get { return items.joined(separator: " ") } set { items = newValue.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" }).map(String.init); domTouch() } }
@@ -51,7 +53,7 @@ final class StyleDecl {
     var order: [String] = []
     subscript(_ k: String) -> String? {
         get { return props[StyleDecl.norm(k)] }
-        set { let n = StyleDecl.norm(k); if let v = newValue, !v.isEmpty { if props[n] == nil { order.append(n) }; props[n] = v } else { props[n] = nil; order.removeAll { $0 == n } }; domTouch() }
+        set { let n = StyleDecl.norm(k); let before = props[n]; if let v = newValue, !v.isEmpty { if props[n] == nil { order.append(n) }; props[n] = v } else { props[n] = nil; order.removeAll { $0 == n } }; if props[n] != before { domTouch() } }
     }
     static func norm(_ k: String) -> String {
         if k.hasPrefix("--") || !k.contains(where: { $0.isUppercase }) { return k }
@@ -90,8 +92,12 @@ class El {
     var listeners: [(id: Int, type: String, fn: (Ev) -> Void, once: Bool, cap: Bool)] = []
     var rect = DRect()
     var scrollTop = 0.0, scrollLeft = 0.0, scrollHeight = 0.0, scrollWidth = 0.0
-    var value = ""
-    var checked = false, disabled = false, open = false, hidden = false, selected = false
+    var value = "" { didSet { if value != oldValue { domTouch() } } }
+    var checked = false { didSet { if checked != oldValue { domTouch() } } }
+    var disabled = false { didSet { if disabled != oldValue { domTouch() } } }
+    var open = false { didSet { if open != oldValue { domTouch() } } }
+    var hidden = false { didSet { if hidden != oldValue { if hidden { attrs["hidden"] = "" } else { attrs["hidden"] = nil }; domTouch() } } }
+    var selected = false { didSet { if selected != oldValue { domTouch() } } }
     var canvasRef: Canvas2D? = nil
     var userData: [String: Any] = [:]
     lazy var classes: ClassList = ClassList(self)
@@ -145,9 +151,10 @@ class El {
         if k == "class" { classes.string = v } else if k == "style" { style.cssText = v }
         else if k == "id" { id = v } else { attrs[k] = v }
         if k == "value" { value = v }
+        if k == "hidden" { hidden = true }
         domTouch()
     }
-    func removeAttribute(_ k: String) { if k == "class" { classes.items = [] } else if k == "style" { style.cssText = "" } else { attrs[k] = nil }; domTouch() }
+    func removeAttribute(_ k: String) { if k == "class" { classes.items = [] } else if k == "style" { style.cssText = "" } else { attrs[k] = nil; if k == "hidden" { hidden = false } }; domTouch() }
     func hasAttribute(_ k: String) -> Bool { return getAttribute(k) != nil }
     var title: String { get { return attrs["title"] ?? "" } set { attrs["title"] = newValue; domTouch() } }
     var src: String { get { return attrs["src"] ?? "" } set { attrs["src"] = newValue; domTouch() } }

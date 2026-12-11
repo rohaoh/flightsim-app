@@ -25,7 +25,7 @@ struct RootView: View {
         GeometryReader { geo in
             ZStack {
                 MetalHostView()
-                UIOverlayView()
+                UIOverlayView().allowsHitTesting(false)
             }
             .onAppear { updateSize(geo.size) }
             .onChange(of: geo.size) { _, s in updateSize(s) }
@@ -125,8 +125,35 @@ private func makeSimView(_ c: MetalCoordinator) -> SimMTKView {
     v.autoResizeDrawable = false
     v.delegate = c
     c.view = v
+    #if !os(macOS)
+    let kp = KeyboardProxy(frame: .zero); v.addSubview(kp)
+    UIInteract.shared.wantsKeyboard = { [weak kp, weak v] on in
+        if on { _ = kp?.becomeFirstResponder() } else { _ = kp?.resignFirstResponder(); _ = v?.becomeFirstResponder() }
+    }
+    #endif
     return v
 }
+
+#if !os(macOS)
+/// 소프트 키보드 입력용 보이지 않는 뷰
+final class KeyboardProxy: UIView, UIKeyInput {
+    var hasText: Bool { return true }
+    override var canBecomeFirstResponder: Bool { return true }
+    func insertText(_ text: String) {
+        for ch in text {
+            let k = ch == "\n" ? "Enter" : String(ch)
+            SimHost.shared.key(true, key: k, code: "", shift: false)
+            SimHost.shared.key(false, key: k, code: "", shift: false)
+        }
+    }
+    func deleteBackward() { SimHost.shared.key(true, key: "Backspace", code: "Backspace"); SimHost.shared.key(false, key: "Backspace", code: "Backspace") }
+    var autocorrectionType: UITextAutocorrectionType { get { .no } set {} }
+    var autocapitalizationType: UITextAutocapitalizationType { get { .none } set {} }
+    var spellCheckingType: UITextSpellCheckingType { get { .no } set {} }
+    override func pressesBegan(_ presses: Set<UIPress>, with e: UIPressesEvent?) { for p in presses { if let k = p.key { SimKeys.send(true, k.charactersIgnoringModifiers, k.keyCode, k.modifierFlags) } } }
+    override func pressesEnded(_ presses: Set<UIPress>, with e: UIPressesEvent?) { for p in presses { if let k = p.key { SimKeys.send(false, k.charactersIgnoringModifiers, k.keyCode, k.modifierFlags) } } }
+}
+#endif
 
 /// 키보드 이벤트 변환 (KeyboardEvent.key / code)
 enum SimKeys {
