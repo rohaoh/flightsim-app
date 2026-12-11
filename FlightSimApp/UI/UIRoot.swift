@@ -27,7 +27,11 @@ final class UIRoot {
         #endif
     }
     private var builtSheets = StyleSheetSet()
+    let styleCache = StyleCache()
+    private var sheetRev = -1, sheetGen = 0
     func ensureSheets() {
+        if baseSheetsReady && sheetRev == DOMStyleRev { return }
+        sheetRev = DOMStyleRev
         // <style> 요소 수집
         var sig = ""
         var styleEls: [El] = []
@@ -38,26 +42,41 @@ final class UIRoot {
         s.add(css: UA_CSS)
         for f in INDEX_CSS { s.add(css: f.text) }
         for e in styleEls { s.add(css: e.textContent) }
-        builtSheets = s
+        builtSheets = s; sheetGen += 1
         usesHoverRules = s.rules.contains { r in r.sel.parts.contains { $0.p.pseudo.contains("hover") || $0.p.pseudo.contains("active") } }
         lastRev = -1
     }
 
     /// 한 번 호출로 필요한 만큼 다시 만든다. 그릴 내용이 바뀌었으면 true.
+    var lastBuildAt = -1000.0
+    /// true 이면 다음 update 에서 지연 없이 바로 다시 만든다 (클릭 직후 등)
+    var uiNeedsNow = false
+    var tBox = 0.0, tLay = 0.0, tPaintList = 0.0, paintCount = 0
     @discardableResult func update(width: Double, height: Double, scale: Double) -> Bool {
         MediaEval.vw = width; MediaEval.vh = height; MediaEval.coarse = Display.pointerCoarse
         ensureSheets()
         var rebuild = lastRev != DOMRev || lastW != width || lastH != height
         if usesHoverRules && (lastHover !== UIState.hover || lastActive !== UIState.active) { rebuild = true }
-        if lastFocus !== document.activeElement { rebuild = true; lastFocus = document.activeElement }
+        var focusChanged = false
+        if lastFocus !== document.activeElement { rebuild = true; focusChanged = true; lastFocus = document.activeElement }
         var changed = forcePaint
+        // 글자/수치 갱신처럼 크기·상호작용 상태 변화가 없는 DOM 변경만 있으면 최대 20Hz 로 다시 만든다 (프레임마다 전체 재배치 방지)
+        if rebuild && lastRev != -1 && lastW == width && lastH == height && lastHover === UIState.hover && lastActive === UIState.active && !focusChanged && !uiNeedsNow {
+            if performanceNow() - lastBuildAt < 50 { rebuild = false }
+        }
         if rebuild {
+            lastBuildAt = performanceNow()
             let t0 = performanceNow()
             let bb = BoxBuilder(sheets: builtSheets, vw: width, vh: height)
+            styleCache.validate("\(DOMStyleRev)|\(width)|\(height)|\(sheetGen)|\(UIState.hover.map { ObjectIdentifier($0).hashValue } ?? 0)|\(UIState.active.map { ObjectIdentifier($0).hashValue } ?? 0)|\(document.activeElement.map { ObjectIdentifier($0).hashValue } ?? 0)|\(Display.safeTop)|\(Display.safeBottom)|\(Display.safeLeft)|\(Display.safeRight)")
+            if !DOMDirty.isEmpty { for e in DOMDirty { styleCache.invalidate(e) }; DOMDirty.removeAll(keepingCapacity: true) }
+            bb.cache = styleCache
             bb.sa = Display.safeTop; bb.sb = Display.safeBottom; bb.sl = Display.safeLeft; bb.sr = Display.safeRight
             if let root = bb.build(root: document.documentElement) {
+                tBox += performanceNow() - t0; let t1 = performanceNow()
                 layout.replacedSize = { _ in nil }
                 layout.layout(root: root, vw: width, vh: height)
+                tLay += performanceNow() - t1
                 rootBox = root
                 boxCount = bb.nodes
             } else { rootBox = nil }
@@ -75,7 +94,7 @@ final class UIRoot {
         if let r = rootBox { ssig = scrollSignature(r) }
         if ssig != scrollSig { scrollSig = ssig; changed = true }
         if changed, let r = rootBox {
-            ops = PaintListBuilder(layout: layout).build(root: r)
+            let t2 = performanceNow(); ops = PaintListBuilder(layout: layout).build(root: r); tPaintList += performanceNow() - t2; paintCount += 1
             forcePaint = false
         }
         return changed

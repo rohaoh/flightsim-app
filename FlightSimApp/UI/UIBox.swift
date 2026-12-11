@@ -74,7 +74,24 @@ final class Box {
 }
 
 /// 문서 -> 박스 트리
+/// 요소별 계산 스타일 캐시: 스타일에 영향 주는 DOM 변경(DOMStyleRev)·뷰포트·hover/active/focus·시트가 같으면 재사용
+final class StyleCache {
+    struct Ent { var props: PropMap; var style: Style; var ver: Int; var pver: Int; var stale = false }
+    struct PEnt { var v: Int; var r: (PropMap, Style)? }
+    var key = ""
+    var main: [ObjectIdentifier: Ent] = [:]
+    var before: [ObjectIdentifier: PEnt] = [:]
+    var after: [ObjectIdentifier: PEnt] = [:]
+    var counter = 0
+    var hits = 0, misses = 0
+    func nextVer() -> Int { counter &+= 1; return counter }
+    /// 인라인 스타일이 바뀐 요소: 그 요소만 다시 계산 (계산값이 같으면 후손은 그대로 재사용)
+    func invalidate(_ e: El) { let o = ObjectIdentifier(e); if main[o] != nil { main[o]!.stale = true }; before[o] = nil; after[o] = nil }
+    var clears = 0, lastKey = ""
+    func validate(_ k: String) { if k != key { clears += 1; lastKey = key; key = k; main.removeAll(keepingCapacity: true); before.removeAll(keepingCapacity: true); after.removeAll(keepingCapacity: true) } }
+}
 final class BoxBuilder {
+    var cache: StyleCache? = nil
     let sheets: StyleSheetSet
     var vw: Double, vh: Double
     var sa = 0.0, sb = 0.0, sl = 0.0, sr = 0.0
@@ -82,14 +99,29 @@ final class BoxBuilder {
     init(sheets: StyleSheetSet, vw: Double, vh: Double) { self.sheets = sheets; self.vw = vw; self.vh = vh }
 
     func build(root: El) -> Box? {
-        return make(root, parentProps: nil, parentStyle: nil)
+        return make(root, parentProps: nil, parentStyle: nil, pver: 0)
     }
-    private func make(_ e: El, parentProps: PropMap?, parentStyle: Style?) -> Box? {
+    private func make(_ e: El, parentProps: PropMap?, parentStyle: Style?, pver: Int) -> Box? {
         if e.isText { return nil }
         if e.hidden { return nil }
-        let props = CSSCascade.compute(e, parent: parentProps, sheets: sheets)
+        let props: PropMap, st: Style, ver: Int
+        let oid = ObjectIdentifier(e)
+        if let c = cache, let ent = c.main[oid], !ent.stale, ent.pver == pver { props = ent.props; st = ent.style; ver = ent.ver; c.hits += 1 }
+        else {
+            let p = CSSCascade.compute(e, parent: parentProps, sheets: sheets)
+            props = p
+            if let c = cache {
+                if let old = c.main[oid], old.pver == pver, old.props == p { st = old.style; ver = old.ver; c.main[oid]!.stale = false; c.hits += 1 }
+                else {
+                    st = (p["display"] ?? "").trimmingCharacters(in: .whitespaces) == "none" ? Style() : StyleBuilder.build(p, parent: parentStyle, vw: vw, vh: vh, rem: 16, sa: sa, sb: sb, sl: sl, sr: sr)
+                    ver = c.nextVer(); c.main[oid] = StyleCache.Ent(props: p, style: st, ver: ver, pver: pver); c.misses += 1
+                }
+            } else {
+                st = (p["display"] ?? "").trimmingCharacters(in: .whitespaces) == "none" ? Style() : StyleBuilder.build(p, parent: parentStyle, vw: vw, vh: vh, rem: 16, sa: sa, sb: sb, sl: sl, sr: sr)
+                ver = 0
+            }
+        }
         if (props["display"] ?? "").trimmingCharacters(in: .whitespaces) == "none" { return nil }
-        let st = StyleBuilder.build(props, parent: parentStyle, vw: vw, vh: vh, rem: 16, sa: sa, sb: sb, sl: sl, sr: sr)
         let b = Box(el: e, style: st)
         nodes += 1
         switch e.tag {
@@ -104,29 +136,41 @@ final class BoxBuilder {
         // 자식
         var kidsEls = e.kids
         if e.tag == "details" && !e.open { kidsEls = kidsEls.filter { !$0.isText && $0.tag == "summary" } }
-        if let pb = makePseudo(e, "before", props, st) { b.kids.append(pb) }
+        if let pb = makePseudo(e, "before", props, st, ver) { b.kids.append(pb) }
         for k in kidsEls {
             if k.isText {
                 if st.display == .none { continue }
                 let t = Box(el: nil, style: st); t.isText = true; t.text = k.textValue; t.parent = b
                 var ts = st; ts.display = .inline; t.style = ts
                 b.kids.append(t)
-            } else if let kb = make(k, parentProps: props, parentStyle: st) {
+            } else if let kb = make(k, parentProps: props, parentStyle: st, pver: ver) {
                 kb.parent = b; b.kids.append(kb)
                 if kb.style.display == .contents { /* 자식을 부모로 끌어올림 */ b.kids.removeLast(); for gk in kb.kids { gk.parent = b; b.kids.append(gk) } }
             }
         }
-        if let pa = makePseudo(e, "after", props, st) { b.kids.append(pa) }
+        if let pa = makePseudo(e, "after", props, st, ver) { b.kids.append(pa) }
         for k in b.kids { k.parent = b }
         // 목록 번호
         if e.tag == "ol" || e.tag == "ul" { var n = 0; for k in b.kids where k.style.display == .listItem { n += 1; k.listIndex = n } }
         return b
     }
-    private func makePseudo(_ e: El, _ which: String, _ parentProps: PropMap, _ parentStyle: Style) -> Box? {
-        let props = CSSCascade.compute(e, parent: parentProps, sheets: sheets, pseudo: which)
-        guard let c = props["content"], c != "none", c != "normal" else { return nil }
-        if (props["display"] ?? "inline") == "none" { return nil }
-        let st = StyleBuilder.build(props, parent: parentStyle, vw: vw, vh: vh, rem: 16, sa: sa, sb: sb, sl: sl, sr: sr)
+    private func makePseudo(_ e: El, _ which: String, _ parentProps: PropMap, _ parentStyle: Style, _ ever: Int) -> Box? {
+        let oid = ObjectIdentifier(e)
+        let props: PropMap, st: Style
+        if let c = cache, let hit = (which == "before" ? c.before[oid] : c.after[oid]), hit.v == ever {
+            guard let h = hit.r else { return nil }
+            props = h.0; st = h.1
+        } else {
+            let p = CSSCascade.compute(e, parent: parentProps, sheets: sheets, pseudo: which)
+            guard let c = p["content"], c != "none", c != "normal", (p["display"] ?? "inline") != "none" else {
+                if let cc = cache { if which == "before" { cc.before[oid] = StyleCache.PEnt(v: ever, r: nil) } else { cc.after[oid] = StyleCache.PEnt(v: ever, r: nil) } }
+                return nil
+            }
+            props = p
+            st = StyleBuilder.build(props, parent: parentStyle, vw: vw, vh: vh, rem: 16, sa: sa, sb: sb, sl: sl, sr: sr)
+            if let cc = cache { if which == "before" { cc.before[oid] = StyleCache.PEnt(v: ever, r: (props, st)) } else { cc.after[oid] = StyleCache.PEnt(v: ever, r: (props, st)) } }
+        }
+        let c = props["content"]!
         let b = Box(el: nil, style: st); b.pseudo = which; b.anon = true
         let txt = StyleBuilder.unquote(c)
         if !txt.isEmpty { let t = Box(el: nil, style: st); t.isText = true; t.text = txt; t.parent = b; var ts = st; ts.display = .inline; t.style = ts; b.kids.append(t) }

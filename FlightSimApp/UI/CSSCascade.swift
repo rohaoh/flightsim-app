@@ -11,6 +11,7 @@ enum CSSCascade {
 
     // ---- 값 치환 ----
     static func substVars(_ v0: String, _ custom: PropMap, depth: Int = 0) -> String {
+        if !v0.utf8.contains(UInt8(ascii: "(")) { return v0 }
         var v = v0
         var guardN = 0
         while let r = v.range(of: "var(") , guardN < 40 {
@@ -148,6 +149,7 @@ enum CSSCascade {
 
     // ---- 요소 스타일 계산 ----
     /// 요소의 최종 속성. parent: 부모 계산 결과.
+    static var expandMemo: [String: [(String, String)]] = [:]
     static func compute(_ e: El, parent: PropMap?, sheets: StyleSheetSet, pseudo: String? = nil, extra: [CSSDecl] = []) -> PropMap {
         struct Cand { var d: CSSDecl; var imp: Bool; var spec: Int; var order: Int }
         var cands: [Cand] = []
@@ -177,8 +179,14 @@ enum CSSCascade {
         if let p = parent { for (k, v) in p where isInherited(k) && !k.hasPrefix("--") { out[k] = v } }
         for c in cands where !c.d.name.hasPrefix("--") {
             let val = substVars(c.d.value, custom)
-            var items: [(String, String)] = []
-            expand(c.d.name, val, into: &items)
+            let ek = c.d.name + "\u{1}" + val
+            var items: [(String, String)]
+            if let m = expandMemo[ek] { items = m } else {
+                items = []
+                expand(c.d.name, val, into: &items)
+                if expandMemo.count > 20000 { expandMemo.removeAll() }
+                expandMemo[ek] = items
+            }
             for (n, v) in items {
                 switch v {
                 case "inherit": if let pv = parent?[n] { out[n] = pv } else { out[n] = nil }

@@ -4,7 +4,14 @@ import Foundation
 
 var DOMRev = 0
 var DOMNotify: (() -> Void)? = nil
-@inline(__always) func domTouch() { DOMRev &+= 1; DOMNotify?() }
+/// 스타일에 영향 없는 변경(글자 내용만)은 domTouchText: DOMRev 만 올리고 DOMStyleRev 는 그대로 (스타일 캐시 유지)
+var DOMStyleRev = 0
+var DOMTouchTally: [String: Int]? = nil
+func domTouch(_ f: String = #function, _ l: Int = #line) { if DOMTouchTally != nil { DOMTouchTally!["\(f):\(l)", default: 0] += 1 }; DOMRev &+= 1; DOMStyleRev &+= 1; DOMNotify?() }
+/// 인라인 스타일만 바뀐 요소: 그 요소와 후손의 스타일 캐시만 무효화
+var DOMDirty: [El] = []
+func domTouchStyle(_ e: El?) { if let e = e { if DOMTouchTally != nil { DOMTouchTally!["S:\(e.tag)#\(e.id).\(e.kids.count)", default: 0] += 1 }; DOMDirty.append(e); DOMRev &+= 1; DOMNotify?() } else { domTouch() } }
+@inline(__always) func domTouchText() { DOMRev &+= 1; DOMNotify?() }
 
 struct DRect { var left = 0.0, top = 0.0, width = 0.0, height = 0.0
     var right: Double { return left + width }
@@ -49,11 +56,12 @@ final class ClassList {
     var length: Int { return items.count }
 }
 final class StyleDecl {
+    weak var owner: El?
     var props: [String: String] = [:]
     var order: [String] = []
     subscript(_ k: String) -> String? {
         get { return props[StyleDecl.norm(k)] }
-        set { let n = StyleDecl.norm(k); let before = props[n]; if let v = newValue, !v.isEmpty { if props[n] == nil { order.append(n) }; props[n] = v } else { props[n] = nil; order.removeAll { $0 == n } }; if props[n] != before { domTouch() } }
+        set { let n = StyleDecl.norm(k); let before = props[n]; if let v = newValue, !v.isEmpty { if props[n] == nil { order.append(n) }; props[n] = v } else { props[n] = nil; order.removeAll { $0 == n } }; if props[n] != before { domTouchStyle(owner) } }
     }
     static func norm(_ k: String) -> String {
         if k.hasPrefix("--") || !k.contains(where: { $0.isUppercase }) { return k }
@@ -70,7 +78,7 @@ final class StyleDecl {
         set {
             props = [:]; order = []
             for d in newValue.split(separator: ";") { let kv = d.split(separator: ":", maxSplits: 1); if kv.count == 2 { let k = kv[0].trimmingCharacters(in: .whitespaces), v = kv[1].trimmingCharacters(in: .whitespaces); if !k.isEmpty { props[k] = v; order.append(k) } } }
-            domTouch()
+            domTouchStyle(owner)
         }
     }
 }
@@ -110,7 +118,7 @@ class El {
         if let t = tag { self.tag = t; self.id = idOrTag } else { self.tag = "div"; self.id = idOrTag }
         if !self.id.isEmpty { _elRegistry[self.id] = self; attrs["id"] = self.id }
     }
-    init(tag: String) { self.tag = tag.lowercased() }
+    init(tag: String) { self.tag = tag.lowercased(); style.owner = self }
     static func text(_ s: String) -> El { let e = El(tag: "#text"); e.textValue = s; return e }
     var isText: Bool { return tag == "#text" }
 
@@ -118,10 +126,12 @@ class El {
     var textContent: String {
         get { if isText { return textValue }; var s = ""; for k in kids { s += k.textContent }; return s }
         set {
-            if isText { textValue = newValue; domTouch(); notifyMutation(); return }
+            if isText { textValue = newValue; if parent?.tag == "style" { domTouch() } else { domTouchText() }; notifyMutation(); return }
             if kids.count == 1 && kids[0].isText && kids[0].textValue == newValue { return }
+            if kids.count == 1 && kids[0].isText && !newValue.isEmpty { kids[0].textValue = newValue; if tag == "style" { domTouch() } else { domTouchText() }; notifyChildren(); notifyMutation(); return }
             for k in kids { k.parent = nil }
-            kids = newValue.isEmpty ? [] : [El.text(newValue)]; kids.forEach { $0.parent = self }; domTouch(); notifyChildren(); notifyMutation()
+            let onlyText = !kids.contains { !$0.isText }
+            kids = newValue.isEmpty ? [] : [El.text(newValue)]; kids.forEach { $0.parent = self }; if onlyText && tag != "style" { domTouchStyle(self) } else { domTouch() }; notifyChildren(); notifyMutation()
         }
     }
     var innerText: String { get { return textContent } set { textContent = newValue } }
@@ -146,10 +156,16 @@ class El {
         if k == "style" { let s = style.cssText; return s.isEmpty ? nil : s }
         return attrs[k]
     }
+    var inSVG: Bool { var n: El? = self; while let x = n { if x.tag == "svg" { return true }; n = x.parent }; return false }
     func setAttribute(_ k: String, _ v: String?) {
         guard let v = v else { removeAttribute(k); return }
         if k == "class" { classes.string = v } else if k == "style" { style.cssText = v }
-        else if k == "id" { id = v } else { attrs[k] = v }
+        else if k == "id" { id = v } else {
+            if attrs[k] == v && k != "value" && k != "hidden" { return }
+            attrs[k] = v
+            // SVG 안쪽 그리기 속성은 CSS 선택자에 쓰이지 않는다: 스타일 캐시를 유지
+            if k != "value" && k != "hidden" && k != "class" && k != "style" && k != "id" && inSVG { domTouchText(); return }
+        }
         if k == "value" { value = v }
         if k == "hidden" { hidden = true }
         domTouch()

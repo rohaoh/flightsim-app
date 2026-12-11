@@ -1,5 +1,4 @@
-
-// ---- 05/06/09 변환 전 임시 선언 (해당 파일 변환 시 제거) ----
+// ---- 05/06/09 공유 전역 (원본 전역 변수/클래스; 05 -> 06 전방 참조 포함) ----
 var fus: Object3D = Group()
 var gearG: Group = Group()
 var P: Object3D! = Group()
@@ -19,10 +18,10 @@ final class Debris { var o: Object3D, v: V3, w: V3, t = 0.0, burn = 0.0, sec = 0
 
 
 
-// ---- ext 모듈 간 전방 참조 (해당 모듈 변환 시 제거) ----
+// ---- ext 모듈 간 전방 참조 (MCDUX 는 Ext/Mcdu.swift 가 채움) ----
 protocol MCDUXProto: AnyObject { func open() }
 var MCDUX: MCDUXProto? = nil
 
-// ---- 84-cabin 이 쓰는 후속 모듈 전방 참조 (87-groundwalk / 83~88 net 변환 시 제거) ----
+// ---- 84-cabin 이 쓰는 net 상태 ----
 /// window.NET && NET.mode==='guest' && NET.G && NET.G.on  (net 모듈 변환 시 설정)
 var NETGuestOn: () -> Bool = { WNET.mode == "guest" && WNET.G.on }
