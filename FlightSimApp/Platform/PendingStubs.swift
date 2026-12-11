@@ -14,8 +14,6 @@ final class AutoPilot { var appr = 0.0, vs = 0.0, on = 0.0, altT = 1300.0, hdgT 
 final class Ctl { var p = 0.0, r = 0.0, y = 0.0 }
 final class Debris { var o: Object3D, v: V3, w: V3, t = 0.0, burn = 0.0, sec = 0.0, hit = 0.0, keep = 0.0
     init(o: Object3D, v: V3, w: V3, burn: Double, sec: Double) { self.o = o; self.v = v; self.w = w; self.burn = burn; self.sec = sec } }
-enum Motion { static var available = true; static var angle = 0.0
-    static func start(_ cb: @escaping (Double?, Double?) -> Void) {}; static func stop() {} }
 
 
 
@@ -27,4 +25,4 @@ var MCDUX: MCDUXProto? = nil
 
 // ---- 84-cabin 이 쓰는 후속 모듈 전방 참조 (87-groundwalk / 83~88 net 변환 시 제거) ----
 /// window.NET && NET.mode==='guest' && NET.G && NET.G.on  (net 모듈 변환 시 설정)
-var NETGuestOn: () -> Bool = { false }
+var NETGuestOn: () -> Bool = { WNET.mode == "guest" && WNET.G.on }

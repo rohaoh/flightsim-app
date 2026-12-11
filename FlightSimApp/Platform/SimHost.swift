@@ -29,6 +29,7 @@ final class SimHost {
         if booted { return }
         booted = true
         RAF.driven = true
+        ImageDecode.install()
         bootOK = appBoot()
         onBooted?(bootOK)
     }
