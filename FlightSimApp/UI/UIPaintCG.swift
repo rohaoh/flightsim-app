@@ -145,6 +145,8 @@ final class UIPainter {
     var ctx: CGContext
     var scale: Double
     var fillVar: [String: String] = [:]
+    var groupStack: [OffscreenGroup?] = []
+    var groupOff: [Bool] = []
     init(ctx: CGContext, scale: Double) { self.ctx = ctx; self.scale = scale }
 
     func paint(_ ops: [PaintOp]) {
@@ -158,11 +160,14 @@ final class UIPainter {
                 ctx.concatenate(affine(n.mat).inverted())
             case .clipEnd: ctx.restoreGState()
             case .groupBegin(let b, let m):
+                if needsOffscreen(b.style) { groupOff.append(true); beginOffscreen(b, m); continue }
+                groupOff.append(false)
                 ctx.saveGState()
                 ctx.setAlpha(CGFloat(b.style.opacity))
                 if let ds = dropShadow(b.style.filterStr) { ctx.concatenate(affine(m)); ctx.setShadow(offset: CGSize(width: ds.x, height: -ds.y), blur: CGFloat(ds.blur), color: ds.color.cg); ctx.concatenate(affine(m).inverted()) }
                 ctx.beginTransparencyLayer(auxiliaryInfo: nil)
             case .groupEnd:
+                if groupOff.popLast() == true { endOffscreen(); continue }
                 ctx.endTransparencyLayer(); ctx.restoreGState()
             }
         }
@@ -183,6 +188,7 @@ final class UIPainter {
         let w = b.w, h = b.h
         let rad = (s.radius.tl, s.radius.tr, s.radius.br, s.radius.bl)
         if s.visibility {
+            if !s.backdropStr.isEmpty && s.backdropStr != "none" { paintBackdrop(b, rad) }
             // 바깥 그림자
             for sh in s.shadows where !sh.inset && (sh.color.a > 0) {
                 ctx.saveGState()
@@ -292,13 +298,27 @@ final class UIPainter {
     // MARK: 배경 레이어
     func paintBGLayer(_ l: BGLayer, _ b: Box) {
         let w = b.w, h = b.h
-        guard let g = GradientParser.parse(l.image) else { return }     // url() 이미지는 지원하지 않음
+        let g = GradientParser.parse(l.image)
+        var uimg: UIImg? = nil
+        if g == nil { uimg = UIImg.load(l.image); if uimg == nil { return } }
         // 타일 크기
         var tw = w, th = h
         let sz = cssSplit(l.size, " ")
+        if let im = uimg {
+            let iw = im.w > 0 ? im.w : w, ih = im.h > 0 ? im.h : h
+            tw = iw; th = ih
+            if sz.first == "contain" || sz.first == "cover" {
+                let k = sz.first == "contain" ? Swift.min(w / iw, h / ih) : Swift.max(w / iw, h / ih)
+                tw = iw * k; th = ih * k
+            } else if sz.count >= 1, sz[0] != "auto" {
+                var c = b.style.ctx; c.percentBase = w; if let v = CSSLen.parse(sz[0], c) { tw = v; th = sz.count >= 2 && sz[1] != "auto" ? th : ih * (v / iw) }
+                if sz.count >= 2, sz[1] != "auto" { c.percentBase = h; if let v = CSSLen.parse(sz[1], c) { th = v } }
+            } else if sz.count >= 2, sz[1] != "auto" { var c = b.style.ctx; c.percentBase = h; if let v = CSSLen.parse(sz[1], c) { th = v; tw = iw * (v / ih) } }
+        } else {
         if sz.count >= 1, sz[0] != "auto", sz[0] != "cover", sz[0] != "contain" { var c = b.style.ctx; c.percentBase = w; if let v = CSSLen.parse(sz[0], c) { tw = v } }
         if sz.count >= 2, sz[1] != "auto" { var c = b.style.ctx; c.percentBase = h; if let v = CSSLen.parse(sz[1], c) { th = v } }
         else if sz.count == 1, sz[0] != "auto", sz[0] != "cover", sz[0] != "contain" { th = h }
+        }
         // 위치
         let ps = cssSplit(l.pos, " ")
         func pos(_ t: String?, _ free: Double) -> Double {
@@ -316,7 +336,7 @@ final class UIPainter {
         while x < w && guardN < 4000 {
             var y = y0
             while y < h && guardN < 4000 {
-                drawGradientTile(g, x, y, tw, th, b)
+                if let g = g { drawGradientTile(g, x, y, tw, th, b) } else if let im = uimg { drawImage(im, in: CGRect(x: x, y: y, width: tw, height: th)) }
                 guardN += 1
                 if !repY || th <= 0 { break }; y += th
             }

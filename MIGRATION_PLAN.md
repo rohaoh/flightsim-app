@@ -52,7 +52,7 @@ FlightSimApp/
 | Core 01-09 | 01, 02, 03 완료, 04 완료(사운드 snd 객체는 Platform/Audio 에서 변환 예정, 임시 stub), 05 완료, 06 완료, 07 완료(DOM 은 Platform/DOM.swift 의 mini-DOM 위에서 동작, index.html body 는 Platform/IndexHTML 에서 파싱 예정), 08 완료, 09 완료 (Loop.swift 메인 루프·메뉴, AcPreview.swift 기체 선택, AirportMap.swift, GroundOps*.swift, Tablet.swift, Pad.swift, McduTutorial.swift; 훅 변수 sv/ld/loop/menuOpen/menuStart/loadStart) |
 | ATC/Nav | 완료 (02~06) |
 | Ext | 완료 (10~99e 전부, 타입체크 0 에러; 부트 순서 호출은 Boot.swift 에서) |
-| UI | 완료 (CSS 파서/캐스케이드/레이아웃(block·inline·flex·grid)/CoreGraphics 페인터/오버레이/상호작용). CSS 애니메이션(@keyframes) 구현. 미구현: transition, backdrop-filter, mask, img/url() 배경 |
+| UI | 완료 (CSS 파서/캐스케이드/레이아웃(block·inline·flex·grid)/CoreGraphics 페인터/오버레이/상호작용). CSS 애니메이션(@keyframes) 구현. transition, mask(SVG/그라디언트), filter(blur/brightness/saturate/contrast), backdrop-filter, url() 배경(SVG/PNG data URL) 구현(그리기 쪽은 Apple 프레임워크라 문법만 확인) |
 | 통합/검증 | 진행 중 (Linux 널 렌더러로 부팅 -> 메뉴 클릭 -> 기체 선택 -> 비행 시작 확인; 원본 대조 스크립트는 남음) |
 
 # 변환 매핑 표 (원본 -> Swift)

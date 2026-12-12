@@ -117,19 +117,7 @@ extension UIPainter {
     // MARK: SVG
     func paintSVG(_ b: Box, _ r: CGRect) {
         guard let e = b.el else { return }
-        ctx.saveGState()
-        ctx.clip(to: r)
-        ctx.translateBy(x: r.minX, y: r.minY)
-        var vb = (0.0, 0.0, r.width, r.height)
-        if let v = e.attrs["viewBox"] { let p = v.split(whereSeparator: { $0 == " " || $0 == "," }).compactMap { Double($0) }; if p.count == 4, p[2] > 0, p[3] > 0 { vb = (p[0], p[1], p[2], p[3]) } }
-        let sc = Swift.min(r.width / vb.2, r.height / vb.3)
-        let stretch = (e.attrs["preserveAspectRatio"] ?? "") == "none"
-        let sx = stretch ? r.width / vb.2 : sc, sy = stretch ? r.height / vb.3 : sc
-        ctx.translateBy(x: (r.width - vb.2 * sx) / 2, y: (r.height - vb.3 * sy) / 2)
-        ctx.scaleBy(x: CGFloat(sx), y: CGFloat(sy)); ctx.translateBy(x: CGFloat(-vb.0), y: CGFloat(-vb.1))
-        var root = SVGPaint(); root.fill = (b.style.fill.isEmpty ? "black" : b.style.fill); root.stroke = b.style.stroke.isEmpty ? "none" : b.style.stroke; root.strokeW = b.style.strokeWidth; root.color = b.style.color
-        for k in e.kids where !k.isText { drawSVG(k, root) }
-        ctx.restoreGState()
+        paintSVGTree(e, in: r, fill: b.style.fill.isEmpty ? "black" : b.style.fill, stroke: b.style.stroke.isEmpty ? "none" : b.style.stroke, strokeW: b.style.strokeWidth, color: b.style.color)
     }
     struct SVGPaint { var fill = "black", stroke = "none", strokeW = 1.0, opacity = 1.0, fillOp = 1.0, strokeOp = 1.0, cap = "butt", join = "miter", dash: [Double] = [], color = CSSColor.black }
     func svgColor(_ s: String, _ p: SVGPaint) -> CSSColor? {

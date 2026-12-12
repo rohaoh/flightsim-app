@@ -83,14 +83,15 @@ final class UIRoot {
             lastRev = DOMRev; lastW = width; lastH = height; lastHover = UIState.hover; lastActive = UIState.active
             canvasEls = []
             collectAnims()
+            updateTransitions(performanceNow())
             if let r = rootBox { collectCanvases(r) }
             lastBuildMS = performanceNow() - t0; buildCount += 1
             changed = true
         }
         // CSS 애니메이션 (20Hz)
-        if !animBoxes.isEmpty {
+        if !animBoxes.isEmpty || transitionsActive {
             let now = performanceNow()
-            if rebuild || now - lastAnimAt >= 50 { lastAnimAt = now; applyAnims(now); changed = true }
+            if rebuild || now - lastAnimAt >= 50 { lastAnimAt = now; if !animBoxes.isEmpty { applyAnims(now) }; _ = applyTransitions(now); changed = true }
         }
         // 캔버스 내용 / 스크롤 변화
         var csig = 0
@@ -107,6 +108,8 @@ final class UIRoot {
     }
     // MARK: CSS 애니메이션
     struct AnimEnt { var box: Box; var base: Style; var spec: CSSAnimSpec; var frames: [CSSKeyframe]; var el: El }
+    var transState: [ObjectIdentifier: TState] = [:]
+    var transBoxes: [(Box, TState)] = []
     var animBoxes: [AnimEnt] = []
     var animStart: [ObjectIdentifier: (String, Double)] = [:]
     var lastAnimAt = 0.0
