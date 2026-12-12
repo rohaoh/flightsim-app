@@ -100,7 +100,9 @@ func parseInt(_ s: String, _ radix: Int = 10) -> Double {
 func dateNow() -> Double { return (Date().timeIntervalSince1970 * 1000.0).rounded(.down) }
 /// performance.now()
 let _perfStart = ProcessInfo.processInfo.systemUptime
-func performanceNow() -> Double { return (ProcessInfo.processInfo.systemUptime - _perfStart) * 1000.0 }
+/// 시험용: 값을 넣으면 시계를 고정한다(원본 대조 시험에서 사용, 평소 nil)
+var performanceFixed: Double? = nil
+func performanceNow() -> Double { if let f = performanceFixed { return f }; return (ProcessInfo.processInfo.systemUptime - _perfStart) * 1000.0 }
 
 extension Double {
     /// JS 처럼 truthy 판단 (0, NaN 은 false)
