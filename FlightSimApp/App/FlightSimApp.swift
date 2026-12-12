@@ -7,11 +7,11 @@ import MetalKit
 @main
 struct FlightSimNativeApp: App {
     @Environment(\.scenePhase) private var phase
-    var body: some Scene {
+    var body: some SwiftUI.Scene {
         WindowGroup {
             RootView()
                 .ignoresSafeArea()
-                .background(Color.black)
+                .background(SwiftUI.Color.black)
                 #if os(macOS)
                 .frame(minWidth: 960, minHeight: 600)
                 #endif
