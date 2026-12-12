@@ -1,3 +1,7 @@
+#if canImport(CoreImage) && canImport(CoreGraphics)
+import CoreImage
+import CoreGraphics
+#endif
 // QR 생성/스캔 (원본: vendor/qrgen.js, vendor/qrscan.js(jsQR) + BarcodeDetector) 네이티브 대체
 //  - 생성: CoreImage CIQRCodeGenerator 의 모듈 행렬을 읽어 qrcode-generator 의 createSvgTag 와 같은 모양의 SVG 문자열로 만든다.
 //  - 스캔: 카메라 화면은 앱 UI(SwiftUI + AVFoundation AVCaptureMetadataOutput)가 qrScanHook 에 채운다.
