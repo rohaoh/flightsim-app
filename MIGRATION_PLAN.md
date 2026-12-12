@@ -180,3 +180,9 @@ FlightSimApp/
 | `js/vendor/three/addons/loaders/KTX2Loader.js + basis + ktx-parse + zstddec + meshopt` | `Engine/Loaders/KTX2Loader.swift, MeshoptDecoder.swift` | 네이티브 디코더 |
 | `js/vendor/three/addons/postprocessing (EffectComposer/Bloom/SMAA/FXAA/Output)` | `Engine/Post/*.swift` | Metal 컴퓨트/프래그먼트 패스 |
 | `js/vendor/three/addons/math, utils(SkeletonUtils, BufferGeometryUtils)` | `Engine/Math, Engine/Utils` | 쓰이는 것만 |
+
+## 원본 대조 검증 기록 (node 로 원본 JS 실행 vs Swift 출력)
+- 월드(시드 12345/4242/777): 시드·색상·활주로·지형 격자·도시·마을 일치. 도로는 777/l 에서 705 vs 706 (sin 부동소수 오차가 임계값 근처에서 증폭된 것으로 판단).
+- 기체 7종: 공력·성능 175개 값 1e-9 이내 일치.
+- 택시 그래프(시드 12345/s): 노드 636, 간선 800, 좌표 합, 거리, 종류, 이름, 방향, 닫힘(4) 모두 일치. (이전 closed 4 vs 17 차이는 Swift 쪽이 06-wx-path 의 ARW 분할 닫힘 13개를 포함해 센 것이었고, 제외하면 동일.)
+- 아직 대조 안 한 것: buildPath(경로), 경제, 비행 물리 1스텝, AP/ILS.
