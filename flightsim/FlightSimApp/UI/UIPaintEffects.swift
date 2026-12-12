@@ -77,9 +77,12 @@ struct FilterOps {
         return f
     }
     /// 이미지에 필터를 건다 (CoreImage). 사용할 수 없으면 원본 그대로.
-    func apply(_ img: CGImage, sigmaPx: Double, extent: CGRect) -> CGImage {
+    /// scale < 1 이면 줄인 크기에서 블러한 뒤 줄인 크기 그대로 돌려준다 (호출한 쪽이 원래 영역에 늘려 그린다). 블러는 부드러워서 차이가 거의 없다
+    func apply(_ img: CGImage, sigmaPx: Double, extent: CGRect, scale: Double = 1) -> CGImage {
         #if canImport(CoreImage)
         var ci = CIImage(cgImage: img)
+        var sigmaPx = sigmaPx, extent = extent
+        if scale < 1 { ci = ci.transformed(by: CGAffineTransform(scaleX: CGFloat(scale), y: CGFloat(scale))); sigmaPx *= scale; extent = extent.applying(CGAffineTransform(scaleX: CGFloat(scale), y: CGFloat(scale))) }
         let orig = ci.extent
         if sigmaPx > 0 { ci = ci.clampedToExtent(); if let f = CIFilter(name: "CIGaussianBlur") { f.setValue(ci, forKey: kCIInputImageKey); f.setValue(sigmaPx, forKey: kCIInputRadiusKey); if let o = f.outputImage { ci = o } } }
         if saturate != 1 || brightness != 1 || contrast != 1 {
@@ -223,10 +226,11 @@ extension UIPainter {
         func flip(_ q: CGRect) -> CGRect { return CGRect(x: q.minX, y: CGFloat(ctx.height) - q.maxY, width: q.width, height: q.height) }
         guard let crop = snap.cropping(to: flip(ext)) else { return }
         let inner = CGRect(x: r.minX - ext.minX, y: r.minY - ext.minY, width: r.width, height: r.height)
-        let out = f.apply(crop, sigmaPx: sigma, extent: inner)
+        let out = f.apply(crop, sigmaPx: sigma, extent: inner, scale: sigma >= 8 ? 0.25 : 1)
         ctx.saveGState()
         ctx.addPath(rrectPath(0, 0, b.w, b.h, rad)); ctx.clip()
         ctx.concatenate(t.inverted())
+        ctx.interpolationQuality = .high
         ctx.draw(out, in: r)
         ctx.restoreGState()
     }
