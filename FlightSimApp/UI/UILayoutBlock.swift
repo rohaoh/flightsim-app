@@ -55,10 +55,32 @@ extension UILayout {
     }
 
     // MARK: 블록 내용
-    func layoutBlockContent(_ b: Box, contentW: Double, definiteH: Double?) {
-        let org = b.contentOrigin
+    func layoutBlockContent(_ b: Box, contentW: Double, definiteH: Double?, floatsDone: Bool = false, orgOverride: (x: Double, y: Double)? = nil) {
+        var org = orgOverride ?? b.contentOrigin
         var y = 0.0
         var kids = b.kids
+        // float:left/right — 흐름에서 빼 두고 줄 폭을 줄인다 (맨 위에 놓인 부동 상자 기준)
+        var contentW = contentW
+        let floatKids = kids.filter { !$0.isText && ($0.style.floatSide == "left" || $0.style.floatSide == "right") && $0.style.position != .absolute && $0.style.position != .fixed }
+        if !floatsDone && !floatKids.isEmpty && b.style.display != .flex && b.style.display != .inlineFlex && b.style.display != .grid {
+            var leftW = 0.0, rightW = 0.0
+            for f in floatKids {
+                if f.style.display == .inline || f.style.display == .listItem { f.style.display = .block }
+                layoutBlockLevel(f, cbW: contentW, cbH: definiteH, forceW: nil, forceH: nil, parentIsFlex: false, shrink: true)
+                let st = f.style
+                if st.floatSide == "left" { f.x = org.x + leftW + st.margin.l; leftW += f.w + st.margin.l + st.margin.r }
+                else { f.x = org.x + contentW - rightW - f.w - st.margin.r; rightW += f.w + st.margin.l + st.margin.r }
+                f.y = org.y + st.margin.t
+            }
+            kids = kids.filter { k in !floatKids.contains { $0 === k } }
+            org = (x: org.x + leftW, y: org.y)
+            contentW = Swift.max(0, contentW - leftW - rightW)
+            b.kids = kids
+            layoutBlockContent(b, contentW: contentW, definiteH: definiteH, floatsDone: true, orgOverride: org)
+            // 부동 상자는 일반 흐름 뒤에 그린다 (CSS 도 부동 상자가 일반 블록 위에 그려진다)
+            b.kids = b.kids + floatKids
+            return
+        }
         // 인라인만 있으면 인라인 컨텍스트, 섞이면 익명 블록으로 감싼다
         let hasBlock = kids.contains { !$0.isText && $0.inFlow && $0.isBlockLevel }
         if !hasBlock {

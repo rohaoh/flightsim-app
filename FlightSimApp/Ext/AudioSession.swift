@@ -2,6 +2,9 @@ import Foundation
 #if canImport(AVFoundation) && !os(macOS)
 import AVFoundation
 #endif
+#if canImport(MediaPlayer)
+import MediaPlayer
+#endif
 
 /* 게임 시작하면 스피커(미디어 재생) 채널을 차지하고, 창을 떠났다 돌아와도 다시 차지한다. (통화/수신기 경로가 아니라 스피커)
    - 원본: navigator.audioSession.type='playback' + 소리 없는 오디오 반복 재생으로 세션 유지.
@@ -17,7 +20,14 @@ final class AUDIOCLAIMT {
         if let c = snd.c, c.state != "running" { c.resume(); snd.driver.start(c) }
         if let c = snd.c, !acSAttached { acSAttached = true; c.addEventListener("statechange") { [unowned self] in
             if self.claimedV, let c2 = snd.c, c2.state != "running" { setTimeout({ if !document.hidden { self.claim() } }, 150) } } }
+        media()
         claimedV = true
+    }
+    /// navigator.mediaSession: 잠금 화면/제어 센터에 'FlightSim' 으로 표시
+    private func media() {
+        #if canImport(MediaPlayer)
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: "FlightSim", MPMediaItemPropertyArtist: "FlightSim", MPNowPlayingInfoPropertyPlaybackRate: 1.0]
+        #endif
     }
     private var acSAttached = false
     private func session() {

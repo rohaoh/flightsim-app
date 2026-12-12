@@ -115,7 +115,7 @@ struct Style {
     var textDecoUnderline = false
     var textOverflowEllipsis = false
     var textTransform = "none"
-    var filterStr = "", backdropStr = ""
+    var filterStr = "", backdropStr = "", floatSide = "none"
     var wordBreakAll = false
     var verticalAlign = "baseline"
     var objectFit = "fill"
@@ -231,7 +231,7 @@ enum StyleBuilder {
         s.textDecoUnderline = (p["text-decoration"] ?? p["text-decoration-line"] ?? "").contains("underline")
         s.textOverflowEllipsis = (p["text-overflow"] ?? "") == "ellipsis"
         s.textTransform = p["text-transform"] ?? "none"
-        s.filterStr = p["filter"] ?? ""; s.backdropStr = p["backdrop-filter"] ?? ""
+        s.floatSide = (p["float"] ?? "none").trimmingCharacters(in: .whitespaces); s.filterStr = p["filter"] ?? ""; s.backdropStr = p["backdrop-filter"] ?? ""
         s.wordBreakAll = (p["word-break"] ?? "") == "break-all"
         s.objectFit = p["object-fit"] ?? "fill"
         s.listStyleNone = (p["list-style"] ?? "").hasPrefix("none")

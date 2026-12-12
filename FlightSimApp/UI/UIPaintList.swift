@@ -59,9 +59,35 @@ final class PaintListBuilder {
         list = []
         for d in sorted { var sub: [Deferred] = []; emit(d.box, parentMat: d.parentMat, clip: d.clip, deferred: &sub, asContext: true); flush(&sub) }
     }
+    /// position:sticky — 가장 가까운 스크롤 조상 안에서 top/bottom 한계에 붙는다 (부모 상자 밖으로는 나가지 않는다)
+    func stickyOffset(_ b: Box) -> Double {
+        let s = b.style
+        var sc: Box? = b.parent
+        var ay = b.y   // 스크롤 조상 내용 좌표계에서 b 의 위쪽 y
+        while let c = sc, !(c.style.overflowY != "visible" || c.style.overflowX != "visible") { ay += c.y; sc = c.parent }
+        guard let scb = sc else { return 0 }
+        let scy = scb.el?.scrollTop ?? 0
+        let portH = scb.h - scb.style.border.t.w - scb.style.border.b.w
+        // 부모 상자(스크롤 조상 좌표계)
+        var pTop = ay - b.y, pBottom = pTop
+        if let p = b.parent, p !== scb { pTop = ay - b.y; pBottom = pTop + p.h - p.style.border.b.w - p.style.padding.b }
+        else { pTop = 0; pBottom = Swift.max(scb.scrollH, portH) }
+        var d = 0.0
+        if let t = s.top.resolve(portH, s.ctx) {
+            let visual = ay - scy
+            if visual < t { d = t - visual }
+            d = Swift.min(d, Swift.max(0, pBottom - (ay + b.h)))
+        } else if let bt = s.bottom.resolve(portH, s.ctx) {
+            let visualBottom = ay + b.h - scy
+            if visualBottom > portH - bt { d = (portH - bt) - visualBottom }
+            d = Swift.max(d, Swift.min(0, pTop - ay))
+        }
+        return d
+    }
     func boxMatrix(_ b: Box, _ parentMat: Mat) -> Mat {
         var m = parentMat.translated(b.x, b.y)
         let s = b.style
+        if s.position == .sticky { let d = stickyOffset(b); if d != 0 { m = m.translated(0, d) } }
         if s.hasTransform {
             let ox = b.w * s.originX, oy = b.h * s.originY
             let tx = s.tx.resolve(b.w, s.ctx) ?? 0, ty = s.ty.resolve(b.h, s.ctx) ?? 0

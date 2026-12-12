@@ -29,7 +29,7 @@ final class SimHost {
         if booted { return }
         booted = true
         RAF.driven = true
-        ImageDecode.install()
+        ImageDecode.install(); NativeGlue.install()
         bootOK = appBoot()
         onBooted?(bootOK)
     }
