@@ -84,8 +84,8 @@ class Object3D {
     @discardableResult func translateX(_ d: Double) -> Object3D { return translateOnAxis(Vector3(1, 0, 0), d) }
     @discardableResult func translateY(_ d: Double) -> Object3D { return translateOnAxis(Vector3(0, 1, 0), d) }
     @discardableResult func translateZ(_ d: Double) -> Object3D { return translateOnAxis(Vector3(0, 0, 1), d) }
-    func localToWorld(_ v: Vector3) -> Vector3 { updateWorldMatrix(true, false); return v.applyMatrix4(matrixWorld) }
-    func worldToLocal(_ v: Vector3) -> Vector3 { updateWorldMatrix(true, false); return v.applyMatrix4(matrixWorld.clone().invert()) }
+    @discardableResult func localToWorld(_ v: Vector3) -> Vector3 { updateWorldMatrix(true, false); return v.applyMatrix4(matrixWorld) }
+    @discardableResult func worldToLocal(_ v: Vector3) -> Vector3 { updateWorldMatrix(true, false); return v.applyMatrix4(matrixWorld.clone().invert()) }
     func lookAt(_ x: Double, _ y: Double, _ z: Double) { lookAt(Vector3(x, y, z)) }
     func lookAt(_ target: Vector3) {
         updateWorldMatrix(true, false)
@@ -157,16 +157,16 @@ class Object3D {
     func traverseAncestors(_ cb: (Object3D) -> Void) {
         if let p = parent { cb(p); p.traverseAncestors(cb) }
     }
-    func getWorldPosition(_ t: Vector3) -> Vector3 { updateWorldMatrix(true, false); return t.setFromMatrixPosition(matrixWorld) }
-    func getWorldQuaternion(_ t: Quaternion) -> Quaternion {
+    @discardableResult func getWorldPosition(_ t: Vector3) -> Vector3 { updateWorldMatrix(true, false); return t.setFromMatrixPosition(matrixWorld) }
+    @discardableResult func getWorldQuaternion(_ t: Quaternion) -> Quaternion {
         updateWorldMatrix(true, false)
         matrixWorld.decompose(Vector3(), t, Vector3()); return t
     }
-    func getWorldScale(_ t: Vector3) -> Vector3 {
+    @discardableResult func getWorldScale(_ t: Vector3) -> Vector3 {
         updateWorldMatrix(true, false)
         matrixWorld.decompose(Vector3(), Quaternion(), t); return t
     }
-    func getWorldDirection(_ t: Vector3) -> Vector3 {
+    @discardableResult func getWorldDirection(_ t: Vector3) -> Vector3 {
         updateWorldMatrix(true, false)
         let e = matrixWorld.elements
         return t.set(e[8], e[9], e[10]).normalize()

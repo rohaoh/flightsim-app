@@ -156,12 +156,12 @@ extension UIPainter {
         if !s.maskStr.isEmpty && s.maskStr != "none" { return true }
         let f = FilterOps.parse(s.filterStr); return !f.isIdentity
     }
-    func beginOffscreen(_ b: Box, _ m: Mat) {
+    func beginOffscreen(_ b: Box, _ m: Mat, local: CGRect? = nil) {
         let t0 = ctx.ctm
         let full = affine(m).concatenating(t0)
         let f = FilterOps.parse(b.style.filterStr)
         let margin = f.blur * 3 * Double(t0.a.magnitude)
-        let r = CGRect(x: 0, y: 0, width: b.w, height: b.h).applying(full).insetBy(dx: -margin, dy: -margin).integral
+        let r = (local ?? CGRect(x: 0, y: 0, width: b.w, height: b.h)).applying(full).insetBy(dx: -margin, dy: -margin).integral
         let bounds = CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height)
         var rr = r.intersection(bounds)
         if rr.isNull || rr.width < 1 || rr.height < 1 { rr = CGRect(x: 0, y: 0, width: 1, height: 1) }

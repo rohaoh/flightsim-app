@@ -37,7 +37,8 @@ final class SimHost {
     /// 디스플레이 링크 한 프레임
     func frame() {
         if !booted { bootIfNeeded() }
-        R.domElement.rect = DRect(left: 0, top: 0, width: Display.innerWidth, height: Display.innerHeight)
+        // The map chooser runs before the renderer is created; keep updating its UI.
+        R?.domElement.rect = DRect(left: 0, top: 0, width: Display.innerWidth, height: Display.innerHeight)
         RAF.pump()
         if UIRoot.shared.update(width: Display.innerWidth, height: Display.innerHeight, scale: Display.devicePixelRatio) { UIRoot.shared.updateRects(); onUIChanged?() }
         if let m = R as? MetalRenderer { m.endFrame() }
@@ -53,7 +54,7 @@ final class SimHost {
     // MARK: 포인터
 
     func pointer(_ type: String, x: Double, y: Double, id: Int = 1, button: Int = 0, kind: String = "mouse", primary: Bool = true) {
-        let tgt = hitTest?(x, y) ?? R.domElement
+        let tgt = hitTest?(x, y) ?? R?.domElement ?? document.body
         let e = Ev(type)
         e.target = tgt
         e.clientX = x; e.clientY = y; e.pageX = x; e.pageY = y
@@ -61,11 +62,11 @@ final class SimHost {
         e.pointerId = id; e.pointerType = kind; e.button = button; e.isPrimary = primary
         if type == "pointerdown" { pressedButtons |= (1 << button) } else if type == "pointerup" || type == "pointercancel" { pressedButtons &= ~(1 << button) }
         e.buttons = pressedButtons
-        if type == "pointerdown", tgt !== R.domElement { UIInteract.shared.down(tgt, x: x, y: y, kind: kind) }
+        if type == "pointerdown", tgt !== R?.domElement { UIInteract.shared.down(tgt, x: x, y: y, kind: kind) }
         if type == "pointermove" { UIInteract.shared.move(x: x, y: y, kind: kind, buttons: pressedButtons) }
         tgt.dispatchEvent(e)
         if type == "pointerup" || type == "pointercancel" {
-            if type == "pointerup", tgt !== R.domElement || UIInteract.shared.downTarget != nil { UIInteract.shared.up(tgt, x: x, y: y, kind: kind) }
+            if type == "pointerup", tgt !== R?.domElement || UIInteract.shared.downTarget != nil { UIInteract.shared.up(tgt, x: x, y: y, kind: kind) }
             else { UIInteract.shared.downTarget = nil; UIState.active = nil }
         }
         // 마우스 호환 이벤트 (원본이 mousedown 도 쓴다)
@@ -80,13 +81,13 @@ final class SimHost {
         }
     }
     func wheel(x: Double, y: Double, dx: Double, dy: Double) {
-        let tgt = hitTest?(x, y) ?? R.domElement
+        let tgt = hitTest?(x, y) ?? R?.domElement ?? document.body
         let e = Ev("wheel"); e.target = tgt; e.clientX = x; e.clientY = y; e.deltaX = dx; e.deltaY = dy
         tgt.dispatchEvent(e)
         if !e.defaultPrevented, let sc = UIRoot.shared.scrollable(from: tgt, dx: dx, dy: dy) { UIRoot.shared.scroll(sc, dx: dx, dy: dy) }
     }
     func contextMenu(x: Double, y: Double) {
-        let tgt = hitTest?(x, y) ?? R.domElement
+        let tgt = hitTest?(x, y) ?? R?.domElement ?? document.body
         let e = Ev("contextmenu"); e.target = tgt; e.clientX = x; e.clientY = y; tgt.dispatchEvent(e)
     }
 

@@ -25,6 +25,7 @@ func grp(_ par: El, _ title: String, _ items: [(String, () -> Void, String?)], _
     }
     return d
 }
+@discardableResult
 func grp(_ par: El, _ title: String, _ items: [(String, () -> Void)], _ open: Bool = false) -> El {
     return grp(par, title, items.map { ($0.0, $0.1, nil as String?) }, open)
 }

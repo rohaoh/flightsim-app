@@ -1403,7 +1403,7 @@ final class VKKit {
     }
     func beacon(_ p: Object3D, _ x: Double, _ y: Double, _ z: Double) {
         cyl(p, 0.12, 0.06, dk, x, y, z)
-        let b = add(p, SphereGeometry(0.11, 12, 8, 0, 6.2832, 0, 1.57), am.clone() as! Material, x, y + 0.03, z); bcs.append(b)
+        let b = add(p, SphereGeometry(0.11, 12, 8, 0, 6.2832, 0, 1.57), am.clone(), x, y + 0.03, z); bcs.append(b)
     }
     func lamps(_ p: Object3D, _ w: Double, _ y: Double, _ zf: Double, _ zr: Double? = nil) {
         for s in [-1.0, 1.0] {

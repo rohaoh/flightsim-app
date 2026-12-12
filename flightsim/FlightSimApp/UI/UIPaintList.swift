@@ -101,6 +101,8 @@ final class PaintListBuilder {
     private func establishesContext(_ b: Box) -> Bool { return b.style.zIndex != nil && (b.isPositioned || (b.parent?.style.display == .flex || b.parent?.style.display == .grid)) || b.style.opacity < 1 || b.style.hasTransform || !b.style.filterStr.isEmpty }
 
     private func emit(_ b: Box, parentMat: Mat, clip: ClipNode?, deferred: inout [Deferred], asContext: Bool) {
+        // opacity:0 는 서브트리 전체가 보이지 않는다. 그리지 않고 건너뛴다 (그룹 레이어를 만들면 보이지도 않는 요소마다 화면 크기 레이어 비용이 든다)
+        if b.style.opacity <= 0.001 { return }
         let m = boxMatrix(b, parentMat)
         let s = b.style
         let grouped = s.opacity < 1 || (!s.filterStr.isEmpty && s.filterStr != "none") || !s.maskStr.isEmpty
@@ -119,7 +121,15 @@ final class PaintListBuilder {
         let listRef: Bool = clips && (b.isPositioned || b.style.hasTransform || b.parent == nil)
         // 자식: 일반 흐름은 바로, 위치 지정/z-index 는 뒤로 미룸
         for k in b.kids {
-            if k.isText { continue }
+            if k.isText {
+                // 플렉스 컨테이너 안의 글자는 익명 항목이 배치 결과(frags)를 가진다
+                if let a = k.anonWrap, a.parent === b, b.style.display == .flex || b.style.display == .inlineFlex {
+                    var sub: [Deferred] = []
+                    emit(a, parentMat: childMat, clip: childClip, deferred: &sub, asContext: false)
+                    deferred.append(contentsOf: sub)
+                }
+                continue
+            }
             let positioned = k.isPositioned
             let hasZ = k.style.zIndex != nil && (positioned || b.style.display == .flex || b.style.display == .inlineFlex || b.style.display == .grid)
             if positioned || hasZ {

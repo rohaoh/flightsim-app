@@ -35,7 +35,7 @@ func showErr(_ m: String) {
         e.style.cssText = "position:fixed;left:8px;right:8px;top:40%;z-index:30;background:#5a1812;color:#fff;padding:8px;font:12px monospace;user-select:text"
         e.onclick = { _ in e.remove() }; document.body.appendChild(e); d = e
     }
-    d!.textContent = (d!.textContent ?? "") + m + " | "
+    d!.textContent = d!.textContent + m + " | "
 }
 /// console.error 가로채기: 원본은 첫 300자를 오류 배너로 표시
 func reportConsoleError(_ items: [Any]) {

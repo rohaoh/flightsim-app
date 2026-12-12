@@ -161,7 +161,7 @@ final class UILayout {
         if let w = ws, let h = hs { return (w + extraW, h + extraH) }
         if let w = ws { return (w + extraW, (ih > 0 ? w / ratio : 0) + extraH) }
         if let h = hs { return ((ih > 0 ? h * ratio : iw) + extraW, h + extraH) }
-        if let ar = st.aspect, iw == 0 { return (0, 0) ; _ = ar }
+        if st.aspect != nil, iw == 0 { return (0, 0) }
         return (iw, ih)
     }
 

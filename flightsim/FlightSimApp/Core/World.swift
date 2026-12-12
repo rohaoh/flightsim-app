@@ -201,9 +201,9 @@ let _worldInit: Bool = {
             var got: [Double]? = nil
             var best = -1.0
             var minD = 7000 * (1 + (MAPSZ - 1) * 0.5)
-            var t = 0, v = 0
-            while t < Int(20000 * MAPSZ) && v < 700 {
-                defer { t += 1 }
+            var v = 0
+            for t in 0..<Int(20000 * MAPSZ) {
+                if v >= 700 { break }
                 if t % 3000 == 2999 { minD *= 0.85 }
                 let x = 500 + (srng() - 0.5) * 24600 * MAPSZ, z = -5750 + (srng() - 0.5) * 26100 * MAPSZ
                 if APOS.contains(where: { hypot($0[0] - x, $0[1] - z) < minD }) { continue }

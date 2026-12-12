@@ -107,7 +107,7 @@ private func precipTick() {
     wxRain.position.copy(C.position); wxSnow.position.copy(C.position)
     // 바람(m/s, 불어가는 방향) + 기체 상대 속도(카메라가 기체를 따라가므로 빗줄기가 지나가는 느낌)
     if let wx = WX { _ = wx.vec(wxW3, P.position, 0, 50, 1) } else { wxW3.set(0, 0, 0) }
-    let v: Vector3 = (st != nil && st.v != nil) ? wxVA.copy(st.v) : wxVA.set(0, 0, 0)
+    let v: Vector3 = (st != nil) ? wxVA.copy(st.v) : wxVA.set(0, 0, 0)
     if T.rain && I > 0.02 {
         wxRain.visible = true
         let n = Int((Double(wxNR) * Swift.min(1, I)).rounded(.down)), fall = 11.0, hx = wxBOX.x / 2, hy = wxBOX.y / 2, hz = wxBOX.z / 2

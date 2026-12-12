@@ -85,7 +85,7 @@ func ext68_initToolbar() {
     }
     pan.observeChildren { for b in pan.children { if (b.style["order"] ?? "").isEmpty { ord(b) } } }
     for b in pan.children { ord(b) }
-    func close() { _ = pan.classList.remove("open"); _ = more.classList.toggle("on", false) }
+    func close() { pan.classList.remove("open"); _ = more.classList.toggle("on", false) }
     more.onclick = { e in e.stopPropagation(); let o = pan.classList.toggle("open"); _ = more.classList.toggle("on", o) }
     document.addEventListener("pointerdown", capture: true) { e in
         if pan.classList.contains("open") && !(e.target != nil && pan.contains(e.target!)) && e.target !== more && !(e.target != nil && more.contains(e.target!)) { close() }

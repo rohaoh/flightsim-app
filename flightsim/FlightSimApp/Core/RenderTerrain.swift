@@ -701,7 +701,7 @@ func core02_initAirport() {
         APR[idx] = []
         var d = 7200.0
         while d >= 800 {
-            let r = mesh(ringG, rm.clone() as! Material, 0, d * 0.0524 + 4.4 + 30 * Swift.min(1, Swift.max(0, (d - 1500) / 6500)), rw.len / 2 - 300 + d)
+            let r = mesh(ringG, rm.clone(), 0, d * 0.0524 + 4.4 + 30 * Swift.min(1, Swift.max(0, (d - 1500) / 6500)), rw.len / 2 - 300 + d)
             r.userData["d"] = d; gp.add(r); APR[idx].append(r)
             d -= 800
         }

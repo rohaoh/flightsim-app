@@ -13,7 +13,7 @@ extension UILayout {
     }
     /// 텍스트 조각이 플렉스 항목이 될 때 익명 블록으로 감싼다
     func anonItem(_ t: Box, _ parent: Box) -> Box {
-        let a = Box(el: nil, style: parent.style); a.anon = true; a.parent = parent
+        let a = t.anonWrap ?? Box(el: nil, style: parent.style); a.anon = true; a.parent = parent; t.anonWrap = a
         var s = parent.style; s.display = .block; s.padding = Edge(); s.margin = Edge(); s.border = (BorderSide(), BorderSide(), BorderSide(), BorderSide()); s.bg = .transparent; s.bgLayers = []; s.shadows = []
         s.width = .auto; s.height = .auto; s.minW = .auto; s.minH = .auto; s.maxW = .auto; s.maxH = .auto; s.radius = (0, 0, 0, 0); s.position = .staticP; s.hasTransform = false; s.opacity = 1; s.grow = 0; s.shrink = 1; s.basis = .auto
         a.style = s; a.kids = [t]; t.parent = a

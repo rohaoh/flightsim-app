@@ -2,6 +2,10 @@
 //  - 생성: CoreImage CIQRCodeGenerator 의 모듈 행렬을 읽어 qrcode-generator 의 createSvgTag 와 같은 모양의 SVG 문자열로 만든다.
 //  - 스캔: 카메라 화면은 앱 UI(SwiftUI + AVFoundation AVCaptureMetadataOutput)가 qrScanHook 에 채운다.
 import Foundation
+#if canImport(CoreImage) && canImport(CoreGraphics)
+import CoreImage
+import CoreGraphics
+#endif
 
 /// QR 모듈 행렬 (true = 검은 칸). 만들 수 없으면 nil.
 func qrMatrix(_ text: String) -> [[Bool]]? {

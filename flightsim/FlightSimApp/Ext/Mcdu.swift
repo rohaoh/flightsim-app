@@ -373,7 +373,7 @@ func ext30_initMcdu() {
     }
     /* ---- 3D 화면 그리기: 작은 라벨(ls/rs) 지원 ---- */
     drawMCDU = {
-        guard let m = MCDR, st != nil, st.v != nil else { return }
+        guard let m = MCDR, st != nil else { return }
         let g = m.g, pg = mcRows(), now = performanceNow(); if !MC.msg.isEmpty && now > MC.mt { MC.msg = "" }
         g.fillStyle = "#14181b"; g.fillRect(0, 0, 256, 192); g.fillStyle = "#020503"; g.fillRect(18, 14, 220, 166); g.strokeStyle = "#000"; g.lineWidth = 4; g.strokeRect(18, 14, 220, 166)
         g.strokeStyle = "#4a545b"; g.lineWidth = 3; g.beginPath(); g.moveTo(2, 192); g.lineTo(2, 2); g.lineTo(254, 2); g.lineTo(254, 192); g.stroke()

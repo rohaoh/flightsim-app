@@ -61,6 +61,7 @@ final class Box {
     var absKids: [Box] = []
     var replaced: String? = nil           // canvas / svg / img / input / select / textarea / button 등
     var listIndex = 0
+    var anonWrap: Box? = nil              // 플렉스 컨테이너 안 글자가 감싸이는 익명 항목 (배치와 그리기가 같은 상자를 쓰도록 보관)
     var inFlow: Bool { return style.position != .absolute && style.position != .fixed }
     var isPositioned: Bool { return style.position != .staticP }
     var tfm: (tx: Double, ty: Double, sx: Double, sy: Double, rot: Double)? = nil

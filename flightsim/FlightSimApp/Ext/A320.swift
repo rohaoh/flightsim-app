@@ -88,7 +88,7 @@ func a3_attClip(_ g: Canvas2DContext) {
 func a3_pfd(_ g: Canvas2DContext, _ d: A3Data) {
     a3_bezel(g); a3_fma(g, d)
     let apOn = ap.on != 0, appr = ap.appr != 0, nav = ap.nav != 0
-    let cx = 238.0, cy = 243.0, ppd = 5.6, R = 150.0
+    let cx = 238.0, cy = 243.0, ppd = 5.6
     // 자세 구(球)
     g.save(); a3_attClip(g); g.clip(); g.translate(cx, cy); g.rotate(-d.bk * A3_D2R); let off = d.pi * ppd
     var gr = g.createLinearGradient(0, -500 + off, 0, off); gr.addColorStop(0, "#0b4fa8"); gr.addColorStop(1, "#2f8ce6"); g.fillStyle = gr; g.fillRect(-500, -900 + off, 1000, 900)

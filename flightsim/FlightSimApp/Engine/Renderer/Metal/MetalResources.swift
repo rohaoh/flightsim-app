@@ -102,7 +102,7 @@ extension MetalRenderer {
         if bytes == 0 { return nil }
         if ab.bufs[slot] != nil && ab.versions[slot] == a.version { return ab.bufs[slot] }
         if ab.dynamic, let b = ab.bufs[slot], b.length >= bytes {
-            a.array.withUnsafeBytes { memcpy(b.contents(), $0.baseAddress!, bytes) }
+            a.array.withUnsafeBytes { _ = memcpy(b.contents(), $0.baseAddress!, bytes) }
         } else {
             ab.bufs[slot] = a.array.withUnsafeBytes { device.makeBuffer(bytes: $0.baseAddress!, length: bytes, options: .storageModeShared) }
         }

@@ -357,7 +357,11 @@ extension MetalRenderer {
         if prog.build.usesBones, let sk = object as? SkinnedMesh, let skel = sk.skeleton {
             skel.update()
             let a = arena.alloc(Swift.max(64, skel.boneMatrices.count * 4))
-            skel.boneMatrices.withUnsafeBytes { memcpy(a.ptr, $0.baseAddress!, $0.count) }
+            skel.boneMatrices.withUnsafeBytes { _ = memcpy(a.ptr, $0.baseAddress!, $0.count) }
+            e.setVertexBuffer(a.buffer, offset: a.offset, index: 3)
+        } else {
+            // vs_main 은 항상 bones [[buffer(3)]] 인자를 선언한다. 스키닝이 아니어도 비워 두면 Metal 검증이 abort 하므로 더미를 묶는다
+            let a = arena.alloc(64)
             e.setVertexBuffer(a.buffer, offset: a.offset, index: 3)
         }
         // 텍스처

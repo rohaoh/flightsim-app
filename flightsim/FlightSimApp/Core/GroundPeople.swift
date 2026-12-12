@@ -257,7 +257,7 @@ func wallHit(_ me: OBB) -> Bool {
     g.userData["hold"] = 0.0; return false
 }
 func vehReset() {
-    for g in VEH where !g.visible && (g.userData["hold"] == nil || (g.ud("hold", 0.0) == 0)) {
+    for g in VEH where !g.visible && (g.userData["hold"] == nil || ((g.ud("hold", 0.0) as Double) == 0)) {
         g.userData["ok"] = nil; g.userData["wt"] = 0.0; g.userData["lat"] = 0.0; g.userData["keep"] = 0.0
     }
 }

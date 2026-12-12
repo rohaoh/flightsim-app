@@ -102,8 +102,8 @@ final class VoiceEngine {
             self.lock.unlock()
             return noErr
         }
-        e.attach(node); e.connect(node, to: e.mainMixerNode, format: fmt)
-        do { try e.start() } catch { return false }
+        e.attach(node)
+        do { try e.connectNode(node, to: e.mainMixerNode, format: fmt); try e.start() } catch { return false }
         engine = e; src = node
         return true
     }
@@ -137,30 +137,33 @@ final class VoiceEngine {
         guard let outFmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: VOICE_RATE, channels: 1, interleaved: false),
               let cv = AVAudioConverter(from: inFmt, to: outFmt) else { return false }
         conv = cv
-        input.installTap(onBus: 0, bufferSize: 1024, format: inFmt) { [weak self] buf, _ in
-            guard let self = self, let cv = self.conv else { return }
-            let ratio = VOICE_RATE / inFmt.sampleRate
-            let cap = AVAudioFrameCount(Double(buf.frameLength) * ratio + 16)
-            guard let ob = AVAudioPCMBuffer(pcmFormat: outFmt, frameCapacity: cap) else { return }
-            var fed = false
-            var err: NSError? = nil
-            cv.convert(to: ob, error: &err) { _, st in
-                if fed { st.pointee = .noDataNow; return nil }
-                fed = true; st.pointee = .haveData; return buf
-            }
-            guard err == nil, let ch = ob.floatChannelData?[0] else { return }
-            let n = Int(ob.frameLength)
-            var chunk: [Int16] = []
-            chunk.reserveCapacity(n)
-            for i in 0..<n { chunk.append(Int16(Swift.max(-1, Swift.min(1, ch[i])) * 32767)) }
-            DispatchQueue.main.async {
-                self.acc.append(contentsOf: chunk)
-                while self.acc.count >= VOICE_FRAME {
-                    let f = Array(self.acc[0..<VOICE_FRAME]); self.acc.removeFirst(VOICE_FRAME)
-                    self.onMicFrame?(samplesToPcm(f))
+        let ratio = VOICE_RATE / inFmt.sampleRate
+        do {
+            try input.installAudioTap(onBus: 0, bufferSize: 1024, format: inFmt) { [weak self] readOnlyBuffer, _ in
+                let buf = AVAudioPCMBuffer(copying: readOnlyBuffer)
+                let cap = AVAudioFrameCount(Double(buf.frameLength) * ratio + 16)
+                guard let ob = AVAudioPCMBuffer(pcmFormat: outFmt, frameCapacity: cap) else { return }
+                var fed = false
+                var err: NSError? = nil
+                cv.convert(to: ob, error: &err) { _, st in
+                    if fed { st.pointee = .noDataNow; return nil }
+                    fed = true; st.pointee = .haveData; return buf
+                }
+                guard err == nil, let ch = ob.floatChannelData?[0] else { return }
+                let n = Int(ob.frameLength)
+                var chunk: [Int16] = []
+                chunk.reserveCapacity(n)
+                for i in 0..<n { chunk.append(Int16(Swift.max(-1, Swift.min(1, ch[i])) * 32767)) }
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.acc.append(contentsOf: chunk)
+                    while self.acc.count >= VOICE_FRAME {
+                        let f = Array(self.acc[0..<VOICE_FRAME]); self.acc.removeFirst(VOICE_FRAME)
+                        self.onMicFrame?(samplesToPcm(f))
+                    }
                 }
             }
-        }
+        } catch { conv = nil; return false }
         micRunning = true
         return true
     }

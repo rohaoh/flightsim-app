@@ -13,7 +13,6 @@ extension UILayout {
     func layoutInline(_ b: Box, items: [Box], contentW: Double, originX: Double, originY: Double) -> (height: Double, baseline: Double?) {
         var toks: [Tok] = []
         let bst = b.style
-        let pre = bst.whiteSpace == "pre" || bst.whiteSpace == "pre-wrap"
         let nowrap = bst.whiteSpace == "nowrap" || bst.whiteSpace == "pre"
         var prevSpace = true       // 줄 처음의 공백은 무시
 

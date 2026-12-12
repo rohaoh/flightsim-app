@@ -227,7 +227,7 @@ final class ACBuild {
             while z <= 6.6 {
                 let a = acos(cl(0.43 / rad(z), -1, 1))
                 let cm1 = cabins[((wn * 7) % 11) % 4]; wn += 1
-                func oval(_ m: Material, _ off: Double, _ g: Double, _ uvf: ((Double, Double) -> [Double])? = nil, _ g0: Double = 0) -> Mesh {
+                @discardableResult func oval(_ m: Material, _ off: Double, _ g: Double, _ uvf: ((Double, Double) -> [Double])? = nil, _ g0: Double = 0) -> Mesh {
                     return surfG({ u, v in
                         let q = g * (g0 + (1 - g0) * u), t = v * 6.2832, c = cos(t), n = sin(t)
                         return (z + jsSign(c) * pow(abs(c), 0.6) * 0.11 * q, sd * (a + jsSign(n) * pow(abs(n), 0.6) * 0.12 * q)) }, 2, 20, m, off, uvf)

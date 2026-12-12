@@ -106,7 +106,13 @@ extension CAB {
     static var IFEXv: IfeX? = nil
     static func ifeTex() -> IfeX {
         if let x = IFEXv { return x }
-        let X = IfeX(tex(IW, IH, drawMap), tex(IW, IH, drawMenu), tex(IW, IH, drawWelcome), tex(IW, IH, drawOff), tex(256, 256, drawFace))
+        let X = IfeX(
+            tex(IW, IH, { @MainActor g, w, h in drawMap(g, w, h) }),
+            tex(IW, IH, { @MainActor g, w, h in drawMenu(g, w, h) }),
+            tex(IW, IH, { @MainActor g, w, h in drawWelcome(g, w, h) }),
+            tex(IW, IH, { @MainActor g, w, h in drawOff(g, w, h) }),
+            tex(256, 256, { @MainActor g, w, h in drawFace(g, w, h) })
+        )
         for t in [X.map, X.menu, X.wel, X.off, X.face] { t.wrapS = ClampToEdgeWrapping; t.wrapT = ClampToEdgeWrapping }
         IFEXv = X; return X
     }

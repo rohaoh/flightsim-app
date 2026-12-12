@@ -38,7 +38,7 @@ func materialJsonKey(_ m: Material) -> String {
         for c in mm.children {
             guard let l = c.label, !skip.contains(l) else { continue }
             if let t = c.value as? Texture { parts.append(l + "=" + t.uuid); continue }
-            if let o = c.value as? AnyObject, !(c.value is String) , !(c.value is NSNumber) { _ = o; parts.append(l + "=" + String(describing: type(of: c.value)) + describeObj(c.value)); continue }
+            if !(c.value is String), !(c.value is NSNumber) { parts.append(l + "=" + String(describing: type(of: c.value)) + describeObj(c.value)); continue }
             parts.append(l + "=" + String(describing: c.value))
         }
         mir = mm.superclassMirror

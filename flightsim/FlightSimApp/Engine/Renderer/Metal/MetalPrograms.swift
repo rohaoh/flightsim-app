@@ -145,6 +145,8 @@ extension MetalRenderer {
         if f.useFog && s.fog { a.append("USE_FOG") }
         if f.useFog && s.fogExp2 { a.append("FOG_EXP2") }
         if !vertex && f.alphaToCoverage { a.append("ALPHA_TO_COVERAGE") }
+        // three 의 WebGLProgram: uv 를 쓰는 맵이 하나라도 있으면 USE_UV 를 정의해 vUv varying 을 선언한다
+        if s.hasUv && (f.map || f.alphaMap || f.lightMap || f.aoMap || f.bumpMap || f.normalMap || f.emissiveMap || f.metalnessMap || f.roughnessMap) { a.append("USE_UV") }
         if f.map { a.append("USE_MAP") }
         if s.env {
             a.append("USE_ENVMAP")

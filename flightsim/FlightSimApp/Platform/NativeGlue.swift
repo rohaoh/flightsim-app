@@ -49,7 +49,11 @@ final class NativeSpeechRecognizer: SpeechRecognizerProto {
         req.shouldReportPartialResults = true
         let input = e.inputNode; let fmt = input.outputFormat(forBus: 0)
         if fmt.sampleRate <= 0 { onError("audio-capture"); finish(); return }
-        input.installTap(onBus: 0, bufferSize: 1024, format: fmt) { buf, _ in req.append(buf) }
+        do {
+            try input.installAudioTap(onBus: 0, bufferSize: 1024, format: fmt) { buf, _ in
+                req.append(AVAudioPCMBuffer(copying: buf))
+            }
+        } catch { onError("audio-capture"); finish(); return }
         e.prepare()
         do { try e.start() } catch { onError("audio-capture"); finish(); return }
         engine = e; request = req

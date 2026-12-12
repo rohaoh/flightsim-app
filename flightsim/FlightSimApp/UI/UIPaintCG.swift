@@ -141,6 +141,21 @@ enum GradientParser {
 
 // MARK: 그리기 실행기
 
+// TEMP-PROF
+let fsProf = ProcessInfo.processInfo.environment["FS_PROF"] != nil
+var fsProfAcc: [String: Double] = [:]
+var grpT: [(Box, Double)] = []
+var fsLastGrp = ""
+var fsProfN = 0, fsProfTot = 0.0
+func fsProfReport(_ dt: Double) {
+    guard fsProf else { return }
+    fsProfN += 1; fsProfTot += dt
+    if fsProfN % 20 == 0 {
+        var o = "PROF paints=20 avg=" + String(Int(fsProfTot / 20 * 1000)) + "ms\n"
+        for (k, v) in fsProfAcc.sorted(by: { $0.value > $1.value }).prefix(8) { o += "   " + String(Int(v / 20 * 1000)) + "ms " + k + "\n" }
+        FileHandle.standardError.write(o.data(using: .utf8)!); fsProfAcc = [:]; fsProfTot = 0
+    }
+}
 final class UIPainter {
     var ctx: CGContext
     var scale: Double
@@ -150,7 +165,11 @@ final class UIPainter {
     init(ctx: CGContext, scale: Double) { self.ctx = ctx; self.scale = scale }
 
     func paint(_ ops: [PaintOp]) {
-        for op in ops {
+        let fsT0 = CFAbsoluteTimeGetCurrent() // TEMP-PROF
+        defer { fsProfReport(CFAbsoluteTimeGetCurrent() - fsT0) } // TEMP-PROF
+        for (fsI, op) in ops.enumerated() {
+            let fsO0 = fsProf ? CFAbsoluteTimeGetCurrent() : 0 // TEMP-PROF
+            defer { if fsProf { let d = CFAbsoluteTimeGetCurrent() - fsO0; if d > 0.004 { var k = "op" + String(fsI); switch op { case .box(let b, _, _): k += " box " + (b.el?.tag ?? "-") + "#" + (b.el?.id ?? "") + "." + (b.el?.className ?? "") + " " + String(Int(b.w)) + "x" + String(Int(b.h)) + " bg=" + String(b.style.bgLayers.count) + " sh=" + String(b.style.shadows.count) + " bd=" + b.style.backdropStr; case .groupBegin(let b, _): k += " gB " + (b.el?.tag ?? "-"); case .groupEnd: k += " gE " + fsLastGrp; case .clipBegin: k += " clipB"; case .clipEnd: k += " clipE" }; fsProfAcc[k, default: 0] += d } } } // TEMP-PROF
             switch op {
             case .box(let b, let m, _):
                 ctx.saveGState(); ctx.concatenate(affine(m)); paintBox(b); ctx.restoreGState()
@@ -160,17 +179,38 @@ final class UIPainter {
                 ctx.concatenate(affine(n.mat).inverted())
             case .clipEnd: ctx.restoreGState()
             case .groupBegin(let b, let m):
+                if fsProf { grpT.append((b, CFAbsoluteTimeGetCurrent())) } // TEMP-PROF
                 if needsOffscreen(b.style) { groupOff.append(true); beginOffscreen(b, m); continue }
+                // opacity 만 있는 그룹: CG 투명 레이어는 크기와 무관하게 프레임당 약 17ms 가 들어, 범위가 제한된 비트맵 그룹으로 처리한다
+                if b.style.opacity < 1 || dropShadow(b.style.filterStr) != nil, let lb = groupLayerBounds(b) { groupOff.append(true); beginOffscreen(b, m, local: lb); continue }
                 groupOff.append(false)
                 ctx.saveGState()
                 ctx.setAlpha(CGFloat(b.style.opacity))
                 if let ds = dropShadow(b.style.filterStr) { ctx.concatenate(affine(m)); ctx.setShadow(offset: CGSize(width: ds.x, height: -ds.y), blur: CGFloat(ds.blur), color: ds.color.cg); ctx.concatenate(affine(m).inverted()) }
                 ctx.beginTransparencyLayer(auxiliaryInfo: nil)
             case .groupEnd:
+                if fsProf, let g = grpT.popLast() { let k = (g.0.el?.tag ?? "-") + "#" + (g.0.el?.id ?? "") + " " + String(Int(g.0.w)) + "x" + String(Int(g.0.h)) + (g.0.style.maskStr.isEmpty ? "" : " MASK") + (g.0.style.filterStr.isEmpty ? "" : " FILTER") + (groupOff.last == true ? " OFF" : " TL"); fsProfAcc[k, default: 0] += CFAbsoluteTimeGetCurrent() - g.1; fsLastGrp = k } // TEMP-PROF
                 if groupOff.popLast() == true { endOffscreen(); continue }
                 ctx.endTransparencyLayer(); ctx.restoreGState()
             }
         }
+    }
+    /// opacity 그룹이 차지하는 영역 (박스 좌표). 자손이 위치 지정/변환이면 범위를 알 수 없어 nil (제한 없음)
+    func groupLayerBounds(_ b: Box) -> CGRect? {
+        var r = CGRect(x: 0, y: 0, width: b.w, height: b.h)
+        var ok = true
+        func walk(_ n: Box, _ ox: Double, _ oy: Double) {
+            for k in n.kids where !k.isText {
+                // fixed 는 뷰포트 기준이라 범위를 알 수 없다. absolute 는 부모가 위치 지정(= 포함 블록)일 때만 부모 기준 좌표로 쓴다. transform 은 여유분으로 흡수한다
+                if k.style.position == .fixed || (k.style.position == .absolute && !n.isPositioned && n !== b) { ok = false; return }
+                r = r.union(CGRect(x: ox + k.x, y: oy + k.y, width: k.w, height: k.h))
+                walk(k, ox + k.x, oy + k.y); if !ok { return }
+            }
+        }
+        walk(b, 0, 0)
+        if !ok { return nil }
+        // 그림자 여유
+        return r.insetBy(dx: -48, dy: -48)
     }
     func dropShadow(_ f: String) -> CSSShadow? {
         guard let r = f.range(of: "drop-shadow(") else { return nil }
@@ -202,9 +242,12 @@ final class UIPainter {
                 ctx.restoreGState()
             }
             // 배경
-            if s.bg.a > 0 || !s.bgLayers.isEmpty {
+            // html/body 배경은 웹에서 캔버스(= 3D 화면) 뒤에 깔린다. 여기서는 3D(MTKView)가 아래층이므로 오버레이가 덮지 않게 건너뛴다
+            let isRootBG = b.el?.tag == "html" || b.el?.tag == "body"
+            if !isRootBG && (s.bg.a > 0 || !s.bgLayers.isEmpty) {
                 ctx.saveGState()
                 ctx.addPath(rrectPath(0, 0, w, h, rad)); ctx.clip()
+                if s.bgClipText { clipToGlyphs(b.frags.filter { $0.box.style.visibility }) }
                 if s.bg.a > 0 { ctx.setFillColor(s.bg.cg); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h)) }
                 for layer in s.bgLayers.reversed() { paintBGLayer(layer, b) }
                 ctx.restoreGState()
@@ -243,7 +286,22 @@ final class UIPainter {
         let w = pc.x1 - pc.x0, h = pc.y1 - pc.y0
         ctx.saveGState(); ctx.translateBy(x: CGFloat(pc.x0), y: CGFloat(pc.y0))
         let rad = (s.radius.tl, s.radius.tr, s.radius.br, s.radius.bl)
-        if s.bg.a > 0 { ctx.setFillColor(s.bg.cg); ctx.addPath(rrectPath(0, 0, w, h, rad)); ctx.fillPath() }
+        if s.bgClipText {
+            // background-clip:text: 이 인라인 요소에 속한 글자 모양으로만 배경을 칠한다 (조각 좌표는 부모 블록 기준)
+            ctx.saveGState(); ctx.translateBy(x: CGFloat(-pc.x0), y: CGFloat(-pc.y0))
+            var owned: [TextFrag] = []
+            if let host = hostBlock(of: pc.box) {
+                owned = host.frags.filter { f in
+                    var n: Box? = f.box; while let c = n, c !== host { if c === pc.box { return f.x >= pc.x0 - 0.5 && f.x < pc.x1 + 0.5 && f.y >= pc.y0 - 0.5 && f.y < pc.y1 + 0.5 }; n = c.parent }
+                    return false
+                }
+            }
+            clipToGlyphs(owned)
+            ctx.translateBy(x: CGFloat(pc.x0), y: CGFloat(pc.y0))
+            if s.bg.a > 0 { ctx.setFillColor(s.bg.cg); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h)) }
+            for layer in s.bgLayers.reversed() { paintBGLayer(layer, pc.box, w: w, h: h) }
+            ctx.restoreGState()
+        } else if s.bg.a > 0 { ctx.setFillColor(s.bg.cg); ctx.addPath(rrectPath(0, 0, w, h, rad)); ctx.fillPath() }
         if s.border.t.w > 0 || s.border.l.w > 0 {
             ctx.setStrokeColor(s.border.t.color.cg); ctx.setLineWidth(CGFloat(s.border.t.w))
             ctx.addPath(rrectPath(s.border.t.w / 2, s.border.t.w / 2, w - s.border.t.w, h - s.border.t.w, rad)); ctx.strokePath()
@@ -296,8 +354,8 @@ final class UIPainter {
     }
 
     // MARK: 배경 레이어
-    func paintBGLayer(_ l: BGLayer, _ b: Box) {
-        let w = b.w, h = b.h
+    func paintBGLayer(_ l: BGLayer, _ b: Box, w ow: Double? = nil, h oh: Double? = nil) {
+        let w = ow ?? b.w, h = oh ?? b.h
         let g = GradientParser.parse(l.image)
         var uimg: UIImg? = nil
         if g == nil { uimg = UIImg.load(l.image); if uimg == nil { return } }
@@ -375,6 +433,36 @@ final class UIPainter {
     }
 
     // MARK: 글자
+    /// 인라인 상자의 조각을 가진 가장 가까운 조상 블록
+    func hostBlock(of b: Box) -> Box? {
+        var n = b.parent
+        while let c = n { if c.isBlockLevel || c.isAtomicInline || c.parent == nil { return c }; n = c.parent }
+        return nil
+    }
+    /// 글자 윤곽을 현재 클립에 교차시킨다 (background-clip:text). 조각 좌표는 현재 좌표계 기준
+    func clipToGlyphs(_ frags: [TextFrag]) {
+        let path = CGMutablePath()
+        for f in frags where !f.text.isEmpty {
+            let st = f.box.style
+            let font = UIFonts.font(FontKey(family: st.fontFamily, size: st.fontSize, weight: st.fontWeight, italic: st.fontItalic))
+            var attrs: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): font]
+            if st.letterSpacing != 0 { attrs[NSAttributedString.Key(kCTKernAttributeName as String)] = st.letterSpacing }
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: f.text, attributes: attrs))
+            for run in (CTLineGetGlyphRuns(line) as? [CTRun]) ?? [] {
+                let n = CTRunGetGlyphCount(run); if n == 0 { continue }
+                var glyphs = [CGGlyph](repeating: 0, count: n), pos = [CGPoint](repeating: .zero, count: n)
+                CTRunGetGlyphs(run, CFRange(location: 0, length: n), &glyphs); CTRunGetPositions(run, CFRange(location: 0, length: n), &pos)
+                let attr = CTRunGetAttributes(run) as NSDictionary
+                let rf = (attr[kCTFontAttributeName as String] as! CTFont?) ?? font
+                for i in 0..<n {
+                    guard let gp = CTFontCreatePathForGlyph(rf, glyphs[i], nil) else { continue }
+                    // 글리프는 y 위쪽, 컨텍스트는 y 아래쪽이므로 뒤집어 기준선에 놓는다
+                    path.addPath(gp, transform: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: CGFloat(f.x) + pos[i].x, ty: CGFloat(f.baseline)))
+                }
+            }
+        }
+        if path.isEmpty { ctx.clip(to: .zero) } else { ctx.addPath(path); ctx.clip() }
+    }
     func drawText(_ text: String, x: Double, baseline: Double, st: Style) {
         if text.isEmpty { return }
         let font = UIFonts.font(FontKey(family: st.fontFamily, size: st.fontSize, weight: st.fontWeight, italic: st.fontItalic))

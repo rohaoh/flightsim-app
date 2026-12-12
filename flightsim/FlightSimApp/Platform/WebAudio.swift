@@ -325,8 +325,8 @@ final class AudioOutputDriver {
             }
             return noErr
         }
-        eng.attach(src); eng.connect(src, to: eng.mainMixerNode, format: fmt)
-        do { try eng.start(); engine = eng; running = true } catch { running = false }
+        eng.attach(src)
+        do { try eng.connectNode(src, to: eng.mainMixerNode, format: fmt); try eng.start(); engine = eng; running = true } catch { running = false }
         #endif
     }
     func stop() {

@@ -44,7 +44,7 @@ final class Box3 {
     @discardableResult func copy(_ b: Box3) -> Box3 { min.copy(b.min); max.copy(b.max); return self }
     @discardableResult func makeEmpty() -> Box3 { min.set(Double.infinity, Double.infinity, Double.infinity); max.set(-Double.infinity, -Double.infinity, -Double.infinity); return self }
     func isEmpty() -> Bool { return max.x < min.x || max.y < min.y || max.z < min.z }
-    func getCenter(_ t: Vector3) -> Vector3 { return isEmpty() ? t.set(0, 0, 0) : t.addVectors(min, max).multiplyScalar(0.5) }
+    @discardableResult func getCenter(_ t: Vector3) -> Vector3 { return isEmpty() ? t.set(0, 0, 0) : t.addVectors(min, max).multiplyScalar(0.5) }
     func getSize(_ t: Vector3) -> Vector3 { return isEmpty() ? t.set(0, 0, 0) : t.subVectors(max, min) }
     @discardableResult func expandByPoint(_ p: Vector3) -> Box3 { min.min(p); max.max(p); return self }
     @discardableResult func expandByVector(_ v: Vector3) -> Box3 { min.sub(v); max.add(v); return self }
@@ -258,7 +258,7 @@ final class Ray {
 final class Line3 {
     var start: Vector3, end: Vector3
     init(_ s: Vector3 = Vector3(), _ e: Vector3 = Vector3()) { start = s; end = e }
-    func getCenter(_ t: Vector3) -> Vector3 { return t.addVectors(start, end).multiplyScalar(0.5) }
+    @discardableResult func getCenter(_ t: Vector3) -> Vector3 { return t.addVectors(start, end).multiplyScalar(0.5) }
     func delta(_ t: Vector3) -> Vector3 { return t.subVectors(end, start) }
     func distanceSq() -> Double { return start.distanceToSquared(end) }
     func distance() -> Double { return start.distanceTo(end) }

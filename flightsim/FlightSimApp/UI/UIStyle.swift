@@ -87,6 +87,7 @@ struct Style {
     var radius = (tl: 0.0, tr: 0.0, br: 0.0, bl: 0.0)
     var bg = CSSColor.transparent
     var bgLayers: [BGLayer] = []
+    var bgClipText = false       // background-clip:text (배경을 글자 모양으로만 칠한다)
     var width = Len.auto, height = Len.auto, minW = Len.auto, minH = Len.auto, maxW = Len.auto, maxH = Len.auto
     var top = Len.auto, right = Len.auto, bottom = Len.auto, left = Len.auto
     var shadows: [CSSShadow] = []
@@ -205,6 +206,7 @@ enum StyleBuilder {
         func rad(_ n: String) -> Double { return s.len(p["border-\(n)-radius"]?.components(separatedBy: " ").first, base: nil) ?? 0 }
         s.radius = (rad("top-left"), rad("top-right"), rad("bottom-right"), rad("bottom-left"))
         s.bg = resolveColor(p["background-color"], current: s.color) ?? .transparent
+        s.bgClipText = p["background-clip"] == "text"
         let imgs = cssSplit(p["background-image"] ?? "none", ","), poss = cssSplit(p["background-position"] ?? "", ","), sizes = cssSplit(p["background-size"] ?? "", ","), reps = cssSplit(p["background-repeat"] ?? "", ",")
         for (i, im) in imgs.enumerated() where im != "none" && !im.isEmpty {
             s.bgLayers.append(BGLayer(image: im, pos: i < poss.count ? poss[i] : "0% 0%", size: i < sizes.count ? sizes[i] : "auto", repeat_: i < reps.count ? reps[i] : "repeat"))

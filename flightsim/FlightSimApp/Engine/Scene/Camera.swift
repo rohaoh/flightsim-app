@@ -15,7 +15,7 @@ class Camera: Object3D {
         super.updateWorldMatrix(updateParents, updateChildren)
         matrixWorldInverse.copy(matrixWorld).invert()
     }
-    override func getWorldDirection(_ t: Vector3) -> Vector3 {
+    @discardableResult override func getWorldDirection(_ t: Vector3) -> Vector3 {
         updateWorldMatrix(true, false)
         let e = matrixWorld.elements
         return t.set(-e[8], -e[9], -e[10]).normalize()

@@ -44,7 +44,7 @@ final class ClassList {
     func add(_ c: String...) { var ch = false; for x in c where !items.contains(x) && !x.isEmpty { items.append(x); ch = true }; if ch { domTouch(); owner.notifyAttr() } }
     func insert(_ c: String) { add(c) }
     func remove(_ c: String...) { var ch = false; for x in c where items.contains(x) { items.removeAll { $0 == x }; ch = true }; if ch { domTouch(); owner.notifyAttr() } }
-    func toggle(_ c: String, _ force: Bool? = nil) -> Bool {
+    @discardableResult func toggle(_ c: String, _ force: Bool? = nil) -> Bool {
         let on = force ?? !items.contains(c)
         let had = items.contains(c)
         if on { if !had { items.append(c) } } else { items.removeAll { $0 == c } }

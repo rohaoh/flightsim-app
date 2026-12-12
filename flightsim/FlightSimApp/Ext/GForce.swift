@@ -29,7 +29,7 @@ private func creakTick(_ dt: Double) {
 }
 private func gfStep() {
     requestAnimationFrame { gfStep() }
-    if st == nil || st.v == nil || P == nil { return }
+    if st == nil || P == nil { return }
     let t = performanceNow(), dt = (t - gfPt) / 1000; gfPt = t
     if st !== gfPst { gfPst = st; gfHas = false }
     if !(dt > 0) || dt > 0.25 || !gfHas { gfPv.copy(st.v); gfHas = true; return }

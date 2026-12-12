@@ -10,7 +10,7 @@ var VIEWWARM_done = false
 @MainActor private func vwFrames(_ n0: Int) async {
     await withCheckedContinuation { (k: CheckedContinuation<Void, Never>) in
         var n = n0
-        func f() { n -= 1; if n <= 0 { k.resume() } else { requestAnimationFrame { f() } } }
+        @MainActor func f() { n -= 1; if n <= 0 { k.resume() } else { requestAnimationFrame { f() } } }
         requestAnimationFrame { f() }
     }
 }

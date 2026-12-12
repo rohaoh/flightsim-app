@@ -106,7 +106,7 @@ private func pplConvert(_ w: PersonGroup) throws {
     let PE = PEOPLE
     let rr: Double = rnd01(); let fem = rr < 0.3; let S_ = (fem ? PE.female : PE.male)!
     let skin = pplColOf(u.hd) ?? Color(0xd09a72), dark = (skin.r * 0.3 + skin.g * 0.59 + skin.b * 0.11) < 0.3
-    let c = (vest: pplColOf(u.tor) ?? Color(0xf97316), shirt: pplColOf(u.arms[0].sh) ?? Color(0x334155), pants: pplColOf(u.legs[0].hip) ?? Color(0x1f2a3a))
+    let c = (shirt: pplColOf(u.arms[0].sh) ?? Color(0x334155), vest: pplColOf(u.tor) ?? Color(0xf97316), pants: pplColOf(u.legs[0].hip) ?? Color(0x1f2a3a))
     let K = Group(); K.name = "pplModel"; K.rotation.y = Double.pi; K.scale.setScalar(S_.k)
     let M = SkeletonUtils.clone(S_.g.scene); K.add(M)
     let mat = mkMat(S_.tex[dark ? 1 : 0], c), dkm = MeshStandardMaterial(["color": 0x1a1410, "roughness": 0.6])

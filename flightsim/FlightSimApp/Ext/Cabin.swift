@@ -80,7 +80,7 @@ enum CAB {
         m.customProgramCacheKey = { key }
         return m
     }
-    static func tex(_ w: Int, _ h: Int, _ fn: (Canvas2DContext, Double, Double) -> Void, _ rx: Double? = nil, _ ry: Double? = nil) -> CanvasTexture {
+    static func tex(_ w: Int, _ h: Int, _ fn: @MainActor (Canvas2DContext, Double, Double) -> Void, _ rx: Double? = nil, _ ry: Double? = nil) -> CanvasTexture {
         let c = Canvas2D(w, h); let g = c.getContext("2d"); fn(g, Double(w), Double(h))
         let t = CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping; t.anisotropy = 8
         if let rx = rx, rx != 0 { t.repeatV.set(rx, ry ?? 1) }
