@@ -50,6 +50,7 @@ final class Gen {
                 self.toMain.signal()
             }
             t.stackSize = 4 << 20
+            t.qualityOfService = .userInteractive   // 메인(user-interactive)이 세마포어로 기다리므로 우선순위 역전을 막는다
             thread = t
             t.start()
         }

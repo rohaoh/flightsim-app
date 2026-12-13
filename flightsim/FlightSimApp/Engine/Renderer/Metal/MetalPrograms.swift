@@ -347,7 +347,7 @@ extension MetalRenderer {
             let opts = MTLCompileOptions()
             // fast-math 를 끈다. 원본(GLSL)의 fract(sin(dot(p, ...)) * 43758.5) 해시는 월드 좌표(최대 약 12만)에 큰 상수를 곱한 인자를 sin 에 넣는데,
             // fast-math 에서는 이런 큰 인자와 NaN/Inf 가 보장되지 않아 HDR 버퍼에 NaN 이 섞이고 톤매핑/블룸이 순색 블록과 화면 전체의 하얀 번쩍임으로 번지게 한다
-            opts.fastMathEnabled = false
+            opts.mathMode = .safe
             let l = try device.makeLibrary(source: src, options: opts)
             libraryCache[src] = l
             return l

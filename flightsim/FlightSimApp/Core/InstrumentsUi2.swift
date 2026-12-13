@@ -280,6 +280,7 @@ func core07_initUi() {
     }
 }
 
+var uiFitLast: [String: (k: Double, o: String)] = [:]
 func uiFit() {
     let W = innerWidth, H = innerHeight
     func cl_(_ v: Double, _ a: Double, _ b: Double) -> Double { return Swift.max(a, Swift.min(b, v)) }
@@ -287,6 +288,9 @@ func uiFit() {
     func set(_ e: El?, _ k: Double, _ o: String) {
         guard let e = e else { return }
         if e.classes.contains("cu") { e.style["transform"] = nil; e.style["transform-origin"] = nil; return }
+        // 스케일이 1.5% 미만으로 흔들리는 것은 무시한다: 스케일 -> 요소 위치/--bh -> 다시 스케일 되먹임으로 값이 한쪽에 수렴하지 않고 오가면 매번 전체 스타일/레이아웃을 다시 하게 된다
+        if let last = uiFitLast[e.id], last.o == o, Swift.abs(last.k - k) < 0.015 { return }
+        uiFitLast[e.id] = (k, o)
         e.style["transform-origin"] = o; e.style["transform"] = "scale(" + toFixed(k, 3) + ")"
     }
     let ck = el("cockpit"), th = el("thr"); var ckW = 0.0, ckH = 0.0, thH = 0.0

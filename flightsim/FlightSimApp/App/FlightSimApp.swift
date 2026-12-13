@@ -21,6 +21,7 @@ struct FlightSimNativeApp: App {
 }
 
 struct RootView: View {
+    @Environment(\.displayScale) private var displayScale
     var body: some View {
         GeometryReader { geo in
             ZStack {
@@ -32,11 +33,7 @@ struct RootView: View {
         }
     }
     private func updateSize(_ s: CGSize) {
-        #if os(macOS)
-        let sc = Double(NSScreen.main?.backingScaleFactor ?? 2)
-        #else
-        let sc = Double(UIScreen.main.scale)
-        #endif
+        let sc = Double(displayScale)
         SimHost.shared.setWindow(Double(s.width), Double(s.height), scale: sc)
     }
 }

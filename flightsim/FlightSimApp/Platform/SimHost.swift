@@ -15,6 +15,7 @@ final class SimHost {
     var onUIChanged: (() -> Void)? = nil
     private var uiDirty = false
     private var nextUIPaintAt = 0.0
+    private var uiUrgent = false   // 클릭/키 입력: 스로틀을 건너뛰고 바로 다시 그린다
 
     /// 창 크기 설정 (w,h: 점 단위, scale: 화면 배율)
     func setWindow(_ w: Double, _ h: Double, scale: Double) {
@@ -46,11 +47,12 @@ final class SimHost {
         // UI 오버레이는 CPU(CoreGraphics)로 그려서 한 번에 수십 ms 가 든다. 3D 가 프레임을 얻도록 직전 그리기 시간의 2배가 지난 뒤에만 다시 그린다
         if uiDirty {
             let now = CFAbsoluteTimeGetCurrent()
-            if now >= nextUIPaintAt {
-                uiDirty = false
+            if uiUrgent || now >= nextUIPaintAt {
+                uiDirty = false; uiUrgent = false
                 onUIChanged?()
                 let dt = CFAbsoluteTimeGetCurrent() - now
-                nextUIPaintAt = now + dt * 2
+                // 그리기 시간의 4배를 쉰다: UI 가 CPU 의 약 20% 이하만 쓰고, 장식용 CSS 애니메이션은 낮은 주기로 갱신된다
+                nextUIPaintAt = now + dt * 4
             }
         }
         if let m = R as? MetalRenderer { m.endFrame() }
@@ -74,6 +76,7 @@ final class SimHost {
         e.pointerId = id; e.pointerType = kind; e.button = button; e.isPrimary = primary
         if type == "pointerdown" { pressedButtons |= (1 << button) } else if type == "pointerup" || type == "pointercancel" { pressedButtons &= ~(1 << button) }
         e.buttons = pressedButtons
+        if type == "pointerdown" || type == "pointerup" { uiUrgent = true; uiDirty = true }
         if type == "pointerdown", tgt !== R?.domElement { UIInteract.shared.down(tgt, x: x, y: y, kind: kind) }
         if type == "pointermove" { UIInteract.shared.move(x: x, y: y, kind: kind, buttons: pressedButtons) }
         tgt.dispatchEvent(e)
@@ -107,6 +110,7 @@ final class SimHost {
 
     func key(_ down: Bool, key: String, code: String, shift: Bool = false, ctrl: Bool = false, alt: Bool = false, meta: Bool = false, repeat_: Bool = false) {
         let e = Ev(down ? "keydown" : "keyup")
+        uiUrgent = true; uiDirty = true
         e.key = key; e.code = code; e.shiftKey = shift; e.ctrlKey = ctrl; e.altKey = alt; e.metaKey = meta; e.repeat_ = repeat_
         let tgt = document.activeElement ?? document.body
         e.target = tgt
@@ -114,3 +118,4 @@ final class SimHost {
         if down && !e.defaultPrevented && !(ctrl && key.lowercased() == "c") { _ = UIInteract.shared.keyEdit(key, ctrl: ctrl, meta: meta, shift: shift) }
     }
 }
+

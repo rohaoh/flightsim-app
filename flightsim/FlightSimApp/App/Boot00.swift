@@ -5,6 +5,11 @@ import Foundation
 
 /// 첫 실행에서 맵 크기를 물어야 하는지 (원본: localStorage sim_map 도 없고 ?size=s|m|l 도 없을 때)
 func boot00_needsMapChoice() -> Bool {
+    #if !os(macOS)
+    // iOS/iPadOS 는 앱을 스스로 다시 실행할 수 없어(선택 즉시 종료됨) 첫 실행의 맵 선택 오버레이가 부팅을 막는다.
+    // 가벼운 소형 맵으로 바로 시작하고, 크기는 메뉴의 "맵 크기"에서 바꿀 수 있다
+    if (LS.get("sim_map") ?? "").isEmpty { LS.set("sim_map", "s") }
+    #endif
     let v = LS.get("sim_map")
     if v != nil && !v!.isEmpty { return false }
     return Query.match("[?&]size=[sml]") == nil

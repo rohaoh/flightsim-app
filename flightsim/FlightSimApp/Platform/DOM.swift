@@ -545,3 +545,4 @@ func getComputedStyle(_ e: El) -> ComputedStyleW {
     if e.hidden { return ComputedStyleW(display: "none") }
     return ComputedStyleW(display: e.style["display"] ?? "block")
 }
+
