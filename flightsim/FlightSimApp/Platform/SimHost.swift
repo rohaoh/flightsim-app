@@ -13,6 +13,8 @@ final class SimHost {
     var pressedButtons = 0
     /// UI 가 바뀌어 다시 그려야 할 때 (오버레이 뷰가 연결)
     var onUIChanged: (() -> Void)? = nil
+    private var uiDirty = false
+    private var nextUIPaintAt = 0.0
 
     /// 창 크기 설정 (w,h: 점 단위, scale: 화면 배율)
     func setWindow(_ w: Double, _ h: Double, scale: Double) {
@@ -35,12 +37,24 @@ final class SimHost {
     }
 
     /// 디스플레이 링크 한 프레임
+    private var fpsT = 0.0, fpsN = 0 // TEMP-FPS
     func frame() {
+        if ProcessInfo.processInfo.environment["FS_PROF"] != nil { let n = CFAbsoluteTimeGetCurrent(); fpsN += 1; if fpsT == 0 { fpsT = n }; if n - fpsT >= 2 { FileHandle.standardError.write(("FPS " + String(Double(fpsN) / (n - fpsT)) + "\n").data(using: .utf8)!); fpsT = n; fpsN = 0 } } // TEMP-FPS
         if !booted { bootIfNeeded() }
         // The map chooser runs before the renderer is created; keep updating its UI.
         R?.domElement.rect = DRect(left: 0, top: 0, width: Display.innerWidth, height: Display.innerHeight)
         RAF.pump()
-        if UIRoot.shared.update(width: Display.innerWidth, height: Display.innerHeight, scale: Display.devicePixelRatio) { UIRoot.shared.updateRects(); onUIChanged?() }
+        if UIRoot.shared.update(width: Display.innerWidth, height: Display.innerHeight, scale: Display.devicePixelRatio) { UIRoot.shared.updateRects(); uiDirty = true }
+        // UI 오버레이는 CPU(CoreGraphics)로 그려서 한 번에 수십 ms 가 든다. 3D 가 프레임을 얻도록 직전 그리기 시간의 2배가 지난 뒤에만 다시 그린다
+        if uiDirty {
+            let now = CFAbsoluteTimeGetCurrent()
+            if now >= nextUIPaintAt {
+                uiDirty = false
+                onUIChanged?()
+                let dt = CFAbsoluteTimeGetCurrent() - now
+                nextUIPaintAt = now + dt * 2
+            }
+        }
         if let m = R as? MetalRenderer { m.endFrame() }
     }
 

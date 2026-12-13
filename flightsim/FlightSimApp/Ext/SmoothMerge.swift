@@ -102,6 +102,13 @@ private func smMerge(_ t: Object3D, _ ms: [Mesh]) {
         let L = B[k]!; if L.count < 2 { continue }
         let parts = L.map { o -> BufferGeometry in let g = o.geometry.clone(); T4.multiplyMatrices(IV, o.matrixWorld); g.applyMatrix4(T4); return g }
         guard let g = smCat(parts) else { continue }; parts.forEach { $0.dispose() }; let o0 = L[0]
+        if ProcessInfo.processInfo.environment["FS_MERGELOG"] != nil { // TEMP-MERGELOG
+            let bb = g.boundingBox, mt = o0.material as? MeshStandardMaterial, mb = o0.material as? MeshBasicMaterial
+            let col = (mt?.color ?? mb?.color)?.getHexString() ?? "-"
+            var mx = 0.0, mn = 1e18, mi = 0; for (i, q) in L.enumerated() { let w = q.matrixWorld.elements; let sc = abs(w[0]) + abs(w[5]) + abs(w[10]); if sc > mx { mx = sc; mi = i }; mn = Swift.min(mn, sc) }
+            let src = L[mi].geometry.boundingBox
+            FileHandle.standardError.write(("MERGELOG top=\(t.name) n=\(L.count) type=\(o0.material.type) col=\(col) bbox=\(bb?.min.x ?? 0),\(bb?.min.y ?? 0),\(bb?.min.z ?? 0)..\(bb?.max.x ?? 0),\(bb?.max.y ?? 0),\(bb?.max.z ?? 0) maxScale=\(mx) minScale=\(mn) srcType=\(L[mi].geometry.type) srcBB=\(src?.min.x ?? 0),\(src?.min.y ?? 0),\(src?.min.z ?? 0)..\(src?.max.x ?? 0),\(src?.max.y ?? 0),\(src?.max.z ?? 0)\n").data(using: .utf8)!)
+        }
         let m = Mesh(g, o0.material); m.castShadow = o0.castShadow; m.receiveShadow = o0.receiveShadow; m.renderOrder = o0.renderOrder; m.frustumCulled = o0.frustumCulled; m.userData["noMerge"] = 1; m.name = "merged"; m.raycastOff = true
         t.add(m); made.append(m)
         for o in L { o.layers.mask = 0; o.layers.enable(31); used.append(o) }

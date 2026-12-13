@@ -61,6 +61,117 @@ func loopCore(_ t: Double) {
         sunL.target.position.set(rw.x, rw.el, rw.z + 500); sunL.position.copy(sunL.target.position).addScaledVector(SUND, 1700); sunL.target.updateMatrixWorld()
         let tv = t * 0.001; (ocean.material as! ShaderMaterial).uniforms["t"]!.value = tv; TU.value = tv
         carsTick(t * 0.001)
+        if ProcessInfo.processInfo.environment["FS_UNI"] != nil, fr % 90 == 0, let om = ocean.material as? ShaderMaterial { // TEMP-UNI
+            var o = "UNI fr=" + String(fr) + "\n"
+            for (k, v) in om.uniforms.sorted(by: { $0.key < $1.key }) {
+                var d = ""
+                switch v.value { case let x as Vector3: d = "v3 \(x.x) \(x.y) \(x.z)"; case let x as Vector4: d = "v4 \(x.x) \(x.y) \(x.z) \(x.w)"; case let x as Color: d = "col \(x.r) \(x.g) \(x.b)"; case let x as Double: d = "f \(x)"; case let x as Matrix4: d = "m4 " + x.elements.prefix(16).map { String(format: "%.3g", $0) }.joined(separator: ","); default: d = String(describing: type(of: v.value)) }
+                o += "  " + k + " = " + d + "\n"
+            }
+            FileHandle.standardError.write(o.data(using: .utf8)!)
+        }
+        if ProcessInfo.processInfo.environment["FS_GEOCHK"] != nil && !fsGeoDone { // TEMP-GEOCHK: 인덱스가 정점 수를 넘는 지오메트리 찾기
+            fsGeoCount += 1
+            if fsGeoCount == 90 {
+                fsGeoDone = true; var out = "GEOCHK\n"; var bad = 0, total = 0
+                S.traverse { o in
+                    guard let me = o as? Mesh else { return }
+                    total += 1
+                    let g = me.geometry; guard let pos = g.attributes["position"] else { return }
+                    let n = pos.count
+                    var mx = 0; if let ix = g.index { for v in ix.array where Int(v) > mx { mx = Int(v) } }
+                    let nanPos = pos.array.contains { $0.isNaN || $0.isInfinite }
+                    if (g.index != nil && mx >= n) || nanPos {
+                        bad += 1
+                        if bad <= 25 { out += "BAD id=\(me.id) name=\(me.name) mat=\(String(describing: type(of: me.material))) verts=\(n) maxIndex=\(mx) indexCount=\(g.index?.count ?? 0) nanPos=\(nanPos) vis=\(me.visible) dome=\(me === dome)\n" }
+                    }
+                }
+                out += "meshes=\(total) bad=\(bad)\n"
+                FileHandle.standardError.write(out.data(using: .utf8)!)
+            }
+        }
+        if ProcessInfo.processInfo.environment["FS_IDVIZ"] != nil && !fsIdDone { // TEMP-IDVIZ: 큰 메시를 서로 다른 순색으로 칠하고 목록을 로그로 남긴다
+            fsIdCount += 1
+            if fsIdCount == 60 {
+                fsIdDone = true
+                let pal: [(Int, String)] = [(0xff0000, "RED"), (0x00ff00, "GREEN"), (0x0000ff, "BLUE"), (0xffff00, "YELLOW"), (0xff00ff, "MAGENTA"), (0x00ffff, "CYAN"), (0xff8000, "ORANGE"), (0x8000ff, "PURPLE"), (0x80ff00, "LIME"), (0xff0080, "PINK"), (0xffffff, "WHITE"), (0x804000, "BROWN")]
+                var pi = 0; let dark = MeshBasicMaterial(["color": 0x202020, "toneMapped": false]); var out = "IDVIZ\n"
+                S.traverse { o in
+                    if let sh = o as? Mesh, sh.material is ShaderMaterial {
+                        let g = sh.geometry; if g.boundingSphere == nil { g.computeBoundingSphere() }
+                        out += "SHD id=" + String(sh.id) + " name=" + sh.name + " r=" + String(Int((g.boundingSphere?.radius ?? 0) * Swift.max(sh.scale.x, sh.scale.y, sh.scale.z))) + " verts=" + String(g.attributes["position"]?.count ?? 0) + " vis=" + String(sh.visible) + " pos=" + String(Int(sh.position.x)) + "," + String(Int(sh.position.y)) + "," + String(Int(sh.position.z)) + " frustumCulled=" + String(sh.frustumCulled) + " ro=" + String(sh.renderOrder) + " transp=" + String(sh.material.transparent) + " blend=" + String(sh.material.blending) + "\n"
+                    }
+                    guard let me = o as? Mesh, !(me.material is ShaderMaterial) else { return }
+                    let g = me.geometry; if g.boundingSphere == nil { g.computeBoundingSphere() }
+                    let r = (g.boundingSphere?.radius ?? 0) * Swift.max(me.scale.x, me.scale.y, me.scale.z)
+                    let mat0 = String(describing: type(of: me.material))
+                    if r > 1200 && pi < pal.count {
+                        let c = pal[pi]; pi += 1
+                        out += "BIG " + c.1 + " r=" + String(Int(r)) + " verts=" + String(g.attributes["position"]?.count ?? 0) + " mat=" + mat0 + " name=" + me.name + " id=" + String(me.id) + " pos=" + String(Int(me.position.x)) + "," + String(Int(me.position.y)) + "," + String(Int(me.position.z)) + " scale=" + String(me.scale.x) + "," + String(me.scale.y) + "," + String(me.scale.z) + " vis=" + String(me.visible) + "\n"
+                        me.material = MeshBasicMaterial(["color": c.0, "toneMapped": false])
+                    } else { me.material = dark }
+                }
+                FileHandle.standardError.write(out.data(using: .utf8)!)
+            }
+        }
+        if ProcessInfo.processInfo.environment["FS_NEAR"] != nil, { fsNearCount += 1; return fsNearCount % 40 == 0 && fsNearCount >= 100 && fsNearCount < 500 }() { // TEMP-NEAR: 카메라 가까이 있는 보이는 메시 목록
+            let cp = C.position; var out = "NEAR fr=\(fsNearCount) cam=\(Int(cp.x)),\(Int(cp.y)),\(Int(cp.z))\n"; var n = 0
+            S.traverse { o in
+                guard let me = o as? Mesh, me.layers.mask & 1 != 0 else { return }
+                var vis = true; var q: Object3D? = me; while let x = q { if !x.visible { vis = false; break }; q = x.parent }; if !vis { return }
+                let g = me.geometry; if g.boundingSphere == nil { g.computeBoundingSphere() }
+                guard let bs = g.boundingSphere else { return }
+                me.updateMatrixWorld(true)
+                let c = bs.center.clone().applyMatrix4(me.matrixWorld); let e = me.matrixWorld.elements
+                let sc = Swift.max(abs(e[0]) + abs(e[1]) + abs(e[2]), abs(e[4]) + abs(e[5]) + abs(e[6]), abs(e[8]) + abs(e[9]) + abs(e[10]))
+                let d = c.distanceTo(cp), r = bs.radius * sc / 1.7
+                if d < r + 60 && r < 5000 && n < 25 {
+                    n += 1; var chain = ""; var q2: Object3D? = me.parent; var h = 0; while let x = q2, h < 3 { chain += "<" + (x.name.isEmpty ? "_" : x.name); q2 = x.parent; h += 1 }
+                    let mc = (me.material as? MeshStandardMaterial)?.color.getHexString() ?? (me.material as? MeshBasicMaterial)?.color.getHexString() ?? "-"
+                    out += "  id=\(me.id) name=\(me.name) \(String(describing: type(of: me.material))) col=\(mc) d=\(Int(d)) r=\(Int(r)) verts=\(g.attributes["position"]?.count ?? 0) scale=\(String(format: "%.2f", sc)) \(chain)\n"
+                }
+            }
+            FileHandle.standardError.write(out.data(using: .utf8)!)
+        }
+        if let only = ProcessInfo.processInfo.environment["FS_ONLY"] { // TEMP-ONLY: 지정한 종류(mesh,shader,sprite,points,line,instanced)만 남기고 숨김
+            S.traverse { o in
+                if o === S { return }
+                var kind = ""
+                if o is InstancedMesh { kind = "instanced" }
+                else if let m = o as? Mesh { kind = m.material is ShaderMaterial ? "shader" : (o is Sprite ? "sprite" : "mesh") }
+                else if o is Points { kind = "points" }
+                else if o is Line { kind = "line" }
+                if kind.isEmpty { return }
+                if o === dome || o === ocean { o.visible = only.contains(o === dome ? "dome" : "ocean"); return }
+                o.visible = only.contains(kind)
+            }
+        }
+        if let hide = ProcessInfo.processInfo.environment["FS_HIDE"] { // TEMP-HIDE
+            if hide.contains("dome") { dome.visible = false }
+            if hide.contains("cloud") { SKYC?.mesh.visible = false }
+            if hide.contains("slights") { sunL.intensity = 0; if hemi != nil { hemi.intensity = 0 } }
+            if hide.contains("alights") { // TEMP-HIDE: 씬의 모든 포인트/스포트 조명과 포인트 파티클 끄기
+                S.traverse { o in
+                    if let l = o as? PointLight { l.intensity = 0 }
+                    if let l = o as? SpotLight { l.intensity = 0 }
+                    if o is Points { o.visible = false }
+                }
+            }
+            if hide.contains("nolight") { // TEMP-HIDE: 모든 빛 요소 끄기 (조명 전부, 스프라이트, 환경 맵)
+                S.traverse { o in
+                    if let l = o as? Light { l.intensity = 0 }
+                    if o is Sprite || o is Points { o.visible = false }
+                }
+                S.environment = nil
+            }
+            if hide.contains("terrain") { // TEMP-HIDE: 지형 청크 숨기기
+                S.traverse { o in if let m = o as? Mesh, m.material === tMat { m.visible = false } }
+            }
+            if hide.contains("sun") { sunL.intensity = 0; domeU["sunCol"]?.vec3?.set(0, 0, 0) } // TEMP-HIDE: 태양 없애기
+            if hide.contains("ocean") { ocean.visible = false }
+            if hide.contains("glo") { GLO.visible = false }
+            if hide.contains("gld") { GLD.visible = false }
+        }
         if acOn == 0 { R.render(S, C) }
         return
     }
@@ -188,3 +299,9 @@ func core09_initLoop() {
     DOM("mDst").onchange = { _ in if DOM("mDep").value == DOM("mDst").value { DOM("mDep").value = String((Int(Double(DOM("mDst").value) ?? 0) + 1) % RW.count) } }
     for b in document.querySelectorAll("#menu [data-go]") { b.onclick = { _ in menuPage(b.dataset["go"] ?? "", true) } }
 }
+
+// TEMP-IDVIZ
+var fsIdDone = false, fsIdCount = 0
+var fsGeoDone = false, fsGeoCount = 0
+
+var fsNearCount = 0 // TEMP-NEAR

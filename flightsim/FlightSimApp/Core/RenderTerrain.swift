@@ -148,7 +148,7 @@ func core02_initScene() {
         "varyings": "float3 vD;",
         "pars": SKY_PARS,
         "vertexShader": "vD=position;gl_Position=projectionMatrix*modelViewMatrix*float4(position,1.);",
-        "fragmentShader": SKY_FRAG])
+        "fragmentShader": ProcessInfo.processInfo.environment["FS_DOMEVIZ"] != nil ? "gl_FragColor=float4(fract(normalize(vD)*2.),1.);" : SKY_FRAG])
     dome = mesh(SphereGeometry(14000, 48, 32), dm); dome.renderOrder = -10; dome.userData["U"] = SU
     domeU = SU
     do {
@@ -603,6 +603,11 @@ func mkRwTex(_ w: Double, _ len: Double, _ nA: String, _ sA: String, _ nB: Strin
     g.fillStyle = PAINT
     var u = 90.0
     while u < len - 90 { bar(-0.45, 0.45, u, u + 30); u += 50 }
+    if ProcessInfo.processInfo.environment["FS_RWLOG"] != nil { // TEMP-RWLOG: 활주로 캔버스 내용 확인
+        let px = c.backend.readPixels(); var r = 0.0, gg = 0.0, b = 0.0, a = 0.0, n = 0.0, nz = 0
+        var i = 0; while i + 3 < px.count { r += Double(px[i]); gg += Double(px[i + 1]); b += Double(px[i + 2]); a += Double(px[i + 3]); n += 1; if px[i + 3] != 0 { nz += 1 }; i += 4 * 97 }
+        FileHandle.standardError.write(("RW canvas " + String(c.width) + "x" + String(c.height) + " bytes=" + String(px.count) + " meanRGBA=" + String(Int(r / n)) + "," + String(Int(gg / n)) + "," + String(Int(b / n)) + "," + String(Int(a / n)) + " nonzeroAlpha=" + String(nz) + "/" + String(Int(n)) + "\n").data(using: .utf8)!)
+    }
     let tx = CanvasTexture(c); tx.anisotropy = Int(MAXA); return tx
 }
 func RTf(_ ts: Double) -> MeshStandardMaterial {
@@ -678,7 +683,30 @@ func core02_initAirport() {
         }
         let pg = PlaneGeometry(rw.w, rw.len); pg.rotateX(-Double.pi / 2)
         do {
-            let rwm = mesh(pg, MeshStandardMaterial(["map": tx, "roughness": 0.68, "metalness": 0, "envMapIntensity": 0.6, "polygonOffset": true, "polygonOffsetFactor": -4, "polygonOffsetUnits": -4])); rwm.receiveShadow = true; gp.add(rwm)
+            let rwv = ProcessInfo.processInfo.environment["FS_RWV"] ?? "" // TEMP-RWV: 활주로 변형 (nomap | nopo | noshadow)
+            var rwo: [String: Any] = ["map": tx, "roughness": 0.68, "metalness": 0, "envMapIntensity": 0.6, "polygonOffset": true, "polygonOffsetFactor": -4, "polygonOffsetUnits": -4]
+            if rwv == "nomap" { rwo["map"] = nil; rwo["color"] = 0x888888 }
+            if rwv == "nopo" { rwo["polygonOffset"] = false }
+            if rwv == "noaniso" { tx.anisotropy = 1 }
+            if rwv == "smallred" || rwv == "bigred" { // TEMP: 단순한 캔버스 텍스처로 교체
+                let w2 = rwv == "smallred" ? 64 : 256, h2 = rwv == "smallred" ? 64 : 4096
+                let c2 = Canvas2D(w2, h2); let g2 = c2.getContext("2d"); g2.fillStyle = "#ff0000"; g2.fillRect(0, 0, Double(w2), Double(h2))
+                g2.fillStyle = "#ffffff"; g2.fillRect(0, 0, Double(w2) / 2, Double(h2) / 8)
+                rwo["map"] = CanvasTexture(c2)
+            }
+            let rwm = mesh(pg, MeshStandardMaterial(rwo)); rwm.receiveShadow = rwv != "noshadow"; gp.add(rwm)
+            if ProcessInfo.processInfo.environment["FS_RWLOG"] != nil && idx == 0 { // TEMP-RWLOG2
+                var umin = 1e9, umax = -1e9, vmin = 1e9, vmax = -1e9
+                if let uv = pg.attributes["uv"] { var i = 0; while i + 1 < uv.array.count { let u = Double(uv.array[i]), v = Double(uv.array[i + 1]); umin = Swift.min(umin, u); umax = Swift.max(umax, u); vmin = Swift.min(vmin, v); vmax = Swift.max(vmax, v); i += 2 } }
+                tx.updateMatrix()
+                var o1 = "RWTEX uv=[\(umin)..\(umax),\(vmin)..\(vmax)]"
+                o1 += " repeat=\(tx.repeatV.x),\(tx.repeatV.y) offset=\(tx.offset.x),\(tx.offset.y) rot=\(tx.rotation)"
+                o1 += " matrix=\(tx.matrix.elements)"
+                o1 += " flipY=\(tx.flipY) gen=\(tx.generateMipmaps) minF=\(tx.minFilter) magF=\(tx.magFilter)"
+                o1 += " wrap=\(tx.wrapS),\(tx.wrapT) aniso=\(tx.anisotropy) cs=\(tx.colorSpace)"
+                o1 += " verts=\(pg.attributes["position"]?.count ?? 0) w=\(rw.w) len=\(rw.len)\n"
+                FileHandle.standardError.write(o1.data(using: .utf8)!)
+            }
         }
         let lg = BoxGeometry(1.2, 1.2, 1.2)
         var z = -rw.len / 2

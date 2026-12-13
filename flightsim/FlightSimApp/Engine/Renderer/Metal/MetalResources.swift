@@ -9,6 +9,8 @@ final class AttrBuf {
     init(dynamic: Bool) { self.dynamic = dynamic; bufs = dynamic ? [nil, nil, nil] : [nil]; versions = dynamic ? [-1, -1, -1] : [-1] }
 }
 final class GeometryGPU {
+    /// 이 GPU 자원을 만든 지오메트리. 지오메트리가 dispose() 없이 해제되고 같은 주소에 새 지오메트리가 생기면 ObjectIdentifier 가 같아지므로, 소유자 일치로 확인한다
+    weak var owner: BufferGeometry?
     var attrs: [String: AttrBuf] = [:]
     var index: MTLBuffer?, indexVersion = -1, indexCount = 0, indexIs32 = false
     var id = 0
@@ -87,10 +89,17 @@ extension MetalRenderer {
 
     func geometryGPU(_ g: BufferGeometry) -> GeometryGPU {
         let id = ObjectIdentifier(g)
-        if let x = geoGPU[id] { return x }
-        let x = GeometryGPU(); nextGeoId += 1; x.id = nextGeoId
+        if let x = geoGPU[id] {
+            if x.owner === g { return x }
+            // 주소 재사용: 옛 지오메트리의 버퍼/버전을 물려받으면 엉뚱한 도형이 그려진다. 버리고 새로 만든다
+            geoGPU.removeValue(forKey: id); info.memory.geometries -= 1
+        }
+        let x = GeometryGPU(); x.owner = g; nextGeoId += 1; x.id = nextGeoId
         geoGPU[id] = x; info.memory.geometries += 1
-        g.onDispose = { [weak self] gg in self?.geoGPU.removeValue(forKey: ObjectIdentifier(gg)); self?.info.memory.geometries -= 1 }
+        g.onDispose = { [weak self] gg in
+            guard let self = self, let cur = self.geoGPU[ObjectIdentifier(gg)], cur.owner === gg else { return }
+            self.geoGPU.removeValue(forKey: ObjectIdentifier(gg)); self.info.memory.geometries -= 1
+        }
         return x
     }
 
@@ -188,7 +197,7 @@ extension MetalRenderer {
             for m in t.mipmaps { levels.append((m.width, m.height, Data(flipRows(m.data, m.width, m.height, 4)))) }
         }
         if levels.isEmpty { g.slots[slot] = whiteTex; g.versions[slot] = t.version; return }
-        let wantMips = t.generateMipmaps && isMipFilter(t.minFilter) && levels.count == 1 && !asRT
+        let wantMips = t.generateMipmaps && isMipFilter(t.minFilter) && levels.count == 1 && !asRT && ProcessInfo.processInfo.environment["FS_NOMIPS"] == nil // TEMP-NOMIPS
         let nMips = levels.count > 1 ? levels.count : (wantMips ? mipCount(levels[0].w, levels[0].h) : 1)
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: pf, width: levels[0].w, height: levels[0].h, mipmapped: false)
         d.mipmapLevelCount = nMips

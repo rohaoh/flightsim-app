@@ -298,6 +298,9 @@ enum UniformWriter {
                 }
                 continue
             }
+            if ProcessInfo.processInfo.environment["FS_UNILOG"] != nil, f.name.hasPrefix("rw") { // TEMP-UNILOG
+                FileHandle.standardError.write(("UNILOG \(f.name) key=\(key) v=\(v) off=\(f.offset) type=\(f.type) cu=\(c.customUniforms.keys.sorted().joined(separator: ","))\n").data(using: .utf8)!)
+            }
             if case .none = v { continue }
             write(v, f, p)
         }

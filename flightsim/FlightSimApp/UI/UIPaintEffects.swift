@@ -211,6 +211,7 @@ extension UIPainter {
 
     // MARK: backdrop-filter
     func paintBackdrop(_ b: Box, _ rad: (Double, Double, Double, Double)) {
+        if ProcessInfo.processInfo.environment["FS_NOBACKDROP"] != nil { return } // TEMP-NOBACKDROP
         let f = FilterOps.parse(b.style.backdropStr)
         if f.isIdentity { return }
         let t = ctx.ctm
@@ -219,11 +220,11 @@ extension UIPainter {
         let bounds = CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height)
         let r = dev.intersection(bounds)
         if r.isNull || r.width < 1 || r.height < 1 { return }
-        guard let snap = ctx.makeImage() else { return }
         let m = Swift.max(0, ceil(sigma * 3))
         let ext = r.insetBy(dx: -m, dy: -m).intersection(bounds)
         // CGImage 의 y 는 위에서부터
         func flip(_ q: CGRect) -> CGRect { return CGRect(x: q.minX, y: CGFloat(ctx.height) - q.maxY, width: q.width, height: q.height) }
+        guard let snap = ctx.makeImage() else { return }
         guard let crop = snap.cropping(to: flip(ext)) else { return }
         let inner = CGRect(x: r.minX - ext.minX, y: r.minY - ext.minY, width: r.width, height: r.height)
         let out = f.apply(crop, sigmaPx: sigma, extent: inner, scale: sigma >= 8 ? 0.25 : 1)

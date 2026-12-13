@@ -72,6 +72,7 @@ final class MaterialGPU {
 struct ProgState {
     var instancing = false, instancingColor = false, skinning = false
     var hasNormal = true, colorItem = 0, hasUv = true
+    var pointsObject = false      // Points 오브젝트로 그린다 (재질이 PointsMaterial 이 아니어도 gl_PointSize 를 내보내야 한다)
     var numDir = 0, numPoint = 0, numSpot = 0, numHemi = 0, numDirShadows = 0, shadowEnabled = false
     var fog = false, fogExp2 = false
     var env = false
@@ -226,7 +227,7 @@ extension MetalRenderer {
     // MARK: 상태 -> 키
 
     func progStateKey(_ s: ProgState) -> String {
-        var k = s.kind + "|" + (s.instancing ? "I" : "") + (s.instancingColor ? "C" : "") + (s.skinning ? "S" : "") + (s.hasNormal ? "N" : "") + String(s.colorItem) + (s.hasUv ? "U" : "")
+        var k = s.kind + "|" + (s.instancing ? "I" : "") + (s.instancingColor ? "C" : "") + (s.skinning ? "S" : "") + (s.hasNormal ? "N" : "") + String(s.colorItem) + (s.hasUv ? "U" : "") + (s.pointsObject ? "P" : "")
         k += "|" + (s.fog ? (s.fogExp2 ? "F2" : "F1") : "F0") + (s.env ? "E" : "") + "|" + String(s.clipN) + "." + String(s.clipI) + "|" + String(s.toneMapping) + (s.outputSRGB ? "s" : "l")
         if s.kind == "standard" { k += "|L" + String(s.numDir) + "." + String(s.numPoint) + "." + String(s.numSpot) + "." + String(s.numHemi) + "." + String(s.numDirShadows) + (s.shadowEnabled ? "S" : "") }
         k += "|" + s.geoSig
@@ -259,10 +260,12 @@ extension MetalRenderer {
         req.vertexDefines = vdef + declLines(s, f, vertex: true, geometry: geometry, kind: kind)
         req.fragmentDefines = fdef + declLines(s, f, vertex: false, geometry: nil, kind: kind)
         req.fragmentExtra = ShaderLibrary.fragmentExtra(toneMapping: s.toneMapping, outputSRGB: s.outputSRGB)
-        req.isPoints = m is PointsMaterial
+        req.isPoints = m is PointsMaterial || s.pointsObject
         switch kind {
         case .shader:
             let sm = m as! ShaderMaterial
+            // three 의 RawShaderMaterial 처럼: 톤매핑/색공간 청크를 직접 #include 하는 셰이더(출력 패스)에는 접두부를 또 붙이지 않는다 (중복 정의로 컴파일 실패)
+            if sm.pars.contains("tonemapping_pars_fragment") || sm.pars.contains("colorspace_pars_fragment") { req.fragmentExtra = "" }
             let vary = sm.varyings.split(separator: ";").map { "@varying " + $0.trimmingCharacters(in: .whitespacesAndNewlines) + ";" }.joined(separator: "\n")
             let head = "#include <common>\n" + sm.pars + "\n#pragma ctx_begin\n" + vary + "\n"
             req.vertexSource = head + "void main() {\n" + sm.vertexShader + "\n}\n"
@@ -340,13 +343,19 @@ extension MetalRenderer {
 
     func compileLibrary(_ src: String, _ label: String) -> MTLLibrary? {
         if let l = libraryCache[src] { return l }
+        if ProcessInfo.processInfo.environment["FS_SRCDUMP"] != nil, (src.contains("sampledDiffuseColor") && src.contains("reflectedLight")) || src.contains("rwEnd(") { // TEMP-SRCDUMP
+            FileHandle.standardError.write(("SRCBEGIN " + label + "\n" + src + "\nSRCEND\n").data(using: .utf8)!)
+        }
         do {
             let opts = MTLCompileOptions()
+            // fast-math 를 끈다. 원본(GLSL)의 fract(sin(dot(p, ...)) * 43758.5) 해시는 월드 좌표(최대 약 12만)에 큰 상수를 곱한 인자를 sin 에 넣는데,
+            // fast-math 에서는 이런 큰 인자와 NaN/Inf 가 보장되지 않아 HDR 버퍼에 NaN 이 섞이고 톤매핑/블룸이 순색 블록과 화면 전체의 하얀 번쩍임으로 번지게 한다
+            opts.fastMathEnabled = false
             let l = try device.makeLibrary(source: src, options: opts)
             libraryCache[src] = l
             return l
         } catch {
-            print("[shader] MSL 컴파일 실패 " + label + ": " + String(describing: error))
+            FileHandle.standardError.write(("[shader] MSL 컴파일 실패 " + label + ": " + String(describing: error) + "\n").data(using: .utf8)!) // TEMP-STDERR
             if MetalRenderer.dumpFailedShaders { print(src) }
             return nil
         }

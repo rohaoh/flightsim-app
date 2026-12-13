@@ -31,6 +31,10 @@ extension MetalRenderer {
 
     func doRender(_ scene: Object3D, _ camera: Camera) {
         renderDepth += 1; defer { renderDepth -= 1 }
+        if fsRenderLogOn && frameIndex >= 200 && fsRenderLogN < 4000 { // TEMP-RENDERLOG
+            fsRenderLogN += 1
+            FileHandle.standardError.write(("RND f=" + String(frameIndex) + " d=" + String(renderDepth) + " tgt=" + (curTarget.isScreen ? "screen" : "rt") + " main=" + String(scene === S) + " cam=" + String(camera === C) + " kids=" + String(scene.children.count) + (scene === S ? (" CAM pos=" + String(format: "%.0f,%.0f,%.0f", camera.matrixWorld.elements[12], camera.matrixWorld.elements[13], camera.matrixWorld.elements[14]) + " fwd=" + String(format: "%.2f,%.2f,%.2f", -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[9], -camera.matrixWorld.elements[10]) + " fov=" + String(format: "%.1f", (camera as? PerspectiveCamera)?.fov ?? -1) + " asp=" + String(format: "%.3f", (camera as? PerspectiveCamera)?.aspect ?? -1) + " near=" + String(format: "%.2f", camera.near) + " far=" + String(format: "%.0f", camera.far) + " p0=" + String(format: "%.3f", camera.projectionMatrix.elements[0]) + " p5=" + String(format: "%.3f", camera.projectionMatrix.elements[5])) : "") + "\n").data(using: .utf8)!)
+        }
         if scene.matrixWorldAutoUpdate { scene.updateMatrixWorld() }
         if camera.parent == nil && camera.matrixWorldAutoUpdate { camera.updateMatrixWorld() }
         info.render.frame += 1
@@ -177,6 +181,7 @@ extension MetalRenderer {
         s.hasNormal = geometry.attributes["normal"] != nil
         s.colorItem = geometry.attributes["color"]?.itemSize ?? 0
         s.hasUv = geometry.attributes["uv"] != nil
+        s.pointsObject = object is Points
         if lit {
             s.numDir = c.lights.directional.count; s.numPoint = c.lights.point.count; s.numSpot = c.lights.spot.count; s.numHemi = c.lights.hemi.count
             s.numDirShadows = c.lights.directionalShadow.count; s.shadowEnabled = c.shadowsEnabled; s.lightsVersion = c.lights.version
@@ -193,7 +198,7 @@ extension MetalRenderer {
         var h = UInt64(1469598103934665603)
         func mix(_ v: Int) { h = (h ^ UInt64(truncatingIfNeeded: v)) &* 1099511628211 }
         mix(material.version); mix(gg.id); mix(geometry.attributes.count); mix(s.instancing ? 1 : 0); mix(s.instancingColor ? 1 : 0); mix(s.skinning ? 1 : 0)
-        mix(s.hasNormal ? 1 : 0); mix(s.colorItem); mix(s.hasUv ? 1 : 0); mix(s.numDir); mix(s.numPoint); mix(s.numSpot); mix(s.numHemi); mix(s.numDirShadows)
+        mix(s.hasNormal ? 1 : 0); mix(s.colorItem); mix(s.hasUv ? 1 : 0); mix(s.pointsObject ? 1 : 0); mix(s.numDir); mix(s.numPoint); mix(s.numSpot); mix(s.numHemi); mix(s.numDirShadows)
         mix(s.shadowEnabled ? 1 : 0); mix(s.lightsVersion); mix(s.fog ? 1 : 0); mix(s.fogExp2 ? 1 : 0); mix(s.env ? 1 : 0); mix(s.clipN); mix(s.clipI); mix(s.toneMapping); mix(s.outputSRGB ? 1 : 0)
         mix(c.isShadowPass ? 1 : 0)
         if mg.version == material.version, mg.fastKey == h, let p = mg.current { return (p, mg.currentUniforms) }
@@ -217,8 +222,9 @@ extension MetalRenderer {
         let full = baseKey + "|" + String((req.vertexSource + "\u{1}" + req.fragmentSource + req.vertexDefines.joined() + req.fragmentDefines.joined()).hashValue)
         let prog: MetalProgram
         if let p = programCache[full] { prog = p }
+        else if failedPrograms.contains(full) { return nil }
         else if let p = buildProgram(req, full) { programCache[full] = p; prog = p }
-        else { return nil }
+        else { failedPrograms.insert(full); return nil }
         let uniforms = (material as? ShaderMaterial) != nil ? [:] : uni
         mg.programs[baseKey] = (prog, uniforms); mg.current = prog; mg.currentUniforms = uniforms; mg.fastKey = h
         return (prog, uniforms)
@@ -369,7 +375,7 @@ extension MetalRenderer {
         // 정점 버퍼
         for (i, a) in prog.build.attributes.enumerated() {
             var buf: MTLBuffer?
-            if a.name == "instanceMatrix", let im = object as? InstancedMesh { buf = attributeBuffer(gg, "instanceMatrix", im.instanceMatrix) }
+            if a.name == "instanceMatrix", let im = object as? InstancedMesh { buf = attributeBuffer(gg, "instanceMatrix" + String(object.id), im.instanceMatrix) }
             else if a.name == "instanceColor", let im = object as? InstancedMesh, let ic = im.instanceColor { buf = attributeBuffer(gg, "instanceColor" + String(object.id), ic) }
             else if let at = geometry.attributes[a.name] { buf = attributeBuffer(gg, a.name, at) }
             e.setVertexBuffer(buf, offset: 0, index: 4 + i)
@@ -465,6 +471,29 @@ extension MetalRenderer {
                 }
                 let t = textureValue(key, b.name, m, c)
                 let tx = t.flatMap { gpuTexture($0, forSampling: true) } ?? whiteTex
+                if fsMapLogOn, key == .map, let tt = t, tt.canvas != nil, !fsMapSeen.contains(ObjectIdentifier(tt)) { // TEMP-MAPLOG
+                    fsMapSeen.insert(ObjectIdentifier(tt))
+                    if let g = tx, g.width >= 128 {
+                        func texel(_ lv: Int) -> String {
+                            let ww = Swift.max(1, g.width >> lv), hh = Swift.max(1, g.height >> lv); var px = [UInt8](repeating: 0, count: 4)
+                            g.getBytes(&px, bytesPerRow: 4, from: MTLRegionMake2D(ww / 2, hh / 2, 1, 1), mipmapLevel: lv)
+                            return "L\(lv)=(\(px[0]),\(px[1]),\(px[2]),\(px[3]))"
+                        }
+                        var o = "MAPLOG tex=\(g.width)x\(g.height) fmt=\(g.pixelFormat.rawValue) mips=\(g.mipmapLevelCount) ver=\(tt.version) ring=\(frameIndex % 3)"
+                        o += " " + texel(0) + " " + texel(Swift.min(3, g.mipmapLevelCount - 1)) + " " + texel(g.mipmapLevelCount - 1) + " hasMips=\((g.mipmapLevelCount) > 1) minF=\(tt.minFilter) aniso=\(tt.anisotropy)\n"
+                        FileHandle.standardError.write(o.data(using: .utf8)!)
+                        let gg2 = g
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                            func texel2(_ lv: Int) -> String {
+                                let ww = Swift.max(1, gg2.width >> lv), hh = Swift.max(1, gg2.height >> lv); var px = [UInt8](repeating: 0, count: 4)
+                                gg2.getBytes(&px, bytesPerRow: 4, from: MTLRegionMake2D(ww / 2, hh / 2, 1, 1), mipmapLevel: lv)
+                                return "L\(lv)=(\(px[0]),\(px[1]),\(px[2]),\(px[3]))"
+                            }
+                            let o2 = "MAPLOG2 later tex=\(gg2.width)x\(gg2.height) " + texel2(0) + " " + texel2(1) + " " + texel2(Swift.min(3, gg2.mipmapLevelCount - 1)) + " " + texel2(gg2.mipmapLevelCount - 1) + "\n"
+                            FileHandle.standardError.write(o2.data(using: .utf8)!)
+                        }
+                    }
+                }
                 e.setFragmentTexture(tx, index: b.textureIndex)
                 if b.samplerIndex >= 0 { e.setFragmentSamplerState(sampler(t, hasMips: (tx?.mipmapLevelCount ?? 1) > 1), index: b.samplerIndex) }
             }
@@ -499,3 +528,11 @@ extension DrawContext {
         for p in planes { pl.copy(p).applyMatrix4(vm, nm); globalFlat += [Float(pl.normal.x), Float(pl.normal.y), Float(pl.normal.z), Float(pl.constant)] }
     }
 }
+
+// TEMP-RENDERLOG
+let fsRenderLogOn = ProcessInfo.processInfo.environment["FS_RENDERLOG"] != nil
+var fsRenderLogN = 0
+
+// TEMP-MAPLOG
+let fsMapLogOn = ProcessInfo.processInfo.environment["FS_MAPLOG"] != nil
+var fsMapSeen = Set<ObjectIdentifier>()

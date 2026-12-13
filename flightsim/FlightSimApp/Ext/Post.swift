@@ -45,6 +45,7 @@ func ext95_initPost() {
         if sz.x != P.w || sz.y != P.h { P.comp!.setSize(sz.x, sz.y); P.bloom!.resolution.set(sz.x / 2, sz.y / 2); P.w = sz.x; P.h = sz.y }
         P.rp!.camera = cam; P.rp!.scene = scene
         let ni = NI; P.bloom!.threshold = 2.6 + (0.95 - 2.6) * ni; P.bloom!.strength = 0.12 + 0.26 * ni
+        if ProcessInfo.processInfo.environment["FS_NOBLOOM"] != nil { P.bloom!.strength = 0 } // TEMP-NOBLOOM
         P.comp!.render()
     } }
     // 시작 메뉴: 그래픽 설정 아래에 '고사양 모드'

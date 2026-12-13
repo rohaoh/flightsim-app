@@ -70,6 +70,24 @@ let OCEAN2_FRAG = """
  gl_FragColor=float4(col,1.);
 """
 
+/// TEMP-OCEAN: 디버그용 오션 셰이더 변형 (FS_OCEAN=clamp|nospec|flat)
+func fsOceanVariant(_ src: String) -> String {
+    switch ProcessInfo.processInfo.environment["FS_OCEAN"] ?? "" {
+    case "clamp": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(min(col,float3(2.)),1.);")
+    case "nospec": return src.replacingOccurrences(of: "col+=u.sunCol*D*F*.9", with: "col+=u.sunCol*0.*D*F*.9")
+    case "flat": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(u.fogC,1.);")
+    case "viz_dep": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(float3(dep),1.);")
+    case "viz_sd": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(float3(sd0),1.);")
+    case "viz_n": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(N*.5+.5,1.);")
+    case "viz_f": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(float3(F),1.);")
+    case "viz_wc": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(wc,1.);")
+    case "notex": return src.replacingOccurrences(of: "float4 q=t_dm2.sample(s_dm2,uv);dep=q.r;sd0=q.g;", with: "dep=1.;sd0=1.;")
+    case "nowave": return src.replacingOccurrences(of: " g*=A;", with: " g=float2(0.);")
+    case "nofoam": return src.replacingOccurrences(of: "col=mix(col,float3(.93,.97,1.)*day,clamp(fo*.85+wcap*.6,0.,1.)*(1.-night*.7));", with: "")
+    default: return src
+    }
+}
+
 func ext92_initOcean() {
     if rxT("[?&]nowater", Query.search) || ocean == nil { return }
     guard let om0 = ocean.material as? ShaderMaterial, !om0.uniforms.isEmpty else { return }
@@ -134,7 +152,7 @@ func ext92_initOcean() {
     let mat = ShaderMaterial(["polygonOffset": true, "polygonOffsetFactor": 1, "polygonOffsetUnits": 8, "uniforms": uni,
         "varyings": "float3 vW;", "pars": OCEAN2_PARS,
         "vertexShader": "float4 w=modelMatrix*float4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;",
-        "fragmentShader": OCEAN2_FRAG])
+        "fragmentShader": fsOceanVariant(OCEAN2_FRAG)])
     ocean.userData["oldMat"] = ocean.material; ocean.material = mat; W.mat = mat; W.U = UN
     // 바다 평면을 넓혀 수평선 끝이 끊기지 않게(기존 40km → 120km)
     ocean.scale.set(3, 1, 3)

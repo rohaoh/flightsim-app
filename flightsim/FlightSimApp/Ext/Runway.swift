@@ -57,6 +57,7 @@ private struct RwyDesig { var num: Int; var suf: String? }
 
 func ext98_initRunway() {
     if rxT("[?&]norwy", Query.search) { return }
+    if ProcessInfo.processInfo.environment["FS_NORWY"] != nil { return } // TEMP-NORWY
     // 글자 아틀라스: 0-9 L R C (13칸)
     let CHs = Array("0123456789LRC"); let GW = 128, GH = 192
     let AT: CanvasTexture = {
@@ -86,7 +87,7 @@ func ext98_initRunway() {
                 .replacingOccurrences(of: "#include <begin_vertex>", with: "#include <begin_vertex>\nvRU=uv;vRWP=(modelMatrix*float4(transformed,1.)).xyz;")
             sh.fragmentShader = sh.fragmentShader
                 .replacingOccurrences(of: "#include <common>", with: "#include <common>\n@varying float2 vRU;\n@varying float3 vRWP;\n" + RWY_PARS)
-                .replacingOccurrences(of: "#include <map_fragment>", with: RWY_MAP)
+                .replacingOccurrences(of: "#include <map_fragment>", with: rwyDbg(RWY_MAP))
                 .replacingOccurrences(of: "#include <roughnessmap_fragment>", with: RWY_ROUGH)
         }
         m.customProgramCacheKey = { "rwy3" }; return m
@@ -123,3 +124,20 @@ func ext98_initRunway() {
     RWY2_run = run
 }
 var RWY2_run: () -> Int = { 0 }
+
+// TEMP-RWDBG: 활주로 셰이더 디버그 변형 (FS_RWDBG = uv | uni | asp | mk | wp)
+private func rwyDbg(_ src: String) -> String {
+    let v = ProcessInfo.processInfo.environment["FS_RWDBG"] ?? ""
+    if v.isEmpty { return src }
+    var e = ""
+    switch v {
+    case "uv": e = "diffuseColor.rgb=float3(vRU,0.);"
+    case "uni": e = "diffuseColor.rgb=float3(rwW/100.,rwL/4000.,rwWet+rwA.x*.05);"
+    case "asp": e = "diffuseColor.rgb=asp*4.;"
+    case "mk": e = "diffuseColor.rgb=float3(mk);"
+    default: e = "diffuseColor.rgb=float3(fract(vRWP.xz*.01),0.);"
+    }
+    // 원래 마지막 줄(diffuseColor.rgb*=...)을 디버그 출력으로 바꾼다
+    guard let r = src.range(of: "diffuseColor.rgb*=") else { return src }
+    return String(src[src.startIndex..<r.lowerBound]) + e + "}"
+}
