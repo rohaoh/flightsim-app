@@ -197,7 +197,7 @@ extension MetalRenderer {
             for m in t.mipmaps { levels.append((m.width, m.height, Data(flipRows(m.data, m.width, m.height, 4)))) }
         }
         if levels.isEmpty { g.slots[slot] = whiteTex; g.versions[slot] = t.version; return }
-        let wantMips = t.generateMipmaps && isMipFilter(t.minFilter) && levels.count == 1 && !asRT && ProcessInfo.processInfo.environment["FS_NOMIPS"] == nil // TEMP-NOMIPS
+        let wantMips = t.generateMipmaps && isMipFilter(t.minFilter) && levels.count == 1 && !asRT
         let nMips = levels.count > 1 ? levels.count : (wantMips ? mipCount(levels[0].w, levels[0].h) : 1)
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: pf, width: levels[0].w, height: levels[0].h, mipmapped: false)
         d.mipmapLevelCount = nMips

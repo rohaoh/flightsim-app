@@ -98,7 +98,7 @@ func ext99d_initSmooth() {
     PERF99.seen = { SM.oc != nil ? smSeen(C) : nil }
     PERF99.cells = { SM.cells != nil ? SM.cells!.count / 2 : 0 }
     // 4) 5) 고정 물체·기체·조종석 합치기 → 6) 화면 밖 인스턴스 → 7) 지형 8칸 → 8) 9) ?fps → 10) 조명 (원본 순서)
-    if !fsSkip("smmerge") { smMergeInit() }; if !fsSkip("sminst") { smInstInit() }; if !fsSkip("smterr") { smTerrLod8Init() }; smFpsInit(); smFpsDiagInit(); if !fsSkip("smlight") { smLightInit() } // TEMP-SKIP
+    smMergeInit(); smInstInit(); smTerrLod8Init(); smFpsInit(); smFpsDiagInit(); smLightInit()
 }
 
 /* 반사 화면(절반 해상도)에서 지름이 1픽셀도 안 되는 작은 물체는 반사 렌더에서만 잠깐 숨김.

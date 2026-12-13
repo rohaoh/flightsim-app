@@ -343,9 +343,6 @@ extension MetalRenderer {
 
     func compileLibrary(_ src: String, _ label: String) -> MTLLibrary? {
         if let l = libraryCache[src] { return l }
-        if ProcessInfo.processInfo.environment["FS_SRCDUMP"] != nil, (src.contains("sampledDiffuseColor") && src.contains("reflectedLight")) || src.contains("rwEnd(") { // TEMP-SRCDUMP
-            FileHandle.standardError.write(("SRCBEGIN " + label + "\n" + src + "\nSRCEND\n").data(using: .utf8)!)
-        }
         do {
             let opts = MTLCompileOptions()
             // fast-math 를 끈다. 원본(GLSL)의 fract(sin(dot(p, ...)) * 43758.5) 해시는 월드 좌표(최대 약 12만)에 큰 상수를 곱한 인자를 sin 에 넣는데,
@@ -355,7 +352,7 @@ extension MetalRenderer {
             libraryCache[src] = l
             return l
         } catch {
-            FileHandle.standardError.write(("[shader] MSL 컴파일 실패 " + label + ": " + String(describing: error) + "\n").data(using: .utf8)!) // TEMP-STDERR
+            FileHandle.standardError.write(("[shader] MSL 컴파일 실패 " + label + ": " + String(describing: error) + "\n").data(using: .utf8)!)
             if MetalRenderer.dumpFailedShaders { print(src) }
             return nil
         }

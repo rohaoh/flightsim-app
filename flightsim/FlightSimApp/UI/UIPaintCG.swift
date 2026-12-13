@@ -141,21 +141,6 @@ enum GradientParser {
 
 // MARK: 그리기 실행기
 
-// TEMP-PROF
-let fsProf = ProcessInfo.processInfo.environment["FS_PROF"] != nil
-var fsProfAcc: [String: Double] = [:]
-var grpT: [(Box, Double)] = []
-var fsLastGrp = ""
-var fsProfN = 0, fsProfTot = 0.0
-func fsProfReport(_ dt: Double) {
-    guard fsProf else { return }
-    fsProfN += 1; fsProfTot += dt
-    if fsProfN % 20 == 0 {
-        var o = "PROF paints=20 avg=" + String(Int(fsProfTot / 20 * 1000)) + "ms\n"
-        for (k, v) in fsProfAcc.sorted(by: { $0.value > $1.value }).prefix(8) { o += "   " + String(Int(v / 20 * 1000)) + "ms " + k + "\n" }
-        FileHandle.standardError.write(o.data(using: .utf8)!); fsProfAcc = [:]; fsProfTot = 0
-    }
-}
 final class UIPainter {
     var ctx: CGContext
     var scale: Double
@@ -165,11 +150,7 @@ final class UIPainter {
     init(ctx: CGContext, scale: Double) { self.ctx = ctx; self.scale = scale }
 
     func paint(_ ops: [PaintOp]) {
-        let fsT0 = CFAbsoluteTimeGetCurrent() // TEMP-PROF
-        defer { fsProfReport(CFAbsoluteTimeGetCurrent() - fsT0) } // TEMP-PROF
-        for (fsI, op) in ops.enumerated() {
-            let fsO0 = fsProf ? CFAbsoluteTimeGetCurrent() : 0 // TEMP-PROF
-            defer { if fsProf { let d = CFAbsoluteTimeGetCurrent() - fsO0; if d > 0.004 { var k = "op" + String(fsI); switch op { case .box(let b, _, _): k += " box " + (b.el?.tag ?? "-") + "#" + (b.el?.id ?? "") + "." + (b.el?.className ?? "") + " " + String(Int(b.w)) + "x" + String(Int(b.h)) + " bg=" + String(b.style.bgLayers.count) + " sh=" + String(b.style.shadows.count) + " bd=" + b.style.backdropStr; case .groupBegin(let b, _): k += " gB " + (b.el?.tag ?? "-"); case .groupEnd: k += " gE " + fsLastGrp; case .clipBegin: k += " clipB"; case .clipEnd: k += " clipE" }; fsProfAcc[k, default: 0] += d } } } // TEMP-PROF
+        for op in ops {
             switch op {
             case .box(let b, let m, _):
                 ctx.saveGState(); ctx.concatenate(affine(m)); paintBox(b); ctx.restoreGState()
@@ -179,7 +160,6 @@ final class UIPainter {
                 ctx.concatenate(affine(n.mat).inverted())
             case .clipEnd: ctx.restoreGState()
             case .groupBegin(let b, let m):
-                if fsProf { grpT.append((b, CFAbsoluteTimeGetCurrent())) } // TEMP-PROF
                 if needsOffscreen(b.style) { groupOff.append(true); beginOffscreen(b, m); continue }
                 // opacity 만 있는 그룹: CG 투명 레이어는 크기와 무관하게 프레임당 약 17ms 가 들어, 범위가 제한된 비트맵 그룹으로 처리한다
                 if b.style.opacity < 1 || dropShadow(b.style.filterStr) != nil, let lb = groupLayerBounds(b) { groupOff.append(true); beginOffscreen(b, m, local: lb); continue }
@@ -189,7 +169,6 @@ final class UIPainter {
                 if let ds = dropShadow(b.style.filterStr) { ctx.concatenate(affine(m)); ctx.setShadow(offset: CGSize(width: ds.x, height: -ds.y), blur: CGFloat(ds.blur), color: ds.color.cg); ctx.concatenate(affine(m).inverted()) }
                 ctx.beginTransparencyLayer(auxiliaryInfo: nil)
             case .groupEnd:
-                if fsProf, let g = grpT.popLast() { let k = (g.0.el?.tag ?? "-") + "#" + (g.0.el?.id ?? "") + " " + String(Int(g.0.w)) + "x" + String(Int(g.0.h)) + (g.0.style.maskStr.isEmpty ? "" : " MASK") + (g.0.style.filterStr.isEmpty ? "" : " FILTER") + (groupOff.last == true ? " OFF" : " TL"); fsProfAcc[k, default: 0] += CFAbsoluteTimeGetCurrent() - g.1; fsLastGrp = k } // TEMP-PROF
                 if groupOff.popLast() == true { endOffscreen(); continue }
                 ctx.endTransparencyLayer(); ctx.restoreGState()
             }

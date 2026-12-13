@@ -54,15 +54,6 @@ float a=t_tex.sample(s_tex,vUv).a*vA;if(a<.004)discard_fragment();
 private final class SkyPuff { var lx = 0.0, ly = 0.0, lz = 0.0, s = 0.0, seed = 0.0 }
 private final class SkyCl { var x = 0.0, z = 0.0, rank = 0.0, hv = 0.0, wv = 0.0, el = 0.0, p: [SkyPuff] = [] }
 
-/// TEMP-CLOUD: 디버그용 구름 셰이더 변형 (FS_CLOUD=alpha|dark)
-func fsCloudVariant(_ src: String) -> String {
-    switch ProcessInfo.processInfo.environment["FS_CLOUD"] ?? "" {
-    case "alpha": return src.replacingOccurrences(of: "gl_FragColor=float4(col,a*.95);", with: "gl_FragColor=float4(col,a*.1);")
-    case "dark": return src.replacingOccurrences(of: "gl_FragColor=float4(col,a*.95);", with: "gl_FragColor=float4(col*.1,a*.95);")
-    default: return src
-    }
-}
-
 func ext93_initSky() {
     if rxT("[?&]nosky", Query.search) || dome == nil { return }
     let MOB = matchMedia("(pointer:coarse)")
@@ -128,7 +119,7 @@ func ext93_initSky() {
     let cmat = ShaderMaterial(["uniforms": CU, "transparent": true, "depthWrite": false, "fog": false,
         "varyings": "float2 vUv;float3 vN;float3 vW;float vA;float vH;",
         "pars": "float2 mod2(float2 x,float y){return x-y*floor(x/y);}",
-        "vertexShader": SKY_CLOUD_VS, "fragmentShader": fsCloudVariant(SKY_CLOUD_FS)])
+        "vertexShader": SKY_CLOUD_VS, "fragmentShader": SKY_CLOUD_FS])
     let CM = Mesh(geo, cmat); CM.frustumCulled = false; CM.renderOrder = 2; S.add(CM)
     let SK = SkyCT(CM, cur); SKYC = SK
     if clouds != nil { clouds.visible = false; clouds.userData["replaced"] = 1 }
@@ -191,11 +182,6 @@ func ext93_initSky() {
         let c = Canvas2D(128, 128); let g = c.getContext("2d"), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64)
         gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.08, "rgba(255,250,235,.85)"); gr.addColorStop(0.25, "rgba(255,235,200,.22)"); gr.addColorStop(1, "rgba(255,220,180,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return CanvasTexture(c)
     }()
-    if ProcessInfo.processInfo.environment["FS_RWLOG"] != nil, let cv = GT.canvas { // TEMP-ALPHA: 광륜 캔버스 알파 확인
-        let px = cv.backend.readPixels(); let w = cv.width
-        func at(_ x: Int, _ y: Int) -> String { let o = (y * w + x) * 4; return "(\(px[o]),\(px[o + 1]),\(px[o + 2]),\(px[o + 3]))" }
-        FileHandle.standardError.write(("GTALPHA corner=" + at(0, 0) + " edge=" + at(w / 2, 1) + " mid=" + at(w / 2, w / 4) + " center=" + at(w / 2, w / 2) + " size=" + String(w) + "x" + String(cv.height) + " bytes=" + String(px.count) + "\n").data(using: .utf8)!)
-    }
     let GLm = SpriteMaterial(["map": GT, "blending": AdditiveBlending, "depthWrite": false, "depthTest": true, "fog": false, "transparent": true, "toneMapped": false])
     let GL = Sprite(GLm); GL.renderOrder = -5; S.add(GL)
 
@@ -226,7 +212,7 @@ func ext93_initSky() {
         // 태양 광륜
         let sd = SUND; GL.position.copy(C.position).addScaledVector(sd, 12500)
         let sv = Swift.max(0, Swift.min(1, (sd.y + 0.04) * 8)) * (1 - cur.ov * 0.9) * (1 - dens); GL.material.opacity = sv * (1 - (U["night"]!.number))
-        GL.visible = GL.material.opacity > 0.01 && ProcessInfo.processInfo.environment["FS_NOGLARE"] == nil // TEMP-NOGLARE
+        GL.visible = GL.material.opacity > 0.01
         let sc = U["sunCol"]!.vec3!; GL.material.color.setRGB(Swift.min(1, sc.x * 1.2 + 0.2), Swift.min(1, sc.y * 1.2 + 0.2), Swift.min(1, sc.z * 1.2 + 0.2)); GL.scale.setScalar(2600 + 900 * (1 - sd.y))
     }
     requestAnimationFrame { tick() }

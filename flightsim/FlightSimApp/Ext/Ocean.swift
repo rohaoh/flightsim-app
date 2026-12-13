@@ -41,7 +41,7 @@ let OCEAN2_FRAG = """
  float lf=1.-smoothstep(40.,900.,dist),mf=1.-smoothstep(300.,4000.,dist);
  g+=vg(p*.045+float2(t*.05,t*.03))*.09*mf;g+=vg(p*.22+float2(-t*.13,t*.09))*.07*lf;g+=vg(p*.9+float2(t*.4,-t*.3))*.05*(1.-smoothstep(20.,250.,dist));
  if(rain>0.){float2 rc=p*2.3;float2 ci=floor(rc);float rr=h2(ci+floor(t*2.));float ph=fract(t*2.+rr);float2 o=fract(rc)-.5-(float2(h2(ci+7.),h2(ci+3.))-.5)*.5;float rd=length(o);g+=o/max(rd,.01)*sin(rd*40.-ph*20.)*(1.-ph)*.06*rain*(1.-smoothstep(10.,120.,dist))*step(.4,rr);}
- g*=A;
+ g*=A;if(isnan(g.x+g.y))g=float2(0.);
  float3 N=normalize(float3(-g.x,1.,-g.y));
  // 먼 곳은 노멀 평탄화(반짝임 노이즈 방지), 대신 거칠기 증가
  float far_=smoothstep(800.,9000.,dist);N=normalize(mix(N,float3(0.,1.,0.),far_*.6));
@@ -53,11 +53,12 @@ let OCEAN2_FRAG = """
  // 물 몸체 색: 얕은 청록 → 깊은 남색, 얕은 곳은 모래 바닥 + 코스틱
  float3 shal=float3(.10,.55,.55),midc=float3(.03,.30,.40),deep=float3(.006,.06,.14);
  float3 wc=mix(shal,midc,smoothstep(1.5,18.,dm));wc=mix(wc,deep,smoothstep(14.,120.,dm));
- float caus=pow(ifb(p*.35+float2(t*.15,t*.1)),2.)*(1.-smoothstep(.5,7.,dm))*(1.-smoothstep(30.,300.,dist));
+ float caus=pow(ifb(p*.35+float2(t*.15,t*.1)),2.)*(1.-smoothstep(.5,7.,dm))*(1.-smoothstep(30.,300.,dist));if(isnan(caus))caus=0.;
  float3 sand=float3(.78,.72,.55)*(.8+.2*vn(p*.08));wc=mix(sand*.9,wc,smoothstep(.2,4.5,dm));wc+=caus*.35*float3(.8,1.,.9)*clamp(sn.y,0.,1.);
  float day=.35+.65*clamp(sn.y*1.6,0.,1.);wc*=day*(1.-night*.85);
  // 파도 마루 산란(투과광)
  float crest=clamp((g.x+g.y)*2.5,0.,1.);wc+=float3(.02,.12,.10)*crest*pow(max(dot(-V,sn),0.)*.5+.5,3.)*day;
+ if(isnan(wc.x+wc.y+wc.z))wc=midc;
  float3 col=mix(wc,refl,F);
  // 태양 반사: GGX 근사, 거리 멀수록 거칠게(반짝이는 길)
  float3 H=normalize(sn+V);float nh=max(dot(N,H),0.);float rough=mix(.05,.24,far_)+wind*.06;float a2=rough*rough;float dn=nh*nh*(a2-1.)+1.;float D=a2/(3.1416*dn*dn);
@@ -66,27 +67,10 @@ let OCEAN2_FRAG = """
  float sh=1.-smoothstep(.0,.06,sd0);float fo=sh*(.5+.5*sin(sd0*160.-t*1.8+vn(p*.04)*6.))*(.55+.45*vn(p*.35+t*.25));
  float wcap=smoothstep(.62,.9,vn(p*.012+t*.02)*.6+vn(p*.07-t*.05)*.4)*smoothstep(.45,1.,wind)*(1.-far_);
  col=mix(col,float3(.93,.97,1.)*day,clamp(fo*.85+wcap*.6,0.,1.)*(1.-night*.7));
+ if(isnan(col.x+col.y+col.z))col=refl;
  col=mix(col,u.fogC,smoothstep(1800.,14000.,dist));
  gl_FragColor=float4(col,1.);
 """
-
-/// TEMP-OCEAN: 디버그용 오션 셰이더 변형 (FS_OCEAN=clamp|nospec|flat)
-func fsOceanVariant(_ src: String) -> String {
-    switch ProcessInfo.processInfo.environment["FS_OCEAN"] ?? "" {
-    case "clamp": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(min(col,float3(2.)),1.);")
-    case "nospec": return src.replacingOccurrences(of: "col+=u.sunCol*D*F*.9", with: "col+=u.sunCol*0.*D*F*.9")
-    case "flat": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(u.fogC,1.);")
-    case "viz_dep": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(float3(dep),1.);")
-    case "viz_sd": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(float3(sd0),1.);")
-    case "viz_n": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(N*.5+.5,1.);")
-    case "viz_f": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(float3(F),1.);")
-    case "viz_wc": return src.replacingOccurrences(of: "gl_FragColor=float4(col,1.);", with: "gl_FragColor=float4(wc,1.);")
-    case "notex": return src.replacingOccurrences(of: "float4 q=t_dm2.sample(s_dm2,uv);dep=q.r;sd0=q.g;", with: "dep=1.;sd0=1.;")
-    case "nowave": return src.replacingOccurrences(of: " g*=A;", with: " g=float2(0.);")
-    case "nofoam": return src.replacingOccurrences(of: "col=mix(col,float3(.93,.97,1.)*day,clamp(fo*.85+wcap*.6,0.,1.)*(1.-night*.7));", with: "")
-    default: return src
-    }
-}
 
 func ext92_initOcean() {
     if rxT("[?&]nowater", Query.search) || ocean == nil { return }
@@ -152,7 +136,7 @@ func ext92_initOcean() {
     let mat = ShaderMaterial(["polygonOffset": true, "polygonOffsetFactor": 1, "polygonOffsetUnits": 8, "uniforms": uni,
         "varyings": "float3 vW;", "pars": OCEAN2_PARS,
         "vertexShader": "float4 w=modelMatrix*float4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;",
-        "fragmentShader": fsOceanVariant(OCEAN2_FRAG)])
+        "fragmentShader": OCEAN2_FRAG])
     ocean.userData["oldMat"] = ocean.material; ocean.material = mat; W.mat = mat; W.U = UN
     // 바다 평면을 넓혀 수평선 끝이 끊기지 않게(기존 40km → 120km)
     ocean.scale.set(3, 1, 3)
@@ -192,3 +176,4 @@ func ext92_initOcean() {
     W.set = { v in W.refl = v; UN["useR"]!.value = 0.0 }
     print("[ocean] 반사 " + (W.refl ? "ON" : "OFF") + " · 수심 " + String(DW) + "x" + String(DH))
 }
+

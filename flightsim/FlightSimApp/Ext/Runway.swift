@@ -31,7 +31,6 @@ float rwEnd(texture2d<float> tx,sampler sm,float2 p,float rwW,float rwL,float g0
 """
 private let RWY_MAP = """
 {
-   float rwW=u.rwW,rwL=u.rwL,rwWet=u.rwWet;float3 rwA=u.rwA,rwB=u.rwB;
    float2 p=float2((vRU.x-.5)*rwW,vRU.y*rwL);float2 q=float2(-p.x,rwL-p.y);float2 wp=vRWP.xz;float dd=length(vRWP-cameraPosition);
    float n1=rN(wp*1.9),n2=rN(wp*.31+3.7),n3=rN(wp*.045+9.1);
    float3 asp=float3(.205,.212,.225)*(.86+.12*n2+.1*n3)*(1.+(n1-.5)*.16*(1.-smoothstep(30.,250.,dd)));
@@ -50,14 +49,13 @@ private let RWY_MAP = """
 private let RWY_ROUGH = """
 #include <roughnessmap_fragment>
 roughnessFactor=clamp(roughnessFactor-.08,0.,1.);
-{float rwWet=u.rwWet;float pd=smoothstep(.52,.68,rN(vRWP.xz*float2(.07,.16)+float2(5.3,1.7))*.65+rN(vRWP.xz*.6)*.35)*rwWet;roughnessFactor=mix(roughnessFactor,.07,pd*.7);roughnessFactor=mix(roughnessFactor,.2,rwWet*.5);}
+{float pd=smoothstep(.52,.68,rN(vRWP.xz*float2(.07,.16)+float2(5.3,1.7))*.65+rN(vRWP.xz*.6)*.35)*rwWet;roughnessFactor=mix(roughnessFactor,.07,pd*.7);roughnessFactor=mix(roughnessFactor,.2,rwWet*.5);}
 """
 
 private struct RwyDesig { var num: Int; var suf: String? }
 
 func ext98_initRunway() {
     if rxT("[?&]norwy", Query.search) { return }
-    if ProcessInfo.processInfo.environment["FS_NORWY"] != nil { return } // TEMP-NORWY
     // 글자 아틀라스: 0-9 L R C (13칸)
     let CHs = Array("0123456789LRC"); let GW = 128, GH = 192
     let AT: CanvasTexture = {
@@ -87,7 +85,7 @@ func ext98_initRunway() {
                 .replacingOccurrences(of: "#include <begin_vertex>", with: "#include <begin_vertex>\nvRU=uv;vRWP=(modelMatrix*float4(transformed,1.)).xyz;")
             sh.fragmentShader = sh.fragmentShader
                 .replacingOccurrences(of: "#include <common>", with: "#include <common>\n@varying float2 vRU;\n@varying float3 vRWP;\n" + RWY_PARS)
-                .replacingOccurrences(of: "#include <map_fragment>", with: rwyDbg(RWY_MAP))
+                .replacingOccurrences(of: "#include <map_fragment>", with: RWY_MAP)
                 .replacingOccurrences(of: "#include <roughnessmap_fragment>", with: RWY_ROUGH)
         }
         m.customProgramCacheKey = { "rwy3" }; return m
@@ -125,19 +123,3 @@ func ext98_initRunway() {
 }
 var RWY2_run: () -> Int = { 0 }
 
-// TEMP-RWDBG: 활주로 셰이더 디버그 변형 (FS_RWDBG = uv | uni | asp | mk | wp)
-private func rwyDbg(_ src: String) -> String {
-    let v = ProcessInfo.processInfo.environment["FS_RWDBG"] ?? ""
-    if v.isEmpty { return src }
-    var e = ""
-    switch v {
-    case "uv": e = "diffuseColor.rgb=float3(vRU,0.);"
-    case "uni": e = "diffuseColor.rgb=float3(rwW/100.,rwL/4000.,rwWet+rwA.x*.05);"
-    case "asp": e = "diffuseColor.rgb=asp*4.;"
-    case "mk": e = "diffuseColor.rgb=float3(mk);"
-    default: e = "diffuseColor.rgb=float3(fract(vRWP.xz*.01),0.);"
-    }
-    // 원래 마지막 줄(diffuseColor.rgb*=...)을 디버그 출력으로 바꾼다
-    guard let r = src.range(of: "diffuseColor.rgb*=") else { return src }
-    return String(src[src.startIndex..<r.lowerBound]) + e + "}"
-}

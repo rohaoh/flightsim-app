@@ -37,9 +37,7 @@ final class SimHost {
     }
 
     /// 디스플레이 링크 한 프레임
-    private var fpsT = 0.0, fpsN = 0 // TEMP-FPS
     func frame() {
-        if ProcessInfo.processInfo.environment["FS_PROF"] != nil { let n = CFAbsoluteTimeGetCurrent(); fpsN += 1; if fpsT == 0 { fpsT = n }; if n - fpsT >= 2 { FileHandle.standardError.write(("FPS " + String(Double(fpsN) / (n - fpsT)) + "\n").data(using: .utf8)!); fpsT = n; fpsN = 0 } } // TEMP-FPS
         if !booted { bootIfNeeded() }
         // The map chooser runs before the renderer is created; keep updating its UI.
         R?.domElement.rect = DRect(left: 0, top: 0, width: Display.innerWidth, height: Display.innerHeight)

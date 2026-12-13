@@ -1,7 +1,6 @@
 // three.js WebGLRenderer 대응 Metal 구현: 프레임/인코더/렌더 대상 관리와 공개 API.
 // 그리기 본체는 MetalDraw.swift, 자원은 MetalResources.swift, 그림자는 MetalShadow.swift.
 import Foundation
-import ImageIO
 #if canImport(Metal)
 import Metal
 #endif
@@ -23,7 +22,6 @@ final class MetalRenderer: Renderer {
     let screen = TargetGPU()
     var curTarget: TargetGPU
     var frameIndex = 0
-    var dumpCount = 0 // TEMP-DUMP
     var frameActive = false
     let inflight = DispatchSemaphore(value: 3)
     var drawable: MTLDrawable?
@@ -91,34 +89,6 @@ final class MetalRenderer: Renderer {
         flushMips()
         let cb = cmd ?? queue.makeCommandBuffer()
         if let cb = cb {
-            // TEMP-DUMP: FS_DUMP 환경변수가 있으면 최종 화면을 PNG 로 저장해 직접 확인한다
-            if ProcessInfo.processInfo.environment["FS_DUMP"] != nil, frameIndex >= 150, dumpCount < 8, let tex = screen.color, tex.pixelFormat == .bgra8Unorm,
-               let be = cb.makeBlitCommandEncoder(), let buf = device.makeBuffer(length: tex.width * tex.height * 4, options: .storageModeShared) {
-                let w = tex.width, h = tex.height, n = dumpCount; dumpCount += 1
-                be.copy(from: tex, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0), sourceSize: MTLSize(width: w, height: h, depth: 1), to: buf, destinationOffset: 0, destinationBytesPerRow: w * 4, destinationBytesPerImage: w * h * 4)
-                be.endEncoding()
-                cb.addCompletedHandler { _ in
-                    let data = Data(bytes: buf.contents(), count: w * h * 4)
-                    let out = NSMutableData()
-                    if let prov = CGDataProvider(data: data as CFData), let img = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue), provider: prov, decode: nil, shouldInterpolate: false, intent: .defaultIntent),
-                       let dest = CGImageDestinationCreateWithData(out, "public.png" as CFString, 1, nil) {
-                        CGImageDestinationAddImage(dest, img, nil)
-                        if CGImageDestinationFinalize(dest) { FileHandle.standardError.write(("DUMP" + String(n) + " " + (out as Data).base64EncodedString() + "\n").data(using: .utf8)!) }
-                    }
-                }
-            }
-            // TEMP-LUM: FS_LUM 이 있으면 프레임마다 최종 화면의 평균 밝기를 로그로 남긴다
-            if ProcessInfo.processInfo.environment["FS_LUM"] != nil, frameIndex >= 100, frameIndex < 700, let tex = screen.color, tex.pixelFormat == .bgra8Unorm,
-               let be = cb.makeBlitCommandEncoder(), let buf = device.makeBuffer(length: tex.width * tex.height * 4, options: .storageModeShared) {
-                let w = tex.width, h = tex.height, fi = frameIndex, calls = info.render.calls
-                be.copy(from: tex, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0), sourceSize: MTLSize(width: w, height: h, depth: 1), to: buf, destinationOffset: 0, destinationBytesPerRow: w * 4, destinationBytesPerImage: w * h * 4)
-                be.endEncoding()
-                cb.addCompletedHandler { _ in
-                    let p = buf.contents().assumingMemoryBound(to: UInt8.self); var sum = 0.0, n = 0.0
-                    var y = 0; while y < h { var x = 0; while x < w { let o = (y * w + x) * 4; sum += 0.114 * Double(p[o]) + 0.587 * Double(p[o + 1]) + 0.299 * Double(p[o + 2]); n += 1; x += 41 }; y += 37 }
-                    FileHandle.standardError.write(("LUM f=" + String(fi) + " mean=" + String(Int(sum / n)) + " calls=" + String(calls) + "\n").data(using: .utf8)!)
-                }
-            }
             if let d = drawable { cb.present(d) }
             let sem = inflight
             cb.addCompletedHandler { _ in sem.signal() }
@@ -246,32 +216,6 @@ final class MetalRenderer: Renderer {
     override func compile(_ scene: Object3D, _ camera: Camera) { doCompile(scene, camera) }
     override func resetState() { endEncoder() }
     override func dispose() { endEncoder(); cmd = nil }
-
-    /// TEMP-HDR: rgba16Float 렌더 타깃의 원시 HDR 통계 (평균, 최댓값, 1/10/100/1000 초과 픽셀 수, NaN/Inf 수)
-    func debugHDRStats(_ rt: RenderTarget) -> String {
-        let tg = target(for: rt)
-        guard let tex = tg.color, tex.pixelFormat == .rgba16Float else { return "n/a" }
-        commitMain()
-        let w = tex.width, h = tex.height
-        guard let buf = device.makeBuffer(length: w * h * 8, options: .storageModeShared), let cb = queue.makeCommandBuffer(), let b = cb.makeBlitCommandEncoder() else { return "err" }
-        b.copy(from: tex, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0), sourceSize: MTLSize(width: w, height: h, depth: 1), to: buf, destinationOffset: 0, destinationBytesPerRow: w * 8, destinationBytesPerImage: w * h * 8)
-        b.endEncoding(); cb.commit(); cb.waitUntilCompleted()
-        let p = buf.contents().assumingMemoryBound(to: UInt16.self)
-        var sum = 0.0, mx = 0.0, n1 = 0, n10 = 0, n100 = 0, n1000 = 0, bad = 0, n = 0
-        var y = 0
-        while y < h { var x = 0
-            while x < w {
-                let o = (y * w + x) * 4
-                for k in 0..<3 {
-                    let v = Double(Float(Float16(bitPattern: p[o + k])))
-                    if v.isNaN || v.isInfinite { bad += 1; continue }
-                    sum += v; if v > mx { mx = v }
-                    if v > 1 { n1 += 1 }; if v > 10 { n10 += 1 }; if v > 100 { n100 += 1 }; if v > 1000 { n1000 += 1 }
-                }
-                n += 3; x += 7 }
-            y += 7 }
-        return String(format: "mean=%.2f max=%.0f >1:%d >10:%d >100:%d >1000:%d nan/inf:%d (of %d)", sum / Double(Swift.max(1, n)), mx, n1, n10, n100, n1000, bad, n)
-    }
 
     /// R.readRenderTargetPixels: WebGL 규약(아래 줄부터)으로 돌려 준다
     override func readRenderTargetPixels(_ rt: RenderTarget, _ x: Int, _ y: Int, _ w: Int, _ h: Int) -> [UInt8] {

@@ -211,7 +211,6 @@ extension UIPainter {
 
     // MARK: backdrop-filter
     func paintBackdrop(_ b: Box, _ rad: (Double, Double, Double, Double)) {
-        if ProcessInfo.processInfo.environment["FS_NOBACKDROP"] != nil { return } // TEMP-NOBACKDROP
         let f = FilterOps.parse(b.style.backdropStr)
         if f.isIdentity { return }
         let t = ctx.ctm

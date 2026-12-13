@@ -347,7 +347,6 @@ final class EffectComposer {
         return true
     }
     func render(_ deltaTime: Double = 0) {
-        fsPassFrame += 1 // TEMP-PASSLOG
         let current = renderer.getRenderTarget()
         let maskActive = false
         for i in 0..<passes.count {
@@ -355,16 +354,6 @@ final class EffectComposer {
             if !pass.enabled { continue }
             pass.renderToScreen = renderToScreen && isLastEnabledPass(i)
             pass.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive)
-            if fsPassLogOn && !pass.renderToScreen && fsPassFrame >= 150 && fsPassFrame < 200 && (pass is RenderPass || pass is UnrealBloomPass) { // TEMP-PASSLOG
-                func stat(_ rt: RenderTarget) -> String {
-                    let px = renderer.readRenderTargetPixels(rt, rt.width / 2 - 128, rt.height / 2 - 128, 256, 256)
-                    var sum = 0.0, sat = 0, n = 0
-                    var i = 0; while i + 3 < px.count { let l = 0.299 * Double(px[i]) + 0.587 * Double(px[i + 1]) + 0.114 * Double(px[i + 2]); sum += l; if px[i] == 255 && px[i + 1] == 255 && px[i + 2] == 255 { sat += 1 }; n += 1; i += 4 }
-                    return String(format: "mean=%.0f sat=%.0f%%", n > 0 ? sum / Double(n) : -1, n > 0 ? 100.0 * Double(sat) / Double(n) : 0)
-                }
-                if pass is RenderPass, let m = renderer as? MetalRenderer { FileHandle.standardError.write(("HDR f=" + String(fsPassFrame) + " " + m.debugHDRStats(readBuffer) + "\n").data(using: .utf8)!) }
-                FileHandle.standardError.write(("PASS f=" + String(fsPassFrame) + " " + String(describing: type(of: pass)) + " swap=" + String(pass.needsSwap) + " write[" + stat(writeBuffer) + "] read[" + stat(readBuffer) + "]\n").data(using: .utf8)!)
-            }
             if pass.needsSwap { swapBuffers() }
         }
         renderer.setRenderTarget(current)
@@ -389,7 +378,3 @@ final class EffectComposer {
     func setPixelRatio(_ r: Double) { pixelRatioV = r; setSize(width, height) }
     func dispose() { renderTarget1.dispose(); renderTarget2.dispose(); copyPass.dispose() }
 }
-
-// TEMP-PASSLOG
-let fsPassLogOn = ProcessInfo.processInfo.environment["FS_PASSLOG"] != nil
-var fsPassFrame = 0
