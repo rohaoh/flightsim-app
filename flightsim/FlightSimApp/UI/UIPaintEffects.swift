@@ -123,7 +123,8 @@ extension UIPainter {
         ctx.translateBy(x: (r.width - vb.2 * sx) / 2, y: (r.height - vb.3 * sy) / 2)
         ctx.scaleBy(x: CGFloat(sx), y: CGFloat(sy)); ctx.translateBy(x: CGFloat(-vb.0), y: CGFloat(-vb.1))
         var root = SVGPaint(); root.fill = fill; root.stroke = stroke; root.strokeW = strokeW; root.color = color
-        for k in e.kids where !k.isText { drawSVG(k, root) }
+        // Root SVG presentation attributes supply the icon's fill/stroke to its paths.
+        drawSVG(e, root)
         ctx.restoreGState()
     }
     func drawImage(_ im: UIImg, in r: CGRect) {

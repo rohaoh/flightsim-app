@@ -287,9 +287,9 @@ func uiFit() {
     let el: (String) -> El? = { document.getElementById($0) }
     func set(_ e: El?, _ k: Double, _ o: String) {
         guard let e = e else { return }
-        if e.classes.contains("cu") { e.style["transform"] = nil; e.style["transform-origin"] = nil; return }
+        if e.classes.contains("cu") { e.style["transform"] = nil; e.style["transform-origin"] = nil; uiFitLast[e.id] = nil; return }
         // 스케일이 1.5% 미만으로 흔들리는 것은 무시한다: 스케일 -> 요소 위치/--bh -> 다시 스케일 되먹임으로 값이 한쪽에 수렴하지 않고 오가면 매번 전체 스타일/레이아웃을 다시 하게 된다
-        if let last = uiFitLast[e.id], last.o == o, Swift.abs(last.k - k) < 0.015 { return }
+        if let last = uiFitLast[e.id], last.o == o, Swift.abs(last.k - k) < 0.015, !(e.style["transform"] ?? "").isEmpty { return }
         uiFitLast[e.id] = (k, o)
         e.style["transform-origin"] = o; e.style["transform"] = "scale(" + toFixed(k, 3) + ")"
     }

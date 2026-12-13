@@ -99,6 +99,8 @@ class El {
     var handlers: [String: (Ev) -> Void] = [:]
     var listeners: [(id: Int, type: String, fn: (Ev) -> Void, once: Bool, cap: Bool)] = []
     var rect = DRect()
+    var layoutRect: DRect? = nil
+    var clientSize: (width: Double, height: Double)? = nil
     var scrollTop = 0.0, scrollLeft = 0.0, scrollHeight = 0.0, scrollWidth = 0.0
     var value = "" { didSet { if value != oldValue { domTouch() } } }
     var checked = false { didSet { if checked != oldValue { domTouch() } } }
@@ -289,12 +291,12 @@ class El {
     func releasePointerCapture(_ id: Int) {}
     func scrollIntoView() {}
     func getBoundingClientRect() -> DRect { return rect }
-    var clientWidth: Double { return rect.width }
-    var clientHeight: Double { return rect.height }
-    var offsetWidth: Double { return rect.width }
-    var offsetHeight: Double { return rect.height }
-    var offsetTop: Double { return rect.top }
-    var offsetLeft: Double { return rect.left }
+    var clientWidth: Double { return clientSize?.width ?? rect.width }
+    var clientHeight: Double { return clientSize?.height ?? rect.height }
+    var offsetWidth: Double { return layoutRect?.width ?? rect.width }
+    var offsetHeight: Double { return layoutRect?.height ?? rect.height }
+    var offsetTop: Double { return layoutRect?.top ?? rect.top }
+    var offsetLeft: Double { return layoutRect?.left ?? rect.left }
     // 자주 쓰는 on* 핸들러 (JS 의 el.onclick = fn)
     var onclick: ((Ev) -> Void)? { get { return handlers["click"] } set { handlers["click"] = newValue } }
     var ondblclick: ((Ev) -> Void)? { get { return handlers["dblclick"] } set { handlers["dblclick"] = newValue } }

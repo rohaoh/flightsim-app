@@ -43,7 +43,12 @@ final class SimHost {
         // The map chooser runs before the renderer is created; keep updating its UI.
         R?.domElement.rect = DRect(left: 0, top: 0, width: Display.innerWidth, height: Display.innerHeight)
         RAF.pump()
-        if UIRoot.shared.update(width: Display.innerWidth, height: Display.innerHeight, scale: Display.devicePixelRatio) { UIRoot.shared.updateRects(); uiDirty = true }
+        // Submit 3D work before CPU overlay drawing so the GPU can start immediately.
+        if let m = R as? MetalRenderer { m.endFrame() }
+        if UIRoot.shared.update(width: Display.innerWidth, height: Display.innerHeight, scale: Display.devicePixelRatio) {
+            if UIRoot.shared.geometryChanged { UIRoot.shared.updateRects() }
+            uiDirty = true
+        }
         // UI 오버레이는 CPU(CoreGraphics)로 그려서 한 번에 수십 ms 가 든다. 3D 가 프레임을 얻도록 직전 그리기 시간의 2배가 지난 뒤에만 다시 그린다
         if uiDirty {
             let now = CFAbsoluteTimeGetCurrent()
@@ -51,11 +56,10 @@ final class SimHost {
                 uiDirty = false; uiUrgent = false
                 onUIChanged?()
                 let dt = CFAbsoluteTimeGetCurrent() - now
-                // 그리기 시간의 4배를 쉰다: UI 가 CPU 의 약 20% 이하만 쓰고, 장식용 CSS 애니메이션은 낮은 주기로 갱신된다
-                nextUIPaintAt = now + dt * 4
+                // 메뉴(정지 화면 + 장식용 애니메이션)는 그리기 시간의 4배를 쉬어 UI 가 CPU 의 약 20% 이하만 쓰게 하고, 비행 중 계기/HUD 는 2배로 더 자주 갱신한다
+                nextUIPaintAt = now + dt * (inMenu != 0 ? 4 : 2)
             }
         }
-        if let m = R as? MetalRenderer { m.endFrame() }
     }
 
     func setHidden(_ h: Bool) {

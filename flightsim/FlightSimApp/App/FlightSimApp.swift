@@ -15,6 +15,10 @@ struct FlightSimNativeApp: App {
                 #if os(macOS)
                 .frame(minWidth: 960, minHeight: 600)
                 #endif
+                #if os(iOS)
+                .statusBarHidden(true)               // 상단 바(시간/와이파이/배터리)는 숨기고, 아래에 작은 상태 표시를 따로 둔다
+                .persistentSystemOverlays(.hidden)
+                #endif
         }
         .onChange(of: phase) { _, p in SimHost.shared.setHidden(p != .active) }
     }
@@ -27,6 +31,9 @@ struct RootView: View {
             ZStack {
                 MetalHostView()
                 UIOverlayView().allowsHitTesting(false)
+                #if os(iOS)
+                BottomStatusView().allowsHitTesting(false)
+                #endif
             }
             .onAppear { updateSize(geo.size) }
             .onChange(of: geo.size) { _, s in updateSize(s) }
@@ -37,6 +44,27 @@ struct RootView: View {
         SimHost.shared.setWindow(Double(s.width), Double(s.height), scale: sc)
     }
 }
+
+#if os(iOS)
+/// 화면 왼쪽 아래 구석의 작은 상태 표시 (배경 없음): "12월 13일 23:05 · 배터리 87%"
+struct BottomStatusView: View {
+    private static let fmt: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "ko_KR"); f.dateFormat = "M월 d일 HH:mm"; return f }()
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let lv = UIDevice.current.batteryLevel
+            let bat = lv < 0 ? "--%" : "\(Int((lv * 100).rounded()))%"
+            Text(Self.fmt.string(from: ctx.date) + " · 배터리 " + bat)
+                .font(.system(size: 10, weight: .medium, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(SwiftUI.Color.white.opacity(0.6))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        }
+        .onAppear { UIDevice.current.isBatteryMonitoringEnabled = true }
+    }
+}
+#endif
 
 /// 화면 크기를 그대로 받는 MTKView (프레임 구동 + 입력)
 final class SimMTKView: MTKView {

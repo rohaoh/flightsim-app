@@ -10,12 +10,19 @@ func loadStartBase(_ free: Bool) {
     let RR = 6000.0; var tot = 0.0
     for j in 0..<CNZ { for i in 0..<CNX { let dx = X0 + (Double(i) + 0.5) * CH - rw.x, dz = Z0 + (Double(j) + 0.5) * CH - rw.z; if dx * dx + dz * dz < RR * RR { tot += 2 } } }
     tot = Swift.max(1, tot)
+    func nearby(_ q: TQItem) -> Bool {
+        let dx = X0 + (Double(q.i) + 0.5) * CH - rw.x
+        let dz = Z0 + (Double(q.j) + 0.5) * CH - rw.z
+        return dx * dx + dz * dz < RR * RR
+    }
     func wait() {
-        let rem = Double(TQ.filter { q in let dx = X0 + (Double(q.i) + 0.5) * CH - rw.x, dz = Z0 + (Double(q.j) + 0.5) * CH - rw.z; return dx * dx + dz * dz < RR * RR }.count + (TQc != nil ? 1 : 0))
+        let rem = Double(TQ.filter(nearby).count + ((TQc.map(nearby) ?? false) ? 1 : 0))
         let done = Swift.max(0, tot - rem), pr = jsRound(done / tot * 100)
         DOM("loadTip").textContent = "지형 생성 중… " + jsNumberString(Swift.max(0, Swift.min(99, pr))) + "% (" + jsNumberString(done) + "/" + jsNumberString(tot) + ")"
-        if (tReady(rw.x, rw.z, RR) && performanceNow() - t0 > 900) || performanceNow() - t0 > 45000 {
-            DOM("loadTip").textContent = "지형 생성 완료 100%"; menuStart(free); DOM("load").hidden = true; loading = 0
+        let ready = tReady(rw.x, rw.z, RR)
+        if (ready && performanceNow() - t0 > 900) || performanceNow() - t0 > 45000 {
+            DOM("loadTip").textContent = ready ? "지형 생성 완료 100%" : "주변 지형은 비행 중 계속 생성됩니다"
+            menuStart(free); DOM("load").hidden = true; loading = 0
         } else { setTimeout({ wait() }, 60) }
     }
     wait()

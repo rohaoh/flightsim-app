@@ -31,13 +31,14 @@ enum UIFonts {
 
 struct CTTextMeasurer: TextMeasurer {
     func width(_ s: String, _ f: FontKey, _ ls: Double) -> Double {
-        if s.isEmpty { return 0 }
+        if s.isEmpty || f.size <= 0 { return 0 }
         let font = UIFonts.font(f)
         let attr = NSAttributedString(string: s, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
         let line = CTLineCreateWithAttributedString(attr)
         return CTLineGetTypographicBounds(line, nil, nil, nil) + ls * Double(s.count)
     }
     func metrics(_ f: FontKey) -> FontMetrics {
+        if f.size <= 0 { return FontMetrics(ascent: 0, descent: 0, leading: 0) }
         let font = UIFonts.font(f)
         return FontMetrics(ascent: CTFontGetAscent(font), descent: CTFontGetDescent(font), leading: CTFontGetLeading(font))
     }
@@ -77,11 +78,23 @@ enum GradientParser {
         let fn = String(s[..<o]).trimmingCharacters(in: .whitespaces)
         let body = String(s[s.index(after: o)..<s.index(before: s.endIndex)])
         var parts = cssSplit(body, ",")
-        var g = GradParsed(kind: fn.contains("radial") ? "radial" : "linear", angle: 180, circle: false, closest: false, cx: "50%", cy: "50%", rx: nil, ry: nil, stops: [])
+        var g = GradParsed(kind: fn.contains("conic") ? "conic" : (fn.contains("radial") ? "radial" : "linear"), angle: fn.contains("conic") ? 0 : 180, circle: false, closest: false, cx: "50%", cy: "50%", rx: nil, ry: nil, stops: [])
         if let f = parts.first, CSSColor.parse(cssSplit(f, " ").first ?? "") == nil, !(f.hasPrefix("rgb") || f.hasPrefix("hsl") || f.hasPrefix("var(")) {
             parts.removeFirst()
             let toks = cssSplit(f, " ")
-            if g.kind == "linear" {
+            if g.kind == "conic" {
+                // conic-gradient([from <각도>] [at <x> <y>], 색정지점...)
+                var i = 0
+                while i < toks.count {
+                    let t = toks[i]
+                    if t == "from", i + 1 < toks.count {
+                        let a = toks[i + 1]
+                        if a.hasSuffix("deg") { g.angle = Double(a.dropLast(3)) ?? 0 } else if a.hasSuffix("turn") { g.angle = (Double(a.dropLast(4)) ?? 0) * 360 } else if a.hasSuffix("rad") { g.angle = (Double(a.dropLast(3)) ?? 0) * 180 / Double.pi }
+                        i += 1
+                    } else if t == "at" { if i + 1 < toks.count { g.cx = toks[i + 1] }; if i + 2 < toks.count { g.cy = toks[i + 2] }; i += 2 }
+                    i += 1
+                }
+            } else if g.kind == "linear" {
                 if let t = toks.first {
                     if t.hasSuffix("deg") { g.angle = Double(t.dropLast(3)) ?? 180 }
                     else if t.hasSuffix("turn") { g.angle = (Double(t.dropLast(4)) ?? 0.5) * 360 }
@@ -111,6 +124,34 @@ enum GradientParser {
             g.stops.append((c, Array(toks.dropFirst())))
         }
         return g.stops.count >= 2 ? g : nil
+    }
+    /// conic 색 정지점: 위치는 각도(deg/turn/rad) 또는 퍼센트이고 한 바퀴(360deg)를 1 로 본 0...1 로 돌려준다
+    static func resolveConicStops(_ g: GradParsed) -> [(CSSColor, Double)] {
+        func frac(_ p: String) -> Double? {
+            if p.hasSuffix("deg") { return Double(p.dropLast(3)).map { $0 / 360 } }
+            if p.hasSuffix("turn") { return Double(p.dropLast(4)) }
+            if p.hasSuffix("rad") { return Double(p.dropLast(3)).map { $0 / (2 * Double.pi) } }
+            if p.hasSuffix("%") { return Double(p.dropLast(1)).map { $0 / 100 } }
+            return nil
+        }
+        var out: [(CSSColor, Double?)] = []
+        for (c, pos) in g.stops {
+            if pos.isEmpty { out.append((c, nil)) } else { for p in pos { out.append((c, frac(p))) } }
+        }
+        if out.isEmpty { return [] }
+        if out[0].1 == nil { out[0].1 = 0 }
+        if out[out.count - 1].1 == nil { out[out.count - 1].1 = 1 }
+        var i = 0
+        while i < out.count {
+            if out[i].1 == nil {
+                var j = i; while j < out.count && out[j].1 == nil { j += 1 }
+                let a = out[i - 1].1!, b = out[j].1!
+                for k in i..<j { out[k].1 = a + (b - a) * Double(k - i + 1) / Double(j - i + 1) }
+                i = j
+            } else { i += 1 }
+        }
+        var prev = 0.0
+        return out.map { let v = Swift.max(prev, $0.1!); prev = v; return ($0.0, v) }
     }
     /// 색 정지점: (색, 위치 0...1)
     static func resolveStops(_ g: GradParsed, length: Double, ctx: LenCtx) -> [(CSSColor, Double)] {
@@ -380,12 +421,61 @@ final class UIPainter {
             if !repX || tw <= 0 { break }; x += tw
         }
     }
+    /// conic-gradient: 위쪽(0deg)에서 시계 방향으로 도는 각도에 따라 색을 칠한다. 사전곱 알파 공간에서 보간(CSS 규칙)
+    func drawConicTile(_ g: GradParsed, _ w: Double, _ h: Double, _ b: Box) {
+        let stops = GradientParser.resolveConicStops(g)
+        guard stops.count >= 2, w > 0, h > 0 else { return }
+        var c = b.style.ctx
+        c.percentBase = w; let cx = CSSLen.parse(g.cx, c) ?? w / 2
+        c.percentBase = h; let cy = CSSLen.parse(g.cy, c) ?? h / 2
+        // 색 표 (한 바퀴를 N 칸으로)
+        let N = 720
+        var lut = [(Double, Double, Double, Double)](repeating: (0, 0, 0, 0), count: N + 1)
+        for i in 0...N {
+            let t = Double(i) / Double(N)
+            var a = stops[0], bb = stops[stops.count - 1]
+            if t <= stops[0].1 { bb = stops[0] } else if t >= stops[stops.count - 1].1 { a = stops[stops.count - 1] }
+            else { for k in 0..<(stops.count - 1) where t >= stops[k].1 && t <= stops[k + 1].1 { a = stops[k]; bb = stops[k + 1]; break } }
+            let span = bb.1 - a.1, u = span > 1e-9 && !(t <= stops[0].1) && !(t >= stops[stops.count - 1].1) ? (t - a.1) / span : 0
+            let ca = a.0, cb = bb.0
+            let pa = (ca.r * ca.a, ca.g * ca.a, ca.b * ca.a, ca.a), pb = (cb.r * cb.a, cb.g * cb.a, cb.b * cb.a, cb.a)
+            lut[i] = (pa.0 + (pb.0 - pa.0) * u, pa.1 + (pb.1 - pa.1) * u, pa.2 + (pb.2 - pa.2) * u, pa.3 + (pb.3 - pa.3) * u)
+        }
+        // 비트맵 (장치 해상도, 너무 크면 제한)
+        let k = Swift.min(Swift.max(1, scale), 4)
+        let pw = Swift.max(1, Swift.min(1024, Int((w * k).rounded(.up)))), ph = Swift.max(1, Swift.min(1024, Int((h * k).rounded(.up))))
+        var px = [UInt8](repeating: 0, count: pw * ph * 4)
+        let from = g.angle * Double.pi / 180
+        for y in 0..<ph {
+            let dy = (Double(y) + 0.5) / Double(ph) * h - cy
+            for x in 0..<pw {
+                let dx = (Double(x) + 0.5) / Double(pw) * w - cx
+                var th = atan2(dx, -dy) - from           // 위쪽 기준 시계 방향
+                th = th.truncatingRemainder(dividingBy: 2 * Double.pi); if th < 0 { th += 2 * Double.pi }
+                let v = lut[Swift.min(N, Int(th / (2 * Double.pi) * Double(N) + 0.5))]
+                let o = (y * pw + x) * 4
+                px[o] = UInt8(Swift.max(0, Swift.min(255, (v.0 * 255).rounded()))); px[o + 1] = UInt8(Swift.max(0, Swift.min(255, (v.1 * 255).rounded())))
+                px[o + 2] = UInt8(Swift.max(0, Swift.min(255, (v.2 * 255).rounded()))); px[o + 3] = UInt8(Swift.max(0, Swift.min(255, (v.3 * 255).rounded())))
+            }
+        }
+        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+        px.withUnsafeMutableBytes { raw in
+            guard let bc = CGContext(data: raw.baseAddress, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: pw * 4, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+                  let img = bc.makeImage() else { return }
+            // 이 컨텍스트는 위가 y=0 이라 CGContext 의 뒤집힌 좌표계에 맞춰 위아래를 한 번 뒤집어 그린다
+            ctx.saveGState(); ctx.translateBy(x: 0, y: CGFloat(h)); ctx.scaleBy(x: 1, y: -1)
+            ctx.interpolationQuality = .high
+            ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h)); ctx.restoreGState()
+        }
+    }
     func drawGradientTile(_ g: GradParsed, _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ b: Box) {
         ctx.saveGState()
         ctx.clip(to: CGRect(x: x, y: y, width: w, height: h))
         ctx.translateBy(x: CGFloat(x), y: CGFloat(y))
         let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        if g.kind == "linear" {
+        if g.kind == "conic" {
+            drawConicTile(g, w, h, b)
+        } else if g.kind == "linear" {
             let a = g.angle * Double.pi / 180
             let sx = sin(a), sy = -cos(a)
             let len = abs(w * sx) + abs(h * sy)
@@ -421,7 +511,7 @@ final class UIPainter {
     /// 글자 윤곽을 현재 클립에 교차시킨다 (background-clip:text). 조각 좌표는 현재 좌표계 기준
     func clipToGlyphs(_ frags: [TextFrag]) {
         let path = CGMutablePath()
-        for f in frags where !f.text.isEmpty {
+        for f in frags where !f.text.isEmpty && f.box.style.fontSize > 0 {
             let st = f.box.style
             let font = UIFonts.font(FontKey(family: st.fontFamily, size: st.fontSize, weight: st.fontWeight, italic: st.fontItalic))
             var attrs: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): font]
@@ -443,7 +533,7 @@ final class UIPainter {
         if path.isEmpty { ctx.clip(to: .zero) } else { ctx.addPath(path); ctx.clip() }
     }
     func drawText(_ text: String, x: Double, baseline: Double, st: Style) {
-        if text.isEmpty { return }
+        if text.isEmpty || st.fontSize <= 0 { return }
         let font = UIFonts.font(FontKey(family: st.fontFamily, size: st.fontSize, weight: st.fontWeight, italic: st.fontItalic))
         var attrs: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): st.color.cg]
         if st.letterSpacing != 0 { attrs[NSAttributedString.Key(kCTKernAttributeName as String)] = st.letterSpacing }

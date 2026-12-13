@@ -135,7 +135,10 @@ var loop: (Double) -> Void = { t in loopCore(t) }
 var mBusy = 0
 func menuPage(_ n: String, _ anim: Bool = false) {
     let all = document.querySelectorAll("#menu [data-pg]"), cur = all.first { !$0.hidden }, next = all.first { $0.dataset["pg"] == n }
-    func swap() { all.forEach { $0.hidden = $0 !== next } }
+    func swap() {
+        all.forEach { $0.hidden = $0 !== next }
+        DOM("logo").hidden = n != "home"
+    }
     guard anim, let cur = cur else { swap(); return }
     if mBusy != 0 || cur === next { return }
     mBusy = 1; let d = n == "home" ? -1.0 : 1.0

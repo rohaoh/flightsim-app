@@ -140,7 +140,7 @@ extension UIPainter {
         func num(_ k: String) -> Double { return Double((e.attrs[k] ?? "0").replacingOccurrences(of: "px", with: "")) ?? 0 }
         var path: CGPath? = nil
         switch e.tag {
-        case "g": for k in e.kids where !k.isText { drawSVG(k, p) }
+        case "svg", "g": for k in e.kids where !k.isText { drawSVG(k, p) }
         case "path": path = SVGPathParser.parse(e.attrs["d"] ?? "")
         case "circle": let c = num("r"); path = CGPath(ellipseIn: CGRect(x: num("cx") - c, y: num("cy") - c, width: c * 2, height: c * 2), transform: nil)
         case "ellipse": path = CGPath(ellipseIn: CGRect(x: num("cx") - num("rx"), y: num("cy") - num("ry"), width: num("rx") * 2, height: num("ry") * 2), transform: nil)
@@ -191,7 +191,20 @@ extension UIPainter {
 
 /// SVG path d 속성 해석
 enum SVGPathParser {
+    private static var cache: [String: CGPath] = [:]
+
     static func parse(_ d: String) -> CGPath {
+        if let path = cache[d] { return path }
+        let path = parseUncached(d)
+        // Bound both entry count and individual keys for dynamically generated paths.
+        if d.utf8.count <= 8192 {
+            if cache.count >= 512 { cache.removeAll(keepingCapacity: true) }
+            cache[d] = path
+        }
+        return path
+    }
+
+    private static func parseUncached(_ d: String) -> CGPath {
         let path = CGMutablePath()
         let c = Array(d); var i = 0
         func skip() { while i < c.count && (c[i] == " " || c[i] == "," || c[i] == "\n" || c[i] == "\t" || c[i] == "\r") { i += 1 } }

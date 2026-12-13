@@ -34,9 +34,31 @@ enum ShaderPP {
 
     /// three: replaceLightNums / replaceClippingPlaneNums (단어 경계 없이 접두 겹침을 피하려 긴 이름부터)
     static func replaceNums(_ s: String, _ m: [(String, Int)]) -> String {
-        var r = s
-        for (k, v) in m.sorted(by: { $0.0.count > $1.0.count }) { r = r.replacingOccurrences(of: k, with: String(v)) }
-        return r
+        // 바이트 단위로 직접 치환한다 (NSString 치환은 키마다 문자열 전체를 다시 만들어 느리다). 결과는 동일: 긴 이름부터, 왼쪽에서 오른쪽, 겹치지 않게
+        var bytes = Array(s.utf8)
+        for (k, v) in m.sorted(by: { $0.0.count > $1.0.count }) {
+            let key = Array(k.utf8)
+            guard let first = key.first, bytes.count >= key.count else { continue }
+            let rep = Array(String(v).utf8)
+            var out: [UInt8] = []
+            var i = 0, copied = 0, hit = false
+            let last = bytes.count - key.count
+            while i <= last {
+                if bytes[i] == first {
+                    var j = 1
+                    while j < key.count && bytes[i + j] == key[j] { j += 1 }
+                    if j == key.count {
+                        if !hit { hit = true; out.reserveCapacity(bytes.count) }
+                        out.append(contentsOf: bytes[copied..<i]); out.append(contentsOf: rep)
+                        i += key.count; copied = i
+                        continue
+                    }
+                }
+                i += 1
+            }
+            if hit { out.append(contentsOf: bytes[copied...]); bytes = out }
+        }
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     /// three: unrollLoops

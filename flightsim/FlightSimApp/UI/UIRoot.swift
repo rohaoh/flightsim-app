@@ -14,6 +14,8 @@ final class UIRoot {
     var lastHover: El? = nil, lastActive: El? = nil
     var lastFocus: El? = nil
     var canvasEls: [(El, Box)] = []
+    private var scrollElements: [El] = []
+    private(set) var geometryChanged = false
     var canvasSig = 0
     var scrollSig = 0
     var forcePaint = true
@@ -53,6 +55,7 @@ final class UIRoot {
     var uiNeedsNow = false
     var tBox = 0.0, tLay = 0.0, tPaintList = 0.0, paintCount = 0
     @discardableResult func update(width: Double, height: Double, scale: Double) -> Bool {
+        geometryChanged = false
         MediaEval.vw = width; MediaEval.vh = height; MediaEval.coarse = Display.pointerCoarse
         ensureSheets()
         var rebuild = lastRev != DOMRev || lastW != width || lastH != height
@@ -60,6 +63,7 @@ final class UIRoot {
         var focusChanged = false
         if lastFocus !== document.activeElement { rebuild = true; focusChanged = true; lastFocus = document.activeElement }
         var changed = forcePaint
+        var listChanged = forcePaint
         // 글자/수치 갱신처럼 크기·상호작용 상태 변화가 없는 DOM 변경만 있으면 최대 20Hz 로 다시 만든다 (프레임마다 전체 재배치 방지)
         if rebuild && lastRev != -1 && lastW == width && lastH == height && lastHover === UIState.hover && lastActive === UIState.active && !focusChanged && !uiNeedsNow {
             if performanceNow() - lastBuildAt < 50 { rebuild = false }
@@ -82,26 +86,29 @@ final class UIRoot {
             } else { rootBox = nil }
             lastRev = DOMRev; lastW = width; lastH = height; lastHover = UIState.hover; lastActive = UIState.active
             canvasEls = []
+            scrollElements = []
             collectAnims()
             updateTransitions(performanceNow())
             if let r = rootBox { collectCanvases(r) }
             lastBuildMS = performanceNow() - t0; buildCount += 1
-            changed = true
+            changed = true; listChanged = true
         }
         // CSS 애니메이션 (20Hz)
         if !animBoxes.isEmpty || transitionsActive {
             let now = performanceNow()
-            if rebuild || now - lastAnimAt >= 50 { lastAnimAt = now; if !animBoxes.isEmpty { applyAnims(now) }; _ = applyTransitions(now); changed = true }
+            if rebuild || now - lastAnimAt >= 50 { lastAnimAt = now; if !animBoxes.isEmpty { applyAnims(now) }; _ = applyTransitions(now); changed = true; listChanged = true }
         }
         // 캔버스 내용 / 스크롤 변화
         var csig = 0
         for (e, _) in canvasEls { csig = csig &* 31 &+ (e.canvasRef?.backend.rev ?? 0) }
         if csig != canvasSig { canvasSig = csig; changed = true }
         var ssig = 0
-        if let r = rootBox { ssig = scrollSignature(r) }
-        if ssig != scrollSig { scrollSig = ssig; changed = true }
-        if changed, let r = rootBox {
+        for e in scrollElements { ssig = ssig &* 31 &+ (Int(e.scrollTop * 4) &* 7 &+ Int(e.scrollLeft * 4)) }
+        if ssig != scrollSig { scrollSig = ssig; changed = true; listChanged = true }
+        // Canvas pixels are read at paint time; their revisions do not change box geometry.
+        if listChanged, let r = rootBox {
             let t2 = performanceNow(); ops = PaintListBuilder(layout: layout).build(root: r); tPaintList += performanceNow() - t2; paintCount += 1
+            geometryChanged = true
             forcePaint = false
         }
         return changed
@@ -136,15 +143,9 @@ final class UIRoot {
     }
     private func collectCanvases(_ b: Box) {
         if b.replaced == "canvas", let e = b.el { canvasEls.append((e, b)) }
+        if b.style.overflowX != "visible" || b.style.overflowY != "visible", let e = b.el { scrollElements.append(e) }
         for k in b.kids { collectCanvases(k) }
     }
-    private func scrollSignature(_ b: Box) -> Int {
-        var s = 0
-        if b.style.overflowX != "visible" || b.style.overflowY != "visible", let e = b.el { s = Int(e.scrollTop * 4) &* 7 &+ Int(e.scrollLeft * 4) }
-        for k in b.kids { s = s &* 31 &+ scrollSignature(k) }
-        return s
-    }
-
     // MARK: 히트 테스트
     /// 화면 좌표의 가장 위 요소. body/html 만 맞으면 nil (3D 화면이 받는다).
     func hit(_ x: Double, _ y: Double) -> El? {
@@ -175,10 +176,20 @@ final class UIRoot {
         return nil
     }
     /// 요소의 화면 사각형 (getBoundingClientRect 갱신용)
+    private var measuredElements: [El] = []
     func updateRects() {
+        // Elements removed by display:none must not retain the previous page's geometry.
+        for e in measuredElements { e.rect = DRect(); e.layoutRect = DRect(); e.clientSize = (0, 0) }
+        measuredElements.removeAll(keepingCapacity: true)
         for op in ops { if case .box(let b, let m, _) = op, let e = b.el {
-            let p = m.apply(0, 0)
-            e.rect = DRect(left: p.0, top: p.1, width: b.w * m.a, height: b.h * m.d)
+            measuredElements.append(e)
+            e.layoutRect = DRect(left: b.x, top: b.y, width: b.w, height: b.h)
+            e.clientSize = (Swift.max(0, b.w - b.style.border.l.w - b.style.border.r.w), Swift.max(0, b.h - b.style.border.t.w - b.style.border.b.w))
+            // Bounding rectangles include transforms; offset/client sizes do not.
+            let ax = b.w * m.a, ay = b.w * m.b, bx = b.h * m.c, by = b.h * m.d
+            e.rect = DRect(left: m.tx + Swift.min(0, ax) + Swift.min(0, bx),
+                           top: m.ty + Swift.min(0, ay) + Swift.min(0, by),
+                           width: abs(ax) + abs(bx), height: abs(ay) + abs(by))
             if b.style.overflowY != "visible" || b.style.overflowX != "visible" { e.scrollHeight = b.scrollH + b.style.padding.t + b.style.padding.b; e.scrollWidth = b.scrollW + b.style.padding.l + b.style.padding.r }
         } }
     }

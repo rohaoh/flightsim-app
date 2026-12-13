@@ -42,7 +42,9 @@ enum UITrans {
     static func snap(_ b: Box) -> TSnap {
         let s = b.style; var t = TSnap()
         t.bg = s.bg; t.color = s.color; t.bc = [s.border.t.color, s.border.r.color, s.border.b.color, s.border.l.color]
-        t.shadows = s.shadows; t.tf = UIAnim.tfOf(s); t.opacity = s.opacity; t.w = b.w
+        t.shadows = s.shadows
+        t.tf = (s.tx.resolve(b.w, s.ctx) ?? 0, s.ty.resolve(b.h, s.ctx) ?? 0, s.sx, s.sy, s.rot)
+        t.opacity = s.opacity; t.w = b.w
         if let r = s.filterStr.range(of: "brightness("), let e = s.filterStr[r.upperBound...].firstIndex(of: ")") {
             let v = s.filterStr[r.upperBound..<e].trimmingCharacters(in: .whitespaces)
             t.bright = v.hasSuffix("%") ? (Double(v.dropLast()) ?? 100) / 100 : (Double(v) ?? 1)
@@ -153,17 +155,18 @@ extension UIRoot {
         for (b, st) in transBoxes {
             if st.act.isEmpty { continue }
             let cur = UITrans.mixed(st, now)
-            // 끝난 것 정리
+            // 마지막 프레임도 적용하되, 전환하지 않는 속성은 원래 CSS 값을 보존한다.
+            let active = Set(st.act.keys)
             for (p, run) in st.act where now - run.start - run.delay >= run.dur { st.act[p] = nil }
             let s0 = b.style
             var s = s0
             s.bg = cur.bg; s.border.t.color = cur.bc[0]; s.border.r.color = cur.bc[1]; s.border.b.color = cur.bc[2]; s.border.l.color = cur.bc[3]
             s.shadows = cur.shadows; s.opacity = cur.opacity
-            if cur.tf.tx != 0 || cur.tf.ty != 0 || cur.tf.sx != 1 || cur.tf.sy != 1 || cur.tf.rot != 0 || s.hasTransform { s.hasTransform = true; s.tx = .px(cur.tf.tx); s.ty = .px(cur.tf.ty); s.sx = cur.tf.sx; s.sy = cur.tf.sy; s.rot = cur.tf.rot }
-            if cur.bright != 1 { s.filterStr = "brightness(\(cur.bright))" }
+            if active.contains(.transform) { s.hasTransform = true; s.tx = .px(cur.tf.tx); s.ty = .px(cur.tf.ty); s.sx = cur.tf.sx; s.sy = cur.tf.sy; s.rot = cur.tf.rot }
+            if active.contains(.filter) { s.filterStr = "brightness(\(cur.bright))" }
             if cur.color != s0.color { recolor(b, from: s0.color, to: cur.color) ; s.color = cur.color }
             b.style = s
-            if abs(cur.w - b.w) > 0.01, st.act[.width] != nil || true { b.w = cur.w }
+            if active.contains(.width) { b.w = cur.w }
             any = true
         }
         return any

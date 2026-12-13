@@ -118,7 +118,7 @@ final class PaintListBuilder {
         }
         let scx = clips ? (b.el?.scrollLeft ?? 0) : 0, scy = clips ? (b.el?.scrollTop ?? 0) : 0
         let childMat = m.translated(-scx, -scy)
-        let listRef: Bool = clips && (b.isPositioned || b.style.hasTransform || b.parent == nil)
+        let listRef = clips || grouped || asContext || establishesContext(b)
         // 자식: 일반 흐름은 바로, 위치 지정/z-index 는 뒤로 미룸
         for k in b.kids {
             if k.isText {
@@ -126,7 +126,7 @@ final class PaintListBuilder {
                 if let a = k.anonWrap, a.parent === b, b.style.display == .flex || b.style.display == .inlineFlex {
                     var sub: [Deferred] = []
                     emit(a, parentMat: childMat, clip: childClip, deferred: &sub, asContext: false)
-                    deferred.append(contentsOf: sub)
+                    if listRef { localDeferred.append(contentsOf: sub) } else { deferred.append(contentsOf: sub) }
                 }
                 continue
             }
@@ -139,7 +139,7 @@ final class PaintListBuilder {
             } else {
                 var sub: [Deferred] = []
                 emit(k, parentMat: childMat, clip: childClip, deferred: &sub, asContext: false)
-                if establishesContext(k) { flush(&sub) } else { deferred.append(contentsOf: sub) }
+                if listRef { localDeferred.append(contentsOf: sub) } else { deferred.append(contentsOf: sub) }
             }
         }
         if listRef { flush(&localDeferred) }

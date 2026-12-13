@@ -35,6 +35,18 @@ extension UILayout {
         ch = clampH(b, ch, cbH: cbH)
         b.contentH = ch
         b.h = ch + vp
+        // Percentage corner radii need the final box size (e.g. the loading ring's 50%).
+        // Resolving them during style construction has no percentage base and yields zero.
+        func radius(_ corner: String, fallback: Double) -> Double {
+            guard let value = st.p["border-\(corner)-radius"]?.components(separatedBy: " ").first else { return fallback }
+            return Swift.max(0, st.len(value, base: Swift.min(b.w, b.h)) ?? fallback)
+        }
+        b.style.radius = (
+            radius("top-left", fallback: st.radius.tl),
+            radius("top-right", fallback: st.radius.tr),
+            radius("bottom-right", fallback: st.radius.br),
+            radius("bottom-left", fallback: st.radius.bl)
+        )
         // 스크롤 영역
         b.scrollW = Swift.max(b.scrollW, cw); b.scrollH = Swift.max(b.scrollH, ch)
         if let e = b.el { e.scrollWidth = b.scrollW + hp; e.scrollHeight = b.scrollH + vp }

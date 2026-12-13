@@ -131,7 +131,11 @@ final class UILayout {
         case "canvas":
             iw = Double(e?.attrs["width"] ?? "") ?? Double(e?.canvasRef?.width ?? 300); ih = Double(e?.attrs["height"] ?? "") ?? Double(e?.canvasRef?.height ?? 150)
         case "svg":
-            iw = Double(e?.attrs["width"] ?? "") ?? 300; ih = Double(e?.attrs["height"] ?? "") ?? 150
+            var svgContext = st.ctx
+            svgContext.percentBase = b.parent?.contentW
+            iw = CSSLen.parse(e?.attrs["width"] ?? "", svgContext) ?? 300
+            svgContext.percentBase = b.parent?.contentH
+            ih = CSSLen.parse(e?.attrs["height"] ?? "", svgContext) ?? 150
             if e?.attrs["width"] == nil, e?.attrs["height"] == nil, let vb = e?.attrs["viewBox"] { let p = vb.split(whereSeparator: { $0 == " " || $0 == "," }).compactMap { Double($0) }; if p.count == 4 { iw = p[2]; ih = p[3] } }
         case "img", "video":
             if let r = replacedSize(b) { iw = r.0; ih = r.1 } else { iw = Double(e?.attrs["width"] ?? "") ?? 0; ih = Double(e?.attrs["height"] ?? "") ?? 0 }

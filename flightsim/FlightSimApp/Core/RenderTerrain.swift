@@ -513,7 +513,12 @@ func tFocus(_ x: Double, _ z: Double) {
     TQ.jsSort { $0.d - $1.d }
 }
 func tReady(_ x: Double, _ z: Double, _ r: Double) -> Bool {
-    return TQc == nil && !TQ.contains(where: { q in let dx = X0 + (Double(q.i) + 0.5) * CH - x, dz = Z0 + (Double(q.j) + 0.5) * CH - z; return dx * dx + dz * dz < r * r })
+    func nearby(_ q: TQItem) -> Bool {
+        let dx = X0 + (Double(q.i) + 0.5) * CH - x
+        let dz = Z0 + (Double(q.j) + 0.5) * CH - z
+        return dx * dx + dz * dz < r * r
+    }
+    return !(TQc.map(nearby) ?? false) && !TQ.contains(where: nearby)
 }
 func tPump(_ ms: Double) {
     if TQc == nil && TQ.isEmpty { return }

@@ -27,6 +27,8 @@ struct ApproxText: TextMeasurer {
 var uiText: TextMeasurer = ApproxText()
 private var widthCache: [String: Double] = [:]
 func textWidth(_ s: String, _ st: Style) -> Double {
+    // CoreText treats a zero size as its default font, unlike CSS icon-only labels.
+    if st.fontSize <= 0 { return 0 }
     let k = st.fontFamily + "|" + String(st.fontSize) + "|" + String(st.fontWeight) + (st.fontItalic ? "i" : "") + "|" + String(st.letterSpacing) + "|" + s
     if let w = widthCache[k] { return w }
     if widthCache.count > 40000 { widthCache.removeAll() }
